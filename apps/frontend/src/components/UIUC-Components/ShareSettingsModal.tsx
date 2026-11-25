@@ -9,8 +9,9 @@ import {
 } from '@tabler/icons-react'
 import { type CourseMetadata } from '~/types/courseMetadata'
 import EmailListAccordion from './EmailListAccordion'
-import { callSetCourseMetadata } from '~/utils/apiUtils'
-import { showSuccessToast } from '~/utils/toastUtils'
+import { useCourseMetadata } from '~/hooks/queries/useFetchCourseMetadata'
+import { useUpdateCourseMetadata } from '~/hooks/queries/useUpdateCourseMetadata'
+import { showErrorToast, showSuccessToast } from '~/utils/toastUtils'
 import { montserrat_heading, montserrat_paragraph } from 'fonts'
 import { motion } from 'framer-motion'
 import { Accordion } from '@/components/shadcn/ui/accordion'
@@ -63,14 +64,15 @@ export default function ShareSettingsModal({
   metadata: initialMetadata,
 }: ShareSettingsModalProps) {
   const queryClient = useQueryClient()
-  const [metadata, setMetadata] = useState<CourseMetadata>(initialMetadata)
-
-  // Only update from props when modal is opened
-  useEffect(() => {
-    if (opened) {
-      setMetadata(initialMetadata)
-    }
-  }, [opened, initialMetadata])
+  // Read the project's current settings from the shared query. The prop can
+  // be an old copy (the hub card passes one from the chatbot list), so it is
+  // only shown until the fetch finishes, and edits wait for fresh data.
+  const { data, isPlaceholderData } = useCourseMetadata(projectName, {
+    enabled: opened,
+    placeholderData: initialMetadata,
+  })
+  const metadata = data ?? initialMetadata
+  const { save } = useUpdateCourseMetadata(projectName)
 
   // Rest of the modal state
   const isPrivate = metadata?.is_private || false
@@ -150,12 +152,12 @@ export default function ShareSettingsModal({
         : level === 'logged_in'
           ? { is_private: true, allow_logged_in_users: true }
           : { is_private: true, allow_logged_in_users: false }
-    const updatedMetadata: CourseMetadata = { ...metadata, ...accessFields }
-
-    setMetadata(updatedMetadata)
-    queryClient.setQueryData(['courseMetadata', projectName], updatedMetadata)
-    // Send only the access fields; pagedChatbots holds the hub section and badge.
-    await callSetCourseMetadata(projectName, accessFields)
+    // Send only the access fields; the cache rolls back if the save fails.
+    const ok = await save(accessFields)
+    if (!ok) {
+      showErrorToast('Access level could not be changed. Please try again.')
+      return
+    }
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['allCourseMetadata'] }),
       queryClient.invalidateQueries({ queryKey: ['pagedChatbots'] }),
@@ -168,18 +170,7 @@ export default function ShareSettingsModal({
 
   // Removed old toggle handlers in favor of unified dropdown access control
 
-  const handleEmailAddressesChange = (
-    new_course_metadata: CourseMetadata,
-    course_name: string,
-  ) => {
-    // Update local state immediately
-    setMetadata(new_course_metadata)
-
-    // Update cache immediately
-    queryClient.setQueryData(
-      ['courseMetadata', course_name],
-      new_course_metadata,
-    )
+  const handleEmailListSaved = () => {
     void queryClient.invalidateQueries({ queryKey: ['allCourseMetadata'] })
     // The hub card passes its own copy into this modal, so refresh it too.
     void queryClient.invalidateQueries({ queryKey: ['pagedChatbots'] })
@@ -464,8 +455,9 @@ export default function ShareSettingsModal({
                         course_name={projectName}
                         metadata={metadata}
                         is_private={isPrivate}
-                        onEmailAddressesChange={handleEmailAddressesChange}
+                        onSaved={handleEmailListSaved}
                         is_for_admins={false}
+                        disabled={isPlaceholderData}
                       />
                     </Accordion>
                   </motion.div>
@@ -503,8 +495,9 @@ export default function ShareSettingsModal({
                   course_name={projectName}
                   metadata={metadata}
                   is_private={isPrivate}
-                  onEmailAddressesChange={handleEmailAddressesChange}
+                  onSaved={handleEmailListSaved}
                   is_for_admins={true}
+                  disabled={isPlaceholderData}
                 />
               </Accordion>
             </div>
