@@ -14,9 +14,6 @@ import posthog from 'posthog-js'
 import { PostHogProvider } from 'posthog-js/react'
 import { useEffect, useState, type ReactNode } from 'react'
 
-// import { SpeedInsights } from '@vercel/speed-insights/next'
-import { Analytics } from '@vercel/analytics/next'
-
 import { ThemeProvider } from '~/contexts/ThemeContext'
 import { useFetchMaintenanceMode } from '~/hooks/queries/useFetchMaintenanceMode'
 import { NAVBAR_BRANDING_QUERY_KEY } from '~/hooks/queries/useFetchNavbarBranding'
@@ -170,8 +167,6 @@ const MyApp: AppType = ({ Component, pageProps: { ...pageProps } }) => {
       <KeycloakProvider>
         <QueryClientProvider client={queryClient}>
           <PostHogProvider client={posthog}>
-            {/* <SpeedInsights /> */}
-            <Analytics />
             <ReactQueryDevtools
               initialIsOpen={false}
               position="left"

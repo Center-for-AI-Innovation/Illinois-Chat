@@ -35,7 +35,7 @@ const ApiKeyManagement = ({
   // Get responsive card width classes based on sidebar state
   const cardWidthClasses = useResponsiveCardWidth(sidebarCollapsed || false)
   const [apiKey, setApiKey] = useState<string | null>(null)
-  const baseUrl = process.env.VERCEL_URL || window.location.origin
+  const baseUrl = window.location.origin
   const [loading, setLoading] = useState(true)
   const [metadata, setMetadata] = useState<{ system_prompt?: string }>()
   const [insightsOpen, setInsightsOpen] = useState(false)
