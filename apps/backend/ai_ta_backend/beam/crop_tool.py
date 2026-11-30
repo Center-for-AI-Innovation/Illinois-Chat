@@ -72,8 +72,6 @@ autoscaler = QueueDepthAutoscaler(max_tasks_per_replica=2, max_replicas=3)
 # @app.task_queue(
 @app.rest_api(
     # workers=1,
-    # callback_url is used for 'in progress' & 'failed' tracking. But already handeled by other Beam endpoint.
-    # callback_url='https://uiuc-chat-git-ingestprogresstracking-kastanday.vercel.app/api/UIUC-api/ingestTaskCallback',
     max_pending_tasks=1_000,
     max_retries=3,
     timeout=60,
