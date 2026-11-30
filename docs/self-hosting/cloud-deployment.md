@@ -65,25 +65,14 @@ The AWS user whose keys the workflows use needs to push to ECR and redeploy the 
     },
     {
       "Effect": "Allow",
-      "Action": [
-        "ecs:UpdateService",
-        "ecs:DescribeServices",
-        "ecs:DescribeTaskDefinition",
-        "ecs:RegisterTaskDefinition"
-      ],
-      "Resource": "*"
-    },
-    {
-      "Effect": "Allow",
-      "Action": "iam:PassRole",
-      "Resource": [
-        "arn:aws:iam::<account-id>:role/ecsTaskExecutionRole",
-        "arn:aws:iam::<account-id>:role/ecsTaskRole"
-      ]
+      "Action": "ecs:UpdateService",
+      "Resource": "arn:aws:ecs:<region>:<account-id>:service/<cluster>/*"
     }
   ]
 }
 ```
+
+The workflows never register a task definition, so the user needs no `ecs:RegisterTaskDefinition`, `ecs:DescribeTaskDefinition` or `iam:PassRole`. Leaving them out means a leaked key cannot register a revision that points at another image or passes a more privileged role. It can still push images and restart the services, which deploys whatever it pushed, so keep the key in repository secrets only.
 
 ## Health checks
 
