@@ -1,11 +1,10 @@
 import Head from 'next/head'
 import { useRouter } from 'next/router'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import SettingsLayout, {
   getInitialCollapsedState,
 } from '~/components/Layout/SettingsLayout'
-import { fetchPresignedUrl } from '~/utils/apiUtils'
 import GlobalFooter from './GlobalFooter'
 
 import { type CourseMetadata } from '~/types/courseMetadata'
@@ -19,51 +18,23 @@ const MakeOldCoursePage = ({
   course_name,
   metadata,
   current_email,
+  isSuperAdmin = false,
 }: {
   course_name: string
   metadata: CourseMetadata
   current_email: string
+  isSuperAdmin?: boolean
 }) => {
-  const [bannerUrl, setBannerUrl] = useState<string>('')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     getInitialCollapsedState,
   )
   const router = useRouter()
   // Hook rather than metadata prop: it follows display-name edits on this page.
   const displayName = useChatbotDisplayName(course_name)
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        if (metadata == null) {
-          console.error('No metadata found for course')
-          return
-        }
-        // fetch banner image url
-        if (metadata?.banner_image_s3 && metadata.banner_image_s3 !== '') {
-          console.log('Getting banner image: ', metadata.banner_image_s3)
-          try {
-            const url = await fetchPresignedUrl(
-              metadata.banner_image_s3,
-              course_name,
-            )
-            setBannerUrl(url as string)
-            console.log('Got banner image: ', url)
-          } catch (error) {
-            console.error('Error fetching banner image: ', error)
-          }
-        }
-      } catch (error) {
-        console.error(error)
-        // alert('An error occurred while fetching course metadata. Please try again later.')
-      }
-    }
 
-    fetchData()
-  }, [metadata])
-
-  // TODO: update this check to consider Admins & participants.
   if (
     metadata &&
+    !isSuperAdmin &&
     current_email !== (metadata.course_owner as string) &&
     metadata.course_admins.indexOf(current_email) === -1
   ) {
@@ -75,7 +46,6 @@ const MakeOldCoursePage = ({
   return (
     <SettingsLayout
       course_name={course_name}
-      bannerUrl={bannerUrl}
       sidebarCollapsed={sidebarCollapsed}
       setSidebarCollapsed={setSidebarCollapsed}
     >
@@ -90,7 +60,7 @@ const MakeOldCoursePage = ({
       <main
         id="main-content"
         tabIndex={-1}
-        className="course-page-main flex min-h-screen w-full flex-col items-center"
+        className="course-page-main flex min-h-(--viewport-height) w-full flex-col items-center"
       >
         <h1 className="sr-only">{displayName} Dashboard</h1>
         <div className="items-left flex w-full flex-col justify-center py-0">

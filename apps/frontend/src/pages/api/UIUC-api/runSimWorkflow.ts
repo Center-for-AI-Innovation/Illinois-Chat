@@ -13,8 +13,11 @@ import {
   SimListError,
   simUpstreamErrorResponse,
 } from '~/utils/simDiscovery'
-import { getCourseMetadata, hasCourseAccess } from '~/server/authorization'
-import { withAuth, type AuthenticatedRequest } from '~/utils/authMiddleware'
+import { withCourseAccessFromRequest } from '~/server/authorization'
+import { type AuthenticatedRequest } from '~/utils/authMiddleware'
+import { getLogger } from '~/utils/server/log'
+
+const log = getLogger('api.runSimWorkflow')
 
 const TIMEOUT_MS = 300_000 // 5 minutes
 
@@ -27,17 +30,21 @@ export const config = { maxDuration: 300 }
  * Credentials come from the project's stored configuration, never the caller,
  * and `workflow_id` is checked against that project's workspace before the
  * project's API key is spent on it.
+ *
+ * Access matches `getSimWorkflows`: anyone who can chat with a public project
+ * may run its tools, while a private project requires membership.
  */
 async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
-  const { workflow_id, input, course_name } = req.body as {
+  const { workflow_id, input } = req.body as {
     workflow_id: string
     input: Record<string, unknown>
-    course_name?: string
   }
+  // The project the access check authorized, never a separate copy (#312).
+  const course_name = req.courseName!
 
   if (!workflow_id || input === undefined) {
     return res.status(400).json({ error: 'workflow_id and input are required' })
@@ -47,19 +54,6 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
   // but a plain object would turn a malformed request into a 500.
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     return res.status(400).json({ error: 'input must be a JSON object' })
-  }
-
-  if (!course_name) {
-    return res.status(400).json({ error: 'course_name is required' })
-  }
-
-  const courseMetadata = await getCourseMetadata(course_name)
-  if (!courseMetadata) {
-    return res.status(404).json({ error: 'Project not found' })
-  }
-
-  if (!req.user || !hasCourseAccess(req.user, courseMetadata)) {
-    return res.status(403).json({ error: 'Access denied' })
   }
 
   const resolved = await resolveSimCredentials(course_name)
@@ -93,8 +87,8 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
       workflowId: workflow_id,
     })
     if (!allowed) {
-      console.warn('[runSimWorkflow] workflow outside project workspace', {
-        course_name,
+      log.warn('workflow outside project workspace', {
+        course: course_name,
         workflow_id,
       })
       return res.status(403).json({
@@ -106,7 +100,11 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
       const mapped = simUpstreamErrorResponse(error.status)
       return res.status(mapped.status).json({ error: mapped.error })
     }
-    console.error('[runSimWorkflow] workspace check failed', error)
+    log.error(
+      'Sim workspace check failed',
+      { course: course_name, workflow_id },
+      error,
+    )
     return res
       .status(502)
       .json({ error: 'Could not verify the workflow against Sim' })
@@ -122,7 +120,8 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
   // keys that collide with those before adding our own `stream`.
   const { input: safeInput, stripped } = sanitizeSimWorkflowInput(input)
   if (stripped.length > 0) {
-    console.warn('[runSimWorkflow] dropped reserved Sim control fields', {
+    log.warn('dropped reserved Sim control fields', {
+      course: course_name,
       workflow_id,
       stripped,
     })
@@ -147,10 +146,11 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
         errText,
         `Sim API returned ${simResponse.status}: ${simResponse.statusText}`,
       )
-      console.error('[runSimWorkflow] Sim API error', {
+      log.error('Sim API error', {
+        course: course_name,
         workflow_id,
         status: simResponse.status,
-        message: errMessage,
+        message: errMessage.slice(0, 500),
       })
       // Sim's own 401/403 mean the project's key was rejected, not that this
       // caller failed to authenticate here — forwarding them verbatim reads
@@ -163,7 +163,8 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
     }
 
     const result = (await simResponse.json()) as SimExecutionResult
-    console.debug('[runSimWorkflow] success', {
+    log.debug('Sim workflow finished', {
+      course: course_name,
       workflow_id,
       success: result.success,
     })
@@ -175,14 +176,15 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
         .status(408)
         .json({ error: 'Sim workflow timed out after 5 minutes' })
     }
-    console.error('[runSimWorkflow] unexpected error', {
-      workflow_id,
-      error: error instanceof Error ? error.message : String(error),
-    })
+    log.error(
+      'unexpected error running Sim workflow',
+      { course: course_name, workflow_id },
+      error,
+    )
     return res.status(500).json({
       error: error instanceof Error ? error.message : 'Internal server error',
     })
   }
 }
 
-export default withAuth(handler)
+export default withCourseAccessFromRequest('any')(handler)

@@ -46,6 +46,40 @@
   outline-offset: 2px !important;
 }
 
+/*
+ * Composite inputs (shadcn InputGroup / Combobox input group): the text input
+ * is only part of the visible field, so the indicator moves to the wrapper and
+ * encloses the icons, chips, and buttons too. More specific than the rule
+ * above; the doc-group-multiselect override further down still wins.
+ */
+[data-slot='input-group'] [data-slot='input-group-control']:focus-visible,
+[data-slot='combobox-input-group'] [data-slot='combobox-input']:focus-visible {
+  outline: none !important;
+}
+[data-slot='input-group']:has([data-slot='input-group-control']:focus-visible),
+[data-slot='combobox-input-group']:has(
+    [data-slot='combobox-input']:focus-visible
+  ) {
+  outline: 2px solid var(--illinois-orange) !important;
+  outline-offset: 2px !important;
+}
+
+/*
+ * Tailwind v4 preflight sets `cursor: default` on buttons. Mantine controls
+ * used a pointer. Restore it for buttons and button-role controls.
+ * Element-level specificity, so a utility (cursor-not-allowed, cursor-text)
+ * still wins. Disabled buttons fall back to the default cursor unless a
+ * utility says otherwise.
+ */
+button,
+:where([role='button']) {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
 /* Skip navigation link for keyboard/screen reader users */
 .skip-nav-link {
   position: absolute;
@@ -132,6 +166,18 @@
      theme rather than the OS, so native scrollbars, autofill and the file input
      follow the app theme. */
   color-scheme: light;
+
+  /* Height of the site-wide announcement bar, set at runtime by
+     SiteAnnouncementBanner. Fixed/sticky chrome offsets by it and full-viewport
+     layouts subtract it; 0px whenever no bar is showing. */
+  --announcement-banner-height: 0px;
+
+  /* The viewport below the announcement bar. Full-height layouts use this
+     instead of 100vh so the bar doesn't make them scroll. */
+  --viewport-height: calc(100vh - var(--announcement-banner-height));
+
+  /* Height of the fixed site navbar. Pages pad and sticky chrome offsets by it. */
+  --navbar-height: 80px;
 
   /* Primary Colors */
   --illinois-orange: #ff5f05; /* will override below to be accessible orange, left here for reference */
@@ -476,17 +522,25 @@
 }
 
 /*
- * Document-group combobox ("Select Group"): the shadcn combobox already draws
- * its own focus indicator (`focus-within:border-ring` plus a 3px
- * around the first. Suppress the outline on the input group and its text
- * input only — the chips' remove buttons have no ring of their own and keep
- * the global one. Higher specificity than the `*:focus-visible` rule above,
- * so it wins without needing to be declared later.
+ * Searchable dropdowns: focus lands on the inner text field, which has no
+ * border radius, so the global outline draws a rectangle inside the control.
+ * Suppress that inner outline and draw one ring on the rounded shell so it
+ * covers the logo, field, and chevron together.
+ * Higher specificity than `*:focus-visible`, and !important so it wins.
  */
-[data-slot='combobox-input-group'].doc-group-multiselect:focus-visible,
-[data-slot='combobox-input-group'].doc-group-multiselect:focus-within,
-.doc-group-multiselect [data-slot='combobox-input']:focus-visible {
+[data-slot='combobox-input']:focus,
+[data-slot='combobox-input']:focus-visible,
+[data-slot='combobox-trigger']:focus,
+[data-slot='combobox-trigger']:focus-visible,
+[data-slot='combobox-clear']:focus,
+[data-slot='combobox-clear']:focus-visible {
   outline: none !important;
+  outline-offset: 0 !important;
+}
+
+[data-slot='combobox-input-group']:focus-within {
+  outline: 2px solid var(--illinois-orange) !important;
+  outline-offset: 2px !important;
 }
 
 /*
@@ -626,6 +680,15 @@ html {
   background: var(--illinois-white);
   /* Replaces DaisyUI's global mobile tap-highlight suppression. */
   -webkit-tap-highlight-color: transparent;
+}
+
+/* The banner is sticky and the navbar is fixed, so trackpad rubber-banding
+   moves them apart and opens a gap between them. Touch devices keep their
+   bounce and pull-to-refresh. */
+@media (hover: hover) and (pointer: fine) {
+  html {
+    overscroll-behavior-y: none;
+  }
 }
 
 html.dark {

@@ -67,6 +67,7 @@ import { useUpdateConversation } from '@/hooks/queries/useUpdateConversation'
 import { CropwizardLicenseDisclaimer } from '~/pages/cropwizard-licenses'
 
 import { get_user_permission } from '~/components/UIUC-Components/runAuthCheck'
+import { useFetchIsSuperAdmin } from '~/hooks/queries/useFetchIsSuperAdmin'
 
 import {
   handleFunctionCall,
@@ -164,7 +165,14 @@ export const Chat = memo(
       error: toolLoadingError,
     } = useFetchAllWorkflows(getCurrentPageName())
 
-    const permission = get_user_permission(courseMetadata, auth)
+    const { data: isPlatformSuperAdmin } = useFetchIsSuperAdmin({
+      enabled: auth.isAuthenticated,
+    })
+    const permission = get_user_permission(
+      courseMetadata,
+      auth,
+      isPlatformSuperAdmin === true,
+    )
 
     useEffect(() => {
       if (
@@ -685,8 +693,8 @@ export const Chat = memo(
                               .map((content) => content.text!)
                               .join(' ')
                           : typeof msg.content === 'string'
-                            ? msg.content
-                            : ''
+                          ? msg.content
+                          : ''
                         return `${msg.role}: ${contentText.trim()}`
                       })
                       .filter((text) => text.length > 0)
@@ -705,8 +713,8 @@ export const Chat = memo(
                               .map((content) => content.text!)
                               .join(' ')
                           : typeof msg.content === 'string'
-                            ? msg.content
-                            : ''
+                          ? msg.content
+                          : ''
                         return `${msg.role}: ${contentText.trim()}`
                       })
                       .filter((text) => text.length > 0)
@@ -734,11 +742,11 @@ export const Chat = memo(
                       typeof msg.content === 'string'
                         ? msg.content.trim()
                         : Array.isArray(msg.content)
-                          ? msg.content
-                              .map((c) => c.text)
-                              .join(' ')
-                              .trim()
-                          : '',
+                        ? msg.content
+                            .map((c) => c.text)
+                            .join(' ')
+                            .trim()
+                        : '',
                   })),
                 },
                 key: getOpenAIKey(llmProviders, courseMetadata, apiKey),
@@ -1867,7 +1875,7 @@ export const Chat = memo(
                     key={index}
                     role="button"
                     tabIndex={0}
-                    className="w-full rounded-lg hover:cursor-pointer hover:bg-(--welcome-button-hover) hover:text-(--background)"
+                    className="w-full cursor-pointer rounded-lg hover:bg-(--welcome-button-hover) hover:text-(--background)"
                     onClick={() => {
                       setInputContent('') // First clear the input
                       setTimeout(() => {
@@ -1891,14 +1899,16 @@ export const Chat = memo(
                       type="button"
                       variant="link"
                       tabIndex={-1}
-                      className={`text-md h-auto p-2 leading-relaxed font-bold text-inherit hover:underline ${montserrat_paragraph.variable} font-montserratParagraph`}
+                      className={`text-md h-auto w-full items-start justify-start gap-2 p-2 text-left leading-relaxed font-bold whitespace-normal text-inherit hover:underline ${montserrat_paragraph.variable} font-montserratParagraph`}
                     >
                       <IconArrowRight
-                        size={25}
+                        size={20}
                         aria-hidden="true"
-                        className="mr-2 min-w-[40px]"
+                        className="mt-0.5 size-5! shrink-0"
                       />
-                      <p className="whitespace-break-spaces">{statement}</p>
+                      <span className="min-w-0 flex-1 text-left whitespace-normal">
+                        {statement}
+                      </span>
                     </Button>
                   </div>
                 ))}
@@ -2105,11 +2115,6 @@ export const Chat = memo(
 
         <SourcesSidebarProvider>
           <div className="overflow-wrap relative flex h-full w-full flex-col overflow-hidden bg-(--background) text-(--foreground)">
-            {/*
-            <div className="justify-center" style={{ height: '40px' }}>
-              <ChatNavbar bannerUrl={bannerUrl as string} isgpt4={true} />
-            </div>
-*/}
             {permission == 'edit' ? (
               <div className="group absolute top-4 right-4 z-20">
                 <button

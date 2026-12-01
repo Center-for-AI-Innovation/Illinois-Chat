@@ -47,6 +47,7 @@ import { BedrockModelID } from '../modelProviders/types/bedrock'
 import { GeminiModelID } from '../modelProviders/types/gemini'
 import { SambaNovaModelID } from '../modelProviders/types/SambaNova'
 import { OllamaModelIDs } from '../modelProviders/ollama'
+import { REDACTED_SECRET } from '../modelProviders/providerSecrets'
 
 import {
   State,
@@ -763,6 +764,15 @@ describe('getOpenAIKey', () => {
     )
     expect(key).toBe('user')
   })
+
+  it('sends no key when the project key is only a redacted placeholder', () => {
+    const key = getOpenAIKey(
+      { OpenAI: { apiKey: REDACTED_SECRET, enabled: true } } as any,
+      {} as any,
+      'user',
+    )
+    expect(key).toBe('')
+  })
 })
 
 describe('handleNonStreamingResponse / handleStreamingResponse', () => {
@@ -1057,6 +1067,31 @@ describe('updateConversationInDatabase', () => {
         user_id: 'u@example.com',
       }),
     )
+  })
+})
+
+describe('updateConversationInDatabase: error status', () => {
+  it('writes an ERROR line when the save answers with an error status', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response('{}', { status: 401 }),
+    )
+
+    await updateConversationInDatabase(
+      {
+        id: 'c1',
+        userEmail: 'u@example.com',
+        model: { id: OpenAIModelID.GPT_4o },
+        messages: [{ id: 'm1', role: 'assistant', content: 'hi' }],
+      } as any,
+      'CS101',
+      { headers: {}, socket: { remoteAddress: 'ra' } } as any,
+    )
+
+    const line = String(error.mock.calls[0]?.[0])
+    expect(line).toContain('could not save the conversation of an API chat')
+    expect(line).toContain('status=401')
+    expect(line).toContain('course=CS101')
   })
 })
 

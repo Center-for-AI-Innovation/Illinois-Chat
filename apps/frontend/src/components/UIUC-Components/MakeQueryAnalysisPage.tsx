@@ -31,9 +31,9 @@ import { useEffect, useState } from 'react'
 import SettingsLayout, {
   getInitialCollapsedState,
 } from '~/components/Layout/SettingsLayout'
+import { useFetchIsSuperAdmin } from '~/hooks/queries/useFetchIsSuperAdmin'
 import { GRID_CONFIGS, useResponsiveGrid } from '~/utils/responsiveGrid'
 import { downloadConversationHistory } from '~/utils/downloadConversationHistory'
-import { getProjectStats } from '../../pages/api/UIUC-api/getProjectStats'
 import ConversationsHeatmapByHourChart from './ConversationsHeatmapByHourChart'
 import ConversationsPerDayChart from './ConversationsPerDayChart'
 import ConversationsPerDayOfWeekChart from './ConversationsPerDayOfWeekChart'
@@ -105,6 +105,8 @@ const formatPercentageChange = (value: number | null | undefined) => {
 
 const MakeQueryAnalysisPage = ({ course_name }: { course_name: string }) => {
   const auth = useAuth()
+  const { data: isSuperAdmin, isLoading: isSuperAdminLoading } =
+    useFetchIsSuperAdmin({ enabled: auth.isAuthenticated })
   const [courseMetadata, setCourseMetadata] = useState<CourseMetadata | null>(
     null,
   )
@@ -371,12 +373,13 @@ const MakeQueryAnalysisPage = ({ course_name }: { course_name: string }) => {
 
   const [view, setView] = useState('hour')
 
-  if (auth.isLoading || !courseMetadata) {
+  if (auth.isLoading || isSuperAdminLoading || !courseMetadata) {
     return <LoadingSpinner />
   }
 
   if (
     courseMetadata &&
+    isSuperAdmin !== true &&
     currentEmail !== (courseMetadata.course_owner as string) &&
     courseMetadata.course_admins.indexOf(currentEmail) === -1
   ) {
@@ -421,7 +424,7 @@ const MakeQueryAnalysisPage = ({ course_name }: { course_name: string }) => {
         <main
           id="main-content"
           tabIndex={-1}
-          className="course-page-main flex min-h-screen w-full flex-col items-center"
+          className="course-page-main flex min-h-(--viewport-height) w-full flex-col items-center"
         >
           <h1 className="sr-only">
             {getChatbotDisplayName(course_name, courseMetadata)} Analytics
@@ -439,7 +442,7 @@ const MakeQueryAnalysisPage = ({ course_name }: { course_name: string }) => {
                   <Button
                     type="button"
                     variant="dashboard"
-                    className={`${montserrat_paragraph.variable} font-montserratParagraph h-12 w-full items-center justify-center gap-2.5 rounded-2xl px-2 text-sm transition-colors sm:w-auto sm:px-4 sm:text-base`}
+                    className={`${montserrat_paragraph.variable} font-montserratParagraph h-12 w-full items-center justify-center gap-2.5 rounded-4xl px-2 text-sm font-normal transition-colors sm:w-auto sm:px-4 sm:text-base`}
                     onClick={() => handleDownload(course_name)}
                   >
                     <span className="hidden sm:inline">

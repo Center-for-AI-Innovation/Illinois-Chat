@@ -44,6 +44,7 @@ import {
   supabasePoolerWarning,
   type EmbeddingOverrideConfig,
 } from '~/utils/projectConnections/validation'
+import { isSameOriginAsAny } from '~/utils/ncsaHostedAuth'
 
 const PROBE_TIMEOUT_MS = 5_000
 
@@ -270,14 +271,15 @@ function classifyUnknown(e: unknown): TestResult {
         ? cause
         : ''
   const errno = (e as { code?: string } | undefined)?.code
-  // Log the raw upstream error so operators can see what actually failed.
-  // The user-facing response keeps a sanitized code/message — secrets in
-  // upstream errors (e.g. presigned URLs, connection strings) never leave
-  // the server.
+  // Log the name and the code of the upstream error, and not its message:
+  // the message of a database or storage client can hold a presigned URL or
+  // the connection string that the person gave, and those are secrets. The
+  // code that the classification below gives is in the reply and in the audit
+  // row.
   console.warn(
     `[projectConnections/tester] upstream error name=${errName} errno=${
       errno ?? '(none)'
-    } msg=${rawMsg}${causeMsg ? ` cause=${causeMsg}` : ''}`,
+    }`,
   )
   // Include the Error name in the classification haystack — Qdrant's client
   // throws `QdrantClientTimeoutError` with the bland message "This operation
@@ -531,19 +533,23 @@ export async function testEmbedding(
       probeUrl = new URL('/api/tags', u).toString()
     } else {
       // openai (or any future OpenAI-compatible provider)
-      const apiBase =
-        cfg.api_base ||
-        process.env.EMBEDDING_API_BASE ||
-        'https://api.openai.com/v1'
+      const envApiBase =
+        process.env.EMBEDDING_API_BASE || 'https://api.openai.com/v1'
+      const apiBase = cfg.api_base || envApiBase
+      // Only fall back to server env keys when probing the env-configured
+      // endpoint; a project-supplied api_base must bring its own api_key.
       const apiKey =
         cfg.api_key ||
-        process.env.OPENAI_API_KEY ||
-        process.env.NCSA_HOSTED_API_KEY
+        (isSameOriginAsAny(apiBase, [envApiBase])
+          ? process.env.OPENAI_API_KEY || process.env.NCSA_HOSTED_API_KEY
+          : undefined)
       if (!apiKey) {
         return {
           ok: false,
           code: 'auth',
-          message: 'No api_key supplied and OPENAI_API_KEY is not set',
+          message: cfg.api_base
+            ? 'api_key is required when api_base is set'
+            : 'No api_key supplied and OPENAI_API_KEY is not set',
         }
       }
       const u = new URL(apiBase)

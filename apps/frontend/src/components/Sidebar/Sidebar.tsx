@@ -25,6 +25,7 @@ import { type CourseMetadata } from '~/types/courseMetadata'
 import { useAuth } from 'react-oidc-context'
 import { get_user_permission } from '~/components/UIUC-Components/runAuthCheck'
 import { normalizeDisplayName } from '~/utils/chatbotDisplayName'
+import { useFetchIsSuperAdmin } from '~/hooks/queries/useFetchIsSuperAdmin'
 
 interface Props<T> {
   isOpen: boolean
@@ -68,8 +69,11 @@ const Sidebar = <T,>({
   const { t } = useTranslation('promptbar')
   const nextRouter = useRouter()
   const auth = useAuth()
+  const { data: isPlatformSuperAdmin } = useFetchIsSuperAdmin({
+    enabled: auth.isAuthenticated,
+  })
   const permission = courseMetadata
-    ? get_user_permission(courseMetadata, auth)
+    ? get_user_permission(courseMetadata, auth, isPlatformSuperAdmin === true)
     : 'no_permission'
   // A display name is shown exactly as the owner typed it; without one, the
   // project name is prettified (dashes to spaces, title case).

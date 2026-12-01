@@ -82,6 +82,7 @@ This script:
 | `--create-schema` | Apply `infra/db/init-schema.sql` to an empty database. |
 | `--clean` | Remove the dev containers and volumes first, then recreate the schema. Cannot be combined with `--create-schema`. |
 | `--no-sim` | Start without the Sim AI tool stack. |
+| `--apps` | After infrastructure is up, also start the backend, ingest worker, and frontend in this terminal. `Ctrl+C` stops those three processes and leaves Docker running. Can be combined with `--create-schema` or `--clean`. |
 | `-h`, `--help` | Show usage. |
 
 ### 4. Set the model values in the app env files
@@ -122,7 +123,15 @@ MINIO_PUBLIC_ENDPOINT=http://localhost:10000
 
 ### 5. Run the apps
 
-Run each in its own terminal:
+To start the backend, ingest worker, and frontend together:
+
+```bash
+bash infra/scripts/start-dev.sh --apps
+```
+
+`Ctrl+C` stops those three processes. Docker stays up until `bash infra/scripts/stop-dev.sh`.
+
+Or run each in its own terminal:
 
 ```bash
 # Flask backend
@@ -223,6 +232,10 @@ Linting is enforced with [Trunk](https://trunk.io) (`npm exec trunk check` in th
 
 - Re-run `bash infra/scripts/start-dev.sh` to create or append missing local env keys.
 - Fill hosted model/API values in the app-local `.env` files when you need non-local services.
+
+**Reading the logs**
+
+- How to read a log line, follow one request id across the frontend, the backend and the worker, and turn on `DEBUG` for one service: "Reading the logs" on [Troubleshooting](../self-hosting/troubleshooting.md#reading-the-logs). What each level means: [Logging](logging.md).
 
 Stack-level symptoms (`Database is empty`, the `SIM_APPROVAL_ADMIN_EMAIL` exit, an old Postgres volume) are on [Troubleshooting](../self-hosting/troubleshooting.md).
 

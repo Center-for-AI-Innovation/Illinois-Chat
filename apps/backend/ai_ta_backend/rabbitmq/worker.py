@@ -1,6 +1,6 @@
 import os
 import ssl
-import traceback
+import time
 from typing import List, Optional
 
 import pika
@@ -9,6 +9,17 @@ import json
 import sys
 import threading
 import multiprocessing as mp
+
+try:
+    from ai_ta_backend.rabbitmq.log_setup import bind, clear, configure_logging
+except ModuleNotFoundError:
+    from log_setup import bind, clear, configure_logging
+
+# At module level, so the spawned ingest child (which re-imports this file as
+# __mp_main__) is configured too. Must run before the rmsql import.
+configure_logging()
+# Explicit name: this module is '__main__' in the parent and '__mp_main__' in the child.
+logger = logging.getLogger('worker')
 
 from rmsql import SQLAlchemyIngestDB
 from connection_resolver import WorkerConnectionResolver
@@ -23,19 +34,57 @@ MAX_JOB_RETRIES = int(os.getenv('MAX_JOB_RETRIES', '10'))  # messages
 worker_thread: threading.Thread | None = None
 worker_running = threading.Event()
 
-
-logging.getLogger('pika').setLevel(logging.WARNING)
-
 INGEST_TIMEOUT = int(os.getenv('INGEST_SUBPROCESS_TIMEOUT', '300'))  # seconds; per-doc OCR watchdog cap
+# Fixed idle cut-off of AWS NAT gateways and network load balancers (Amazon MQ brokers sit
+# behind one): a TCP flow with no packets for this long is dropped and the next packet gets RST.
+AWS_IDLE_CUTOFF = 350  # seconds
 
 
-def _ingest_child(job_id, inputs):
+def _heartbeat_from_env():
+    """AMQP heartbeat timeout in seconds, from RABBITMQ_HEARTBEAT (default 60).
+
+    Pika sends a frame every half the timeout, so 60 keeps traffic on the wire every 30s, under
+    AWS_IDLE_CUTOFF. In pika an explicit integer always overrides the broker's proposal (the
+    broker-side setting only matters for a client that passes None), which is how the old 900
+    got negotiated unchanged (#376). "broker" passes None; 0 would disable heartbeats and is
+    refused, as are unparsable values: both fall back to 60.
+    """
+    raw = os.getenv('RABBITMQ_HEARTBEAT', '').strip().lower()
+    if raw == '':
+        return 60
+    if raw == 'broker':
+        return None
+    try:
+        value = int(raw)
+    except ValueError:
+        value = -1
+    if value < 1:
+        logger.warning("RABBITMQ_HEARTBEAT=%r is invalid or would disable heartbeats; using 60", raw)
+        return 60
+    if value / 2 >= AWS_IDLE_CUTOFF:
+        logger.warning("RABBITMQ_HEARTBEAT=%s sends a frame only every %ss, past the %ss idle cut-off of AWS "
+                       "NAT gateways and load balancers; idle connections will be dropped (#376)",
+                       value, value // 2, AWS_IDLE_CUTOFF)
+    return value
+
+
+RABBITMQ_HEARTBEAT = _heartbeat_from_env()
+# How often the consumer thread services the AMQP connection while an ingest child runs.
+# Must stay well under RABBITMQ_HEARTBEAT / 2 so heartbeat frames go out on time.
+KEEPALIVE_INTERVAL = 1.0  # seconds
+RECONNECT_MAX_DELAY = 60  # seconds; cap on the back-off between reconnect attempts
+STABLE_SESSION = 30  # seconds; a consume session shorter than this keeps the back-off growing
+
+
+def _ingest_child(job_id, rid, inputs):
     """Runs in a spawned subprocess: fresh Ingest() (no inherited fds/threads), do the work.
 
     Connections are re-resolved here rather than passed in: a ResolvedConnections holds
     live SQLAlchemy engines / Qdrant / boto3 clients, none of which survive pickling
     across the spawn boundary.
     """
+    # Context does not cross the spawn boundary, so bind it again here.
+    bind(rid=rid, job=job_id, course=inputs.get('course_name'))
     try:
         from ingest import Ingest as _Ingest
         from rmsql import SQLAlchemyIngestDB as _SQLAlchemyIngestDB
@@ -45,18 +94,38 @@ def _ingest_child(job_id, inputs):
         _Ingest().main_ingest(job_id=job_id, _resolved_connections=resolved, **inputs)
         sys.exit(0)
     except Exception:
-        logging.error("Ingest child exception:\n%s", traceback.format_exc())
+        logger.exception("ingest child failed")
         sys.exit(3)
 
 
-def run_ingest_isolated(job_id, inputs):
+def run_ingest_isolated(job_id, rid, inputs, keepalive=None, _target=_ingest_child):
     """Run main_ingest in a spawned child with a hard timeout so a hung/huge OCR can't block the
     consumer thread (RabbitMQ heartbeats) or the Flask ALB health check, and a native segfault in
-    the OCR libs kills only the child. Returns None on clean completion, else an error string."""
+    the OCR libs kills only the child. Returns None on clean completion, else an error string.
+
+    `keepalive`, when given, is called about every KEEPALIVE_INTERVAL seconds while the child
+    runs. The worker passes a function that services the AMQP connection, so heartbeat frames
+    keep flowing during a long OCR instead of the consumer thread going silent in join(). If it
+    raises (the connection was lost mid-job) the wait carries on without it: the child's work
+    and the per-document status rows are still worth finishing, and the broker redelivers the
+    unacked message by itself once it notices the connection is gone.
+    """
     ctx = mp.get_context('spawn')  # spawn, NOT fork: worker is multithreaded (Flask) -> fork can deadlock
-    p = ctx.Process(target=_ingest_child, args=(job_id, inputs))
+    p = ctx.Process(target=_target, args=(job_id, rid, inputs))  # _target is swapped only by tests
     p.start()
-    p.join(INGEST_TIMEOUT)
+    deadline = time.monotonic() + INGEST_TIMEOUT
+    while p.is_alive():
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        p.join(min(KEEPALIVE_INTERVAL, remaining))
+        if keepalive is not None:
+            try:
+                keepalive()
+            except Exception:  # pylint: disable=broad-except
+                logger.warning("RabbitMQ connection lost while an ingest child was running; "
+                               "waiting for the child without heartbeats", exc_info=True)
+                keepalive = None
     if p.is_alive():
         p.kill()
         p.join(10)
@@ -79,7 +148,9 @@ class Worker:
         self.rabbitmq_queue = os.getenv('RABBITMQ_QUEUE', 'uiuc-chat')
         self.connection: pika.BlockingConnection | None = None
         self.channel: pika.adapters.blocking_connection.BlockingChannel | None = None
-        self.connect()
+        self._stop = threading.Event()
+        # No connect() here: listen_for_jobs owns connecting, so a broker that is down at
+        # start-up is retried with back-off instead of crashing the process before Flask is up.
 
         self.sql_session = SQLAlchemyIngestDB()
         self.resolver = WorkerConnectionResolver(self.sql_session)
@@ -94,10 +165,9 @@ class Worker:
 
     def connect(self):
         parameters = pika.URLParameters(self.rabbitmq_url)
-        # Keep the connection alive across the long (up to INGEST_TIMEOUT) subprocess wait so
-        # RabbitMQ doesn't drop us mid-OCR and redeliver the message (which the redelivery guard
-        # would then mislabel as "worker crashed").
-        parameters.heartbeat = max(900, INGEST_TIMEOUT * 3)
+        # Short heartbeat on purpose (see _heartbeat_from_env). The long ingest wait no longer
+        # needs a long timeout: run_ingest_isolated services the connection while the child runs.
+        parameters.heartbeat = RABBITMQ_HEARTBEAT
         if self.rabbitmq_ssl:
             # Necessary for AWS AmazonMQ
             ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLSv1_2)
@@ -114,12 +184,12 @@ class Worker:
                 self.channel.stop_consuming(self.consumer)
                 self.channel.close()
         except Exception:
-            pass
+            logger.debug("closing the RabbitMQ channel failed", exc_info=True)
         try:
             if self.connection and self.connection.is_open:
                 self.connection.close()
         except Exception:
-            pass
+            logger.debug("closing the RabbitMQ connection failed", exc_info=True)
 
         self.channel = None
         self.connection = None
@@ -133,16 +203,39 @@ class Worker:
         )
 
     def process_job(self, channel, method, header, body):
-        content = json.loads(body.decode())
-        job_id = content['job_id']
-        logging.info("----------------------------------------")
-        logging.info("--------------Incoming job--------------")
-        logging.info("----------------------------------------")
-        inputs = content['inputs']
-        logging.info(inputs)
+        started = time.monotonic()
+        content = None
+        try:
+            content = json.loads(body.decode())
+            job_id = content['job_id']
+            inputs = content['inputs']
+            course = inputs.get('course_name')
+            # The retry path compares and adds to it: any other type would raise there, out of
+            # the except handler, and the message would come back for ever.
+            retry_count = content.get('retry_count', 0)
+            if not isinstance(retry_count, int) or isinstance(retry_count, bool) or retry_count < 0:
+                raise ValueError("retry_count is not a count")
+        except Exception as e:  # pylint: disable=broad-except
+            # Ack it: a message we cannot read would otherwise kill the consumer.
+            # Log the shape, not the bytes: a job's inputs can hold a whole document.
+            shape = ('keys=%s' % sorted(content) if isinstance(content, dict) else 'bytes=%d' % len(body))
+            logger.error("discarding unparseable message (%s: %s) %s", type(e).__name__, e, shape)
+            channel.basic_ack(delivery_tag=method.delivery_tag)
+            return
+        bind(rid=content.get('request_id'), job=job_id, course=course)
+        # Retries come back at once; keep their lines out of INFO.
+        level = logging.INFO if retry_count == 0 else logging.DEBUG
+        s3_path = inputs.get('s3_paths')
+        if isinstance(s3_path, list):
+            s3_path = s3_path[0] if s3_path else None
+        if s3_path or not inputs.get('url'):
+            logger.log(level, "job received file=%s s3_path=%s retry=%s", inputs.get('readable_filename'), s3_path,
+                       retry_count)
+        else:
+            logger.log(level, "job received file=%s url=%s retry=%s", inputs.get('readable_filename'),
+                       inputs.get('url'), retry_count)
 
-        retry_count = content['retry_count'] if 'retry_count' in content else 0
-
+        status_db = None
         try:
             # Resolve the project's connections once. Ingest status tables live
             # on the project documents DB (external when configured, else host) --
@@ -160,10 +253,12 @@ class Worker:
 
             prog_doc = status_db.fetch_document_in_progress(job_id)
             if not prog_doc:
-                logging.error(f"Job ID {job_id} not found in DocumentsInProgress table.")
+                logger.error("job failed: job id %s not found in documents_in_progress", job_id)
                 channel.basic_ack(delivery_tag=method.delivery_tag)
             else:
                 if "error" in prog_doc and prog_doc["error"] == 'Attempting ingest':
+                    crash_error = "Ingest could not resolve successfully, worker crashed (e.g. ran out of memory)"
+                    logger.error("job failed: %s", crash_error)
                     status_db.insert_failed_document({
                         "s3_path": str(prog_doc["s3_path"]),
                         "readable_filename": prog_doc["readable_filename"],
@@ -171,7 +266,7 @@ class Worker:
                         "url": prog_doc["url"],
                         "base_url": prog_doc["base_url"],
                         "doc_groups": prog_doc["doc_groups"],
-                        "error": "Ingest could not resolve successfully, worker crashed (e.g. ran out of memory)",
+                        "error": crash_error,
                     })
                     status_db.delete_document_in_progress(job_id)
                     channel.basic_ack(delivery_tag=method.delivery_tag)
@@ -183,8 +278,11 @@ class Worker:
                     # OCR can't block RabbitMQ heartbeats or the ALB health check, and a native
                     # segfault kills only the child. On timeout/crash: record a clear failure and
                     # ack (no requeue -> no redelivery-guard mislabel).
-                    failure = run_ingest_isolated(job_id, inputs)
+                    failure = run_ingest_isolated(
+                        job_id, content.get('request_id'), inputs,
+                        keepalive=lambda: self.connection.process_data_events(time_limit=0))
                     if failure is not None:
+                        logger.error("job failed: %s", failure[:500])
                         status_db.insert_failed_document({
                             "s3_path": str(prog_doc["s3_path"]),
                             "readable_filename": prog_doc["readable_filename"],
@@ -196,58 +294,148 @@ class Worker:
                         })
                         status_db.delete_document_in_progress(job_id)
                     channel.basic_ack(delivery_tag=method.delivery_tag)
-        except Exception as e:
+                    if failure is None:
+                        logger.info("job done ms=%d", int((time.monotonic() - started) * 1000))
+        except pika.exceptions.AMQPError:
+            # The connection or channel is gone (lost mid-job, or the ack above failed). Don't
+            # republish: the broker redelivers the unacked message itself once it notices the
+            # connection dropped, and listen_for_jobs reconnects.
+            raise
+        except Exception as e:  # pylint: disable=broad-except
+            # Only resolver and status-DB errors get here: run_ingest_isolated never raises.
+            # One first try plus MAX_JOB_RETRIES retries.
+            attempt, attempts = retry_count + 1, MAX_JOB_RETRIES + 1
             if retry_count < MAX_JOB_RETRIES:
-                logging.info(f"Resubmitting {job_id} to queue (retry #{retry_count+1})")
+                if attempt == 1:
+                    logger.exception("job failed before ingest (DB or connection resolve), attempt %d/%d",
+                                     attempt, attempts)
+                else:
+                    logger.debug("job failed before ingest (DB or connection resolve), attempt %d/%d: %s: %s",
+                                 attempt, attempts, type(e).__name__, e)
                 content["retry_count"] = retry_count + 1
                 properties = pika.BasicProperties(delivery_mode=2, reply_to=header.reply_to)
-                # TODO: Channel is likely broken here
-                self.connect()
-                self.channel.basic_publish(exchange='',
+                # Republish on the delivering channel and ack the original. Reconnecting here
+                # (as before) left the old delivery unacked and, with prefetch 1, froze the
+                # consumer on the replacement channel.
+                channel.basic_publish(exchange='',
                                       routing_key=self.rabbitmq_queue,
                                       properties=properties,
                                       body=json.dumps(content))
+                channel.basic_ack(delivery_tag=method.delivery_tag)
             else:
-                logging.info(f"Job {job_id} failed after {MAX_JOB_RETRIES} retries. Discarding job.")
+                logger.exception("job failed before ingest (DB or connection resolve), discarded after %d attempts",
+                                 attempt)
+                if status_db is None:
+                    status_db = self._status_db_after_failed_resolve(inputs.get('course_name', ''))
+                self._record_discarded_job(status_db, job_id, inputs,
+                                           # The admin sees this text. The error type only: the text of
+                                           # a driver error names the database host and user. The worker
+                                           # log has the full error.
+                                           "the database or the connections of the project could not be "
+                                           "reached (%s)" % type(e).__name__,
+                                           attempt)
+                channel.basic_ack(delivery_tag=method.delivery_tag)
+        finally:
+            clear()
+
+    def _status_db_after_failed_resolve(self, course_name):
+        """The database with the status rows of a job whose resolve() failed every time.
+
+        resolve() builds all the connections of the project. Ask only for the documents
+        database: when a different part failed, the rows can still be updated. Returns None
+        when that fails too. No row is written then: a failed row in the host database is in
+        the wrong place for a project with its own documents database.
+        """
+        try:
+            engine = self.resolver.resolve_documents_engine(course_name)
+        except Exception as e:  # pylint: disable=broad-except
+            # Type only: the text of a driver error can name the project's database host and user.
+            logger.error("discarded job not recorded: the documents database of course=%s could not be resolved "
+                         "(%s); its documents_in_progress row stays, so the file shows as ingesting", course_name,
+                         type(e).__name__)
+            return None
+        return SQLAlchemyIngestDB(engine=engine) if engine else self.sql_session
+
+    @staticmethod
+    def _record_discarded_job(status_db, job_id, inputs, error, attempts):
+        """Best effort: move a discarded job from documents_in_progress to documents_failed,
+        so the dashboard stops showing the file as ingesting. The database may be the thing
+        that failed, so this can fail as well; then it only logs."""
+        if status_db is None:
+            return
+        s3_paths = inputs.get('s3_paths', '')
+        try:
+            status_db.insert_failed_document({
+                "s3_path": s3_paths[0] if isinstance(s3_paths, list) and s3_paths else str(s3_paths or ''),
+                "readable_filename": inputs.get('readable_filename', ''),
+                "course_name": inputs.get('course_name', ''),
+                "url": inputs.get('url'),
+                "base_url": inputs.get('base_url'),
+                "doc_groups": inputs.get('groups', ''),
+                "error": "Job discarded after %d attempts: %s" % (attempts, error),
+            })
+            status_db.delete_document_in_progress(job_id)
+        except Exception:  # pylint: disable=broad-except
+            logger.warning("could not record the discarded job in the database", exc_info=True)
 
     def listen_for_jobs(self):
-        logging.info("Worker connecting to RabbitMQ...")
-        if not self.is_connected():
-            logging.error("RabbitMQ is offline")
-            return
-
-        logging.info("Worker connected to RabbitMQ")
-        self.consumer = self.channel.basic_consume(
-            queue=self.rabbitmq_queue,
-            on_message_callback=self.process_job,
-            auto_ack=False
-        )
-
-        # start listening
-        logging.info("Waiting for messages. To exit press CTRL+C")
-        worker_running.set()  # mark healthy
-
+        """Consume until the process exits. A lost connection (broker restart, an idle time-out
+        at a load balancer, missed heartbeats) is logged and reconnected with back-off instead
+        of ending the thread, so ECS doesn't have to recycle the task to get a consumer back.
+        While disconnected, worker_running is clear and /api/healthcheck returns 500."""
+        delay = 1
         try:
-            # pylint: disable=protected-access
-            while self.channel and self.channel.is_open and self.channel._consumer_infos:
-                self.channel.connection.process_data_events(time_limit=1)  # 1 second
-        except SystemExit:
-            raise
-        except KeyboardInterrupt:
-            raise
-        except GeneratorExit:
-            raise
-        except Exception:  # pylint: disable=broad-except
-            logging.error("Worker crashed/disconnected:\n%s", traceback.format_exc())
+            while not self._stop.is_set():
+                if not self.is_connected():
+                    logger.info("Worker connecting to RabbitMQ...")
+                    try:
+                        self.connect()
+                    except Exception:  # pylint: disable=broad-except
+                        logger.exception("RabbitMQ connect failed; retrying in %ss", delay)
+                        self.close()  # connect() may have opened the socket before queue_declare failed
+                        self._stop.wait(delay)
+                        delay = min(delay * 2, RECONNECT_MAX_DELAY)
+                        continue
+                lasted = self._consume_until_disconnected()
+                # Only a session that actually lasted resets the back-off: a consume that dies at
+                # once (queue deleted, permission lost) must not churn the broker once a second.
+                delay = 1 if lasted >= STABLE_SESSION else min(delay * 2, RECONNECT_MAX_DELAY)
+                self._stop.wait(delay)
         finally:
-            logging.info("Stopped listening for messages.")
+            worker_running.clear()
             self.close()
-            self.connection = None
+            logger.info("Worker exiting")
 
-        # final cleanup
-        worker_running.clear()
-        self.close()
-        logging.info("Worker exiting")
+    def stop(self):
+        """Ask listen_for_jobs to return after the current message (used on shutdown)."""
+        self._stop.set()
+
+    def _consume_until_disconnected(self):
+        """One connection's worth of consuming. Returns how long it lasted, in seconds, once the
+        connection or channel is gone or stop() was called."""
+        started = time.monotonic()
+        try:
+            self.consumer = self.channel.basic_consume(
+                queue=self.rabbitmq_queue,
+                on_message_callback=self.process_job,
+                auto_ack=False
+            )
+            logger.info("Worker connected to RabbitMQ queue=%s. Waiting for messages. To exit press CTRL+C",
+                        self.rabbitmq_queue)
+            worker_running.set()  # mark healthy
+            # pylint: disable=protected-access
+            while (self.channel and self.channel.is_open and self.channel._consumer_infos
+                   and not self._stop.is_set()):
+                self.channel.connection.process_data_events(time_limit=1)  # 1 second
+            if not self._stop.is_set():
+                logger.warning("RabbitMQ channel closed or consumer cancelled; reconnecting")
+        except Exception:  # pylint: disable=broad-except
+            logger.exception("Worker lost its RabbitMQ connection; reconnecting")
+        finally:
+            worker_running.clear()
+            logger.info("Stopped listening for messages.")
+            self.close()
+        return time.monotonic() - started
 
 
 @app.route('/api/healthcheck', methods=['GET'])
@@ -261,18 +449,17 @@ def return_health():
 
 
 if __name__ == '__main__':
-    logging.basicConfig(level=logging.INFO)
-
     worker = Worker()
     worker_thread = threading.Thread(target=worker.listen_for_jobs)
     worker_thread.start()
     worker_thread.join(0)
 
-    logging.info("Running healthcheck endpoint")
+    logger.info("Running healthcheck endpoint")
     try:
         # threaded=True lets Flask serve multiple requests while worker runs
         app.run(host='0.0.0.0', port=8001, threaded=True)
     finally:
-        # Graceful shutdown
+        # Graceful shutdown: let the current message finish, then stop consuming.
+        worker.stop()
         if worker_thread:
             worker_thread.join(timeout=10)
