@@ -18,15 +18,13 @@ import {
   readMaintenanceMode,
   toPublicAnnouncementBanner,
 } from '~/utils/platformSettings.server'
+import { runPagesRoute } from '~/utils/server/routeContext'
 
 // Ordinary polls get the short shared cache from siteStatusCache.ts. Browsers
 // always revalidate, and no stale-while-revalidate is sent, so a maintenance
 // toggle reaches open tabs within one poll plus the shared-cache age.
 
-export default async function handler(
-  req: NextApiRequest,
-  res: NextApiResponse,
-) {
+async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET')
     res.setHeader('Cache-Control', SITE_STATUS_NO_STORE)
@@ -55,4 +53,13 @@ export default async function handler(
     announcementBanner: toPublicAnnouncementBanner(banner),
     isMaintenanceMode: maintenance.value,
   })
+}
+
+// Public, with no auth wrapper, so it opens the request context itself: the
+// Redis failure lines from the reads above then carry the request id.
+export default async function siteStatusRoute(
+  req: NextApiRequest,
+  res: NextApiResponse,
+): Promise<void> {
+  return runPagesRoute(req, res, () => handler(req, res))
 }
