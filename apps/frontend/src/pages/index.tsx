@@ -148,10 +148,9 @@ interface HomeProps {
    * bar is in the first paint on this page.
    */
   announcementBanner?: AnnouncementBannerValue | null
-  /** Epoch ms of the Redis read, so the client knows how stale it is. */
-  announcementBannerReadAt?: number
   /** Seeds the navbar brand into `_app`'s query cache for the first paint. */
   navbarBranding?: NavbarBranding
+  /** Epoch ms of the Redis read, so the client knows how stale the brand is. */
   navbarBrandingReadAt?: number
 }
 
@@ -819,7 +818,6 @@ export const getStaticProps: GetStaticProps<HomeProps> = async () => {
   return {
     props: {
       announcementBanner: toPublicAnnouncementBanner(banner),
-      announcementBannerReadAt: readAt,
       // A build without Redis must not bake in the default brand; without
       // the prop the navbar fetches the real one like every other page.
       ...(branding.state === 'unavailable'

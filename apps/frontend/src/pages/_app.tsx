@@ -107,7 +107,6 @@ if (typeof window !== 'undefined') {
 /** Set only by pages whose getStaticProps reads platform settings (home). */
 interface SiteBannerPageProps {
   announcementBanner?: AnnouncementBanner | null
-  announcementBannerReadAt?: number
   navbarBranding?: NavbarBranding
   navbarBrandingReadAt?: number
 }
@@ -121,21 +120,16 @@ const MyApp: AppType = ({ Component, pageProps: { ...pageProps } }) => {
     const client = new QueryClient()
     // Seeded once so a statically generated page paints its banner and navbar
     // brand without waiting on a fetch; later navigations reuse the cache.
-    // Stamped with the read time so an old ISR page is refetched, not trusted.
     // The seeded status carries no maintenance state, so the status query
-    // refetches it on mount regardless of age (see useFetchSiteStatus).
-    const {
-      announcementBanner,
-      announcementBannerReadAt,
-      navbarBranding,
-      navbarBrandingReadAt,
-    } = pageProps as SiteBannerPageProps
+    // refetches it on mount regardless of age (see useFetchSiteStatus), and it
+    // needs no read time. The branding is stamped with its read time so an old
+    // ISR page is refetched, not trusted.
+    const { announcementBanner, navbarBranding, navbarBrandingReadAt } =
+      pageProps as SiteBannerPageProps
     if (announcementBanner !== undefined) {
-      client.setQueryData<SiteStatus>(
-        SITE_STATUS_QUERY_KEY,
-        { announcementBanner },
-        { updatedAt: announcementBannerReadAt ?? 0 },
-      )
+      client.setQueryData<SiteStatus>(SITE_STATUS_QUERY_KEY, {
+        announcementBanner,
+      })
     }
     if (navbarBranding) {
       client.setQueryData(NAVBAR_BRANDING_QUERY_KEY, navbarBranding, {
