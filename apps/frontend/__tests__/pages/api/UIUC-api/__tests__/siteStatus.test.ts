@@ -47,9 +47,22 @@ const CONFIGURED_BANNER = JSON.stringify({
 })
 
 describe('GET /api/UIUC-api/siteStatus', () => {
+  it('runs in a request context, echoing the X-Request-ID header', async () => {
+    storeState({ banner: undefined, maintenance: 'false' })
+
+    const res = createRes()
+    await handler(
+      { headers: { 'x-request-id': 'status1' }, method: 'GET' } as any,
+      res,
+    )
+
+    expect(res.setHeader).toHaveBeenCalledWith('X-Request-ID', 'status1')
+    expect(res.status).toHaveBeenCalledWith(200)
+  })
+
   it('405s on anything but GET, and never caches the refusal', async () => {
     const res = createRes()
-    await handler({ method: 'POST' } as any, res)
+    await handler({ headers: {}, method: 'POST' } as any, res)
 
     expect(res.setHeader).toHaveBeenCalledWith('Allow', 'GET')
     expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store')
@@ -61,7 +74,7 @@ describe('GET /api/UIUC-api/siteStatus', () => {
     storeState({ banner: CONFIGURED_BANNER, maintenance: 'true' })
 
     const res = createRes()
-    await handler({ method: 'GET' } as any, res)
+    await handler({ headers: {}, method: 'GET' } as any, res)
 
     expect(res.status).toHaveBeenCalledWith(200)
     expect(res.json).toHaveBeenCalledWith({
@@ -78,7 +91,7 @@ describe('GET /api/UIUC-api/siteStatus', () => {
   it('leaks no updater identity or maintenance copy in the body', async () => {
     storeState({ banner: CONFIGURED_BANNER, maintenance: 'true' })
     const res = createRes()
-    await handler({ method: 'GET' } as any, res)
+    await handler({ headers: {}, method: 'GET' } as any, res)
 
     const body = JSON.stringify(res.json.mock.calls[0][0])
     expect(body).not.toContain('admin@illinois.edu')
@@ -91,7 +104,7 @@ describe('GET /api/UIUC-api/siteStatus', () => {
     storeState({})
 
     const res = createRes()
-    await handler({ method: 'GET' } as any, res)
+    await handler({ headers: {}, method: 'GET' } as any, res)
 
     expect(res.status).toHaveBeenCalledWith(200)
     expect(res.json).toHaveBeenCalledWith({
@@ -104,7 +117,7 @@ describe('GET /api/UIUC-api/siteStatus', () => {
     storeState({ banner: '{not json', maintenance: 'true' })
 
     const res = createRes()
-    await handler({ method: 'GET' } as any, res)
+    await handler({ headers: {}, method: 'GET' } as any, res)
 
     expect(res.status).toHaveBeenCalledWith(200)
     expect(res.json).toHaveBeenCalledWith({
@@ -117,7 +130,7 @@ describe('GET /api/UIUC-api/siteStatus', () => {
     storeState({ banner: CONFIGURED_BANNER, maintenance: 'true' })
 
     const res = createRes()
-    await handler({ method: 'GET' } as any, res)
+    await handler({ headers: {}, method: 'GET' } as any, res)
 
     expect(res.setHeader).toHaveBeenCalledWith(
       'Cache-Control',
@@ -135,7 +148,7 @@ describe('GET /api/UIUC-api/siteStatus', () => {
     mockedRedis.mockRejectedValue(new Error('redis down'))
 
     const res = createRes()
-    await handler({ method: 'GET' } as any, res)
+    await handler({ headers: {}, method: 'GET' } as any, res)
 
     expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store')
     expect(res.status).toHaveBeenCalledWith(503)
@@ -151,7 +164,7 @@ describe('GET /api/UIUC-api/siteStatus', () => {
     })
 
     const res = createRes()
-    await handler({ method: 'GET' } as any, res)
+    await handler({ headers: {}, method: 'GET' } as any, res)
 
     expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store')
     expect(res.status).toHaveBeenCalledWith(503)
@@ -165,7 +178,7 @@ describe('GET /api/UIUC-api/siteStatus', () => {
 
     const res = createRes()
     await handler(
-      { method: 'GET', query: { fresh: '1789000000000' } } as any,
+      { headers: {}, method: 'GET', query: { fresh: '1789000000000' } } as any,
       res,
     )
 
@@ -190,7 +203,7 @@ describe('GET /api/UIUC-api/siteStatus', () => {
 
     const res = createRes()
     await handler(
-      { method: 'GET', query: { fresh: '1789000000000' } } as any,
+      { headers: {}, method: 'GET', query: { fresh: '1789000000000' } } as any,
       res,
     )
 
@@ -202,7 +215,10 @@ describe('GET /api/UIUC-api/siteStatus', () => {
     storeState({ banner: CONFIGURED_BANNER, maintenance: 'false' })
 
     const res = createRes()
-    await handler({ method: 'GET', query: { utm: 'x' } } as any, res)
+    await handler(
+      { headers: {}, method: 'GET', query: { utm: 'x' } } as any,
+      res,
+    )
 
     expect(res.setHeader).toHaveBeenCalledWith(
       'Cache-Control',
