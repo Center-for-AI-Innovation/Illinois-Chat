@@ -130,10 +130,10 @@ export const UploadCard = memo(function UploadCard({
     if (!metadata || displayNameError) return
     setIsSavingDisplayName(true)
     const nextDisplayName = normalizeDisplayName(displayNameInput)
+    // Send only the changed field; the API merges it into stored metadata.
     const ok = await callSetCourseMetadata(projectName, {
-      ...metadata,
       display_name: nextDisplayName,
-    })
+    } as CourseMetadataOptionalForUpsert)
     setIsSavingDisplayName(false)
     if (!ok) {
       showToast({
@@ -207,14 +207,6 @@ export const UploadCard = memo(function UploadCard({
                 >
                   {displayName}
                 </h3>
-                {displayName !== projectName && (
-                  <span
-                    className="font-mono text-xs break-all text-(--foreground-faded)"
-                    title="The display name is an alias. The project name and its link do not change."
-                  >
-                    alias of /{projectName}
-                  </span>
-                )}
               </div>
 
               <div className="relative -inset-0.25 shrink-0 rounded-3xl p-0.5">
@@ -308,6 +300,7 @@ export const UploadCard = memo(function UploadCard({
                 </h3>
                 <Tooltip>
                   <TooltipTrigger
+                    delay={0}
                     type="button"
                     aria-label="What is a display name?"
                     className="cursor-help rounded-full focus-visible:ring-2 focus-visible:ring-(--ring) focus-visible:outline-none"

@@ -503,15 +503,14 @@ describe('UploadCard', () => {
       await user.click(save)
 
       await waitFor(() =>
-        expect(setMetadata).toHaveBeenCalledWith(
-          'cs101-fa24',
-          expect.objectContaining({ display_name: 'Intro to CS' }),
-        ),
+        expect(setMetadata).toHaveBeenCalledWith('cs101-fa24', {
+          display_name: 'Intro to CS',
+        }),
       )
       expect(
         await screen.findByRole('heading', { name: 'Intro to CS' }),
       ).toBeInTheDocument()
-      expect(screen.getByText('alias of /cs101-fa24')).toBeInTheDocument()
+      expect(screen.queryByText(/alias of/)).not.toBeInTheDocument()
       expect(
         queryClient.getQueryData(['chatbotDisplayName', 'cs101-fa24']),
       ).toBe('Intro to CS')
@@ -564,10 +563,9 @@ describe('UploadCard', () => {
       )
 
       await waitFor(() =>
-        expect(setMetadata).toHaveBeenCalledWith(
-          'CS101',
-          expect.objectContaining({ display_name: null }),
-        ),
+        expect(setMetadata).toHaveBeenCalledWith('CS101', {
+          display_name: null,
+        }),
       )
       expect(
         await screen.findByRole('heading', { name: 'CS101' }),
