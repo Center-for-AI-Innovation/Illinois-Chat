@@ -7,6 +7,10 @@ import { montserrat_heading } from 'fonts'
 import { initiateSignIn } from '~/utils/authHelpers'
 import { withRequestRef } from '~/utils/requestRef'
 
+// Text colors come from the theme tokens so the label stays readable in dark and light mode, also on hover.
+const GATE_BUTTON_CLASS =
+  'h-auto min-h-12 bg-(--button) text-(--button-text-color) hover:bg-(--button-hover) hover:text-(--button-hover-text-color)'
+
 /** 'unavailable': the project settings could not be loaded (a 5xx or no response at all). */
 export type PermissionGateErrorType = 401 | 403 | 404 | 'unavailable'
 
@@ -132,7 +136,7 @@ export const PermissionGate = ({
             {errorType === 403 && (
               <Link href="/chatbots">
                 <Button
-                  className="login-btn h-auto min-h-12 bg-(--button) text-white hover:bg-(--button-hover)"
+                  className={GATE_BUTTON_CLASS}
                   style={{ fontSize: '24px' }}
                 >
                   My Chatbots →
@@ -148,7 +152,7 @@ export const PermissionGate = ({
                 }
               >
                 <Button
-                  className="login-btn h-auto min-h-12 bg-(--button) text-white hover:bg-(--button-hover)"
+                  className={GATE_BUTTON_CLASS}
                   style={{ fontSize: '24px' }}
                 >
                   Create New →
@@ -157,7 +161,7 @@ export const PermissionGate = ({
             )}
             {errorType === 'unavailable' && (
               <Button
-                className="login-btn h-auto min-h-12 bg-(--button) text-white hover:bg-(--button-hover)"
+                className={GATE_BUTTON_CLASS}
                 style={{ fontSize: '24px' }}
                 onClick={() => window.location.reload()}
               >
@@ -167,7 +171,7 @@ export const PermissionGate = ({
             {showSignIn && (
               <Link href="/sign-in">
                 <Button
-                  className="login-btn h-auto min-h-12 bg-(--button) text-white hover:bg-(--button-hover)"
+                  className={`login-btn ${GATE_BUTTON_CLASS}`}
                   style={{ fontSize: '24px' }}
                   onClick={handleSignIn}
                 >
