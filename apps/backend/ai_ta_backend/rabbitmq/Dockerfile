@@ -25,9 +25,11 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 ENV PATH="/app/.venv/bin:$PATH"
 
 # Pre-download NLTK data so unstructured (Excel, PPTX, etc.) does not fetch at runtime (403 in many environments).
+# The downloader keeps each package's .zip beside the unpacked folder; NLTK reads the folder.
 ENV NLTK_DATA=/usr/share/nltk_data
-RUN mkdir -p "$NLTK_DATA" && chmod -R 755 "$NLTK_DATA" \
-    && python -m nltk.downloader -d "$NLTK_DATA" punkt_tab averaged_perceptron_tagger_eng
+RUN mkdir -p "$NLTK_DATA" \
+    && python -m nltk.downloader -d "$NLTK_DATA" punkt_tab averaged_perceptron_tagger_eng \
+    && rm -f "$NLTK_DATA"/*/*.zip && chmod -R 755 "$NLTK_DATA"
 
 COPY ai_ta_backend ./ai_ta_backend
 
