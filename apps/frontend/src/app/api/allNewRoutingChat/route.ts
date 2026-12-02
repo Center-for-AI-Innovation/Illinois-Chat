@@ -7,6 +7,10 @@ import { type AuthenticatedRequest } from '~/utils/appRouterAuth'
 import { withCourseAccessFromRequest } from '~/app/api/authorization'
 import { reconstructConversation } from '@/hooks/__internal__/conversation'
 import { persistMessageServer } from '~/pages/api/conversation'
+import { getModels } from '~/pages/api/models'
+import { getLogger } from '~/utils/server/log'
+
+const log = getLogger('api.allNewRoutingChat')
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -39,11 +43,13 @@ async function handler(req: AuthenticatedRequest) {
         userIdentifier: newConversation.userEmail ?? '',
       })
     }
+    // Get providers from redis store for safe-guarding and validation
+    body.llmProviders = await getModels(course_name)
     const result = await routeModelRequest(body as ChatBody)
 
     return result
   } catch (error) {
-    console.error('Error in route handler:', error)
+    log.error('chat request failed before the model call', undefined, error)
 
     // For errors that occur before calling routeModelRequest
     return new Response(
