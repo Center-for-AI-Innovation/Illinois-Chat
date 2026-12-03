@@ -251,7 +251,12 @@ async function handler(req: AuthenticatedRequest) {
             ? ((await generatePresignedUrlServer(s3Path, course_name)) ??
               undefined)
             : source.url
-          return { ...source, url, n: nextCitation++ }
+          return {
+            ...source,
+            url,
+            ...(s3Path && { s3Path }),
+            n: nextCitation++,
+          }
         }),
       )
       return { sources }

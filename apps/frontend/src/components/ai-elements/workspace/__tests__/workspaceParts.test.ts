@@ -3,7 +3,10 @@ import { type UIMessage } from 'ai'
 import {
   collectArtifacts,
   expandCitations,
+  expiredSourcePaths,
+  isExpiredPresignedUrl,
   searchSources,
+  withSourceUrls,
   type ToolPart,
 } from '../workspaceParts'
 
@@ -83,5 +86,55 @@ describe('expandCitations', () => {
     expect(expandCitations('Both <cite>1, 2</cite>.', sources)).toContain(
       '[Week 1.pdf, p.3](https://example.com/week1#page=3 "Citation 1"); [Paper.pdf](#cite-2 "Citation 2")',
     )
+  })
+})
+
+describe('presigned source links', () => {
+  const signed = (date: string, expires = 3600) =>
+    `https://s3.example/doc.pdf?X-Amz-Date=${date}&X-Amz-Expires=${expires}&X-Amz-Signature=abc`
+  const now = Date.parse('2026-01-01T12:00:00Z')
+
+  it('detects expired presigned URLs only', () => {
+    expect(isExpiredPresignedUrl(signed('20260101T100000Z'), now)).toBe(true)
+    expect(isExpiredPresignedUrl(signed('20260101T115500Z'), now)).toBe(false)
+    expect(isExpiredPresignedUrl('https://example.com/page', now)).toBe(false)
+    expect(isExpiredPresignedUrl(undefined, now)).toBe(false)
+  })
+
+  it('re-signs expired search sources that have an S3 path', () => {
+    const message = {
+      id: 'a',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-searchDocuments',
+          toolCallId: 't',
+          state: 'output-available',
+          input: { query: 'q' },
+          output: {
+            sources: [
+              {
+                n: 1,
+                title: 'Doc',
+                url: signed('20260101T100000Z'),
+                s3Path: 'courses/doc.pdf',
+              },
+              { n: 2, title: 'Web', url: 'https://example.com' },
+            ],
+          },
+        },
+      ],
+    } as unknown as UIMessage
+    expect(expiredSourcePaths([message], now)).toEqual(['courses/doc.pdf'])
+    const [updated] = withSourceUrls(
+      [message],
+      new Map([['courses/doc.pdf', 'https://s3.example/fresh']]),
+    )
+    const output = (updated!.parts[0] as { output: { sources: unknown[] } })
+      .output
+    expect(output.sources).toEqual([
+      expect.objectContaining({ n: 1, url: 'https://s3.example/fresh' }),
+      expect.objectContaining({ n: 2, url: 'https://example.com' }),
+    ])
   })
 })

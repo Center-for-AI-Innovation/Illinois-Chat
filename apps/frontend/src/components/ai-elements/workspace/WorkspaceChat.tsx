@@ -27,6 +27,8 @@ import {
   fromWorkspaceMessage,
 } from '@/utils/workspaceMessages'
 import { DEFAULT_TEMPERATURE } from '@/utils/app/const'
+import { fetchPresignedUrl } from '@/utils/apiUtils'
+import { expiredSourcePaths, withSourceUrls } from './workspaceParts'
 import { ReasoningCapableModels } from '@/utils/modelProviders/LLMProvider'
 import { type CourseMetadata } from '@/types/courseMetadata'
 import { type Conversation } from '@/types/chat'
@@ -147,7 +149,7 @@ export function WorkspaceChat({
           documents={{
             locked: Boolean(
               courseMetadata.documentsOnly ||
-                selectedConversation.linkParameters?.documentsOnly,
+              selectedConversation.linkParameters?.documentsOnly,
             ),
             groups: documentGroups.groups,
             onToggleGroup: documentGroups.toggle,
@@ -288,6 +290,29 @@ function WorkspaceSession({
       }
     },
   })
+
+  // Saved source links are presigned S3 URLs that expire after an hour; sign
+  // the expired ones again when the conversation is opened.
+  const { setMessages } = chat
+  const loadedMessages = useRef(chat.messages)
+  useEffect(() => {
+    const paths = expiredSourcePaths(loadedMessages.current)
+    if (!paths.length) return
+    let cancelled = false
+    void Promise.all(
+      paths.map(async (path) => {
+        const url = await fetchPresignedUrl(path, courseName)
+        return url ? ([path, url] as const) : undefined
+      }),
+    ).then((entries) => {
+      if (cancelled) return
+      const urls = new Map(entries.filter((entry) => entry !== undefined))
+      if (urls.size) setMessages((current) => withSourceUrls(current, urls))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [courseName, setMessages])
 
   const { stop } = chat
   useEffect(() => {

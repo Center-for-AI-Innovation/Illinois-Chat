@@ -14,6 +14,9 @@ export const searchOutputSchema = z.object({
         .string()
         .nullish()
         .transform((url) => url || undefined),
+      // Set when url is a presigned S3 link, so an expired link can be
+      // signed again when the conversation is reopened.
+      s3Path: z.string().optional(),
       page: z
         .union([z.string(), z.number()])
         .nullish()
