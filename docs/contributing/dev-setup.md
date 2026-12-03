@@ -7,7 +7,7 @@ For the all-Docker experience instead, see [Self-Hosting](../self-hosting/index.
 ## Prerequisites
 
 - Git, Docker and Docker Compose
-- Python 3.10 or 3.11 for the backend and ingest worker.
+- [uv](https://docs.astral.sh/uv/) for the backend and ingest worker: `brew install uv`, or `curl -LsSf https://astral.sh/uv/install.sh | sh`. It installs the Python version pinned in `apps/backend/.python-version`, so no separate Python install is needed.
 - Node.js 20.19+ or 22.12+ for the frontend. `apps/frontend/.nvmrc` pins v22.12.0 (`nvm use` picks it up); CI runs Node 20.
 - An OpenAI-compatible embedding endpoint, for example [Ollama](https://ollama.com/) serving `Qwen/Qwen3-Embedding-8B`; ingest and retrieval need one, chat models do not have to be configured up front.
 
@@ -33,13 +33,10 @@ Everything else in the root `.env` can stay as shipped for local work: the start
 
     ```bash
     cd apps/backend
-    python3.11 -m venv venv
-    source venv/bin/activate
-    pip install -r requirements.txt
-    pip install -r ai_ta_backend/rabbitmq/requirements.txt
+    uv sync --all-extras
     ```
 
-    The first file is the Flask backend's dependencies, the second the ingest worker's. Activate the virtual environment (`source venv/bin/activate`) in every terminal that runs the backend or the worker.
+    This creates `apps/backend/.venv` with the pinned Python and every dependency from `uv.lock`. Re-run it after pulling a changed `uv.lock`. Commands run through `uv run`, so nothing needs activating.
 
 === "Frontend"
 
@@ -82,6 +79,7 @@ This script:
 | `--create-schema` | Apply `infra/db/init-schema.sql` to an empty database. |
 | `--clean` | Remove the dev containers and volumes first, then recreate the schema. Cannot be combined with `--create-schema`. |
 | `--no-sim` | Start without the Sim AI tool stack. |
+| `--apps` | After infrastructure is up, also start the backend, ingest worker, and frontend in this terminal. `Ctrl+C` stops those three processes and leaves Docker running. Can be combined with `--create-schema` or `--clean`. |
 | `-h`, `--help` | Show usage. |
 
 ### 4. Set the model values in the app env files
@@ -122,18 +120,26 @@ MINIO_PUBLIC_ENDPOINT=http://localhost:10000
 
 ### 5. Run the apps
 
-Run each in its own terminal:
+To start the backend, ingest worker, and frontend together:
+
+```bash
+bash infra/scripts/start-dev.sh --apps
+```
+
+`Ctrl+C` stops those three processes. Docker stays up until `bash infra/scripts/stop-dev.sh`.
+
+Or run each in its own terminal:
 
 ```bash
 # Flask backend
 cd apps/backend
-flask --app ai_ta_backend.main:app --debug run --port 8000
+uv run flask --app ai_ta_backend.main:app --debug run --port 8000
 ```
 
 ```bash
 # ingest worker
 cd apps/backend
-python ai_ta_backend/rabbitmq/worker.py
+uv run python ai_ta_backend/rabbitmq/worker.py
 ```
 
 ```bash
@@ -216,13 +222,17 @@ Linting is enforced with [Trunk](https://trunk.io) (`npm exec trunk check` in th
 
 **Missing dependencies**
 
-- Backend: activate the virtual environment and re-run both `pip install -r` commands in `apps/backend`.
+- Backend: run `uv sync --all-extras` in `apps/backend` again.
 - Frontend: `npm ci` in `apps/frontend`.
 
 **Environment variables**
 
 - Re-run `bash infra/scripts/start-dev.sh` to create or append missing local env keys.
 - Fill hosted model/API values in the app-local `.env` files when you need non-local services.
+
+**Reading the logs**
+
+- How to read a log line, follow one request id across the frontend, the backend and the worker, and turn on `DEBUG` for one service: "Reading the logs" on [Troubleshooting](../self-hosting/troubleshooting.md#reading-the-logs). What each level means: [Logging](logging.md).
 
 Stack-level symptoms (`Database is empty`, the `SIM_APPROVAL_ADMIN_EMAIL` exit, an old Postgres volume) are on [Troubleshooting](../self-hosting/troubleshooting.md).
 

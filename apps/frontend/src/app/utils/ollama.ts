@@ -10,6 +10,10 @@ import { OllamaModelIDs } from '~/utils/modelProviders/ollama'
 import { decryptKeyIfNeeded } from '~/utils/crypto'
 import { ncsaHostedAuthHeaders } from '~/utils/ncsaHostedAuth'
 import { NextResponse } from 'next/server'
+import { getLogger } from '~/utils/server/log'
+import { logStreamFailure } from '~/utils/server/streamErrors'
+
+const log = getLogger('llm.ollama')
 
 export async function runOllamaChat(
   conversation: Conversation,
@@ -57,8 +61,21 @@ export async function runOllamaChat(
 
       // The OpenAI endpoint uses the server/model context size (num_ctx).
       if (stream) {
-        const result = streamText(commonParams)
-        return toThinkingTextResponse(result)
+        const result = streamText({
+          ...commonParams,
+          // streamText does not throw when the provider fails: the error comes
+          // as a part of the stream, and the reply is an empty 200. onError is
+          // the one place that sees it.
+          onError: ({ error }) =>
+            log.error(
+              'LLM stream failed',
+              { model: conversation.model.id },
+              error,
+            ),
+        })
+        return logStreamFailure(toThinkingTextResponse(result), log, {
+          model: conversation.model.id,
+        })
       } else {
         const result = await generateText(commonParams)
         const content = result.finalStep.reasoningText
@@ -67,7 +84,11 @@ export async function runOllamaChat(
         return NextResponse.json({ choices: [{ message: { content } }] })
       }
     } catch (apiError) {
-      console.error('Ollama API error:', apiError)
+      log.warn('Ollama API error', {
+        provider: ollamaProvider?.provider,
+        model: conversation?.model?.id,
+        status: (apiError as { statusCode?: number })?.statusCode,
+      })
 
       // Handle specific API errors
       if (apiError instanceof Error) {
@@ -94,7 +115,15 @@ export async function runOllamaChat(
       }
     }
   } catch (error) {
-    console.error('Error in runOllamaChat:', error)
+    log.error(
+      'Ollama chat request failed',
+      {
+        provider: ollamaProvider?.provider,
+        model: conversation?.model?.id,
+        status: (error as { statusCode?: number })?.statusCode,
+      },
+      error,
+    )
     // return error
     return new Response(
       JSON.stringify({

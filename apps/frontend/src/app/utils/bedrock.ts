@@ -10,6 +10,10 @@ import type { BedrockProvider } from '~/utils/modelProviders/LLMProvider'
 import { createAmazonBedrock } from '@ai-sdk/amazon-bedrock'
 import { decryptKeyIfNeeded } from '~/utils/crypto'
 import { NextResponse } from 'next/server'
+import { getLogger } from '~/utils/server/log'
+import { logStreamFailure } from '~/utils/server/streamErrors'
+
+const log = getLogger('llm.bedrock')
 
 export async function runBedrockChat(
   conversation: Conversation,
@@ -60,17 +64,40 @@ export async function runBedrockChat(
           role: msg.role === 'tool' ? 'tool' : msg.role,
           content: msg.content,
         })) as ModelMessage[],
+        // streamText does not throw when the provider fails: the error comes
+        // as a part of the stream, and the reply is an empty 200. onError is
+        // the one place that sees it.
+        onError: ({ error }) =>
+          log.error(
+            'LLM stream failed',
+            { model: conversation.model.id },
+            error,
+          ),
       })
-      return createTextStreamResponse({
-        stream: toTextStream({ stream: result.stream }),
-      })
+      return logStreamFailure(
+        createTextStreamResponse({
+          stream: toTextStream({ stream: result.stream }),
+        }),
+        log,
+        {
+          model: conversation.model.id,
+        },
+      )
     } else {
       const result = await generateText(commonParams)
       const choices = [{ message: { content: result.text } }]
       return NextResponse.json({ choices })
     }
   } catch (error) {
-    console.error('Error in runBedrockChat:', error)
+    log.error(
+      'Bedrock chat request failed',
+      {
+        provider: 'Bedrock',
+        model: conversation?.model?.id,
+        status: (error as { statusCode?: number })?.statusCode,
+      },
+      error,
+    )
     throw error
   }
 }

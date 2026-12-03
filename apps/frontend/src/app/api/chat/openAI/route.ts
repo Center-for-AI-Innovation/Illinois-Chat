@@ -11,6 +11,10 @@ import OpenAI from 'openai'
 import { type AuthenticatedRequest } from '~/utils/appRouterAuth'
 import { decrypt } from '~/utils/crypto'
 import { withCourseAccessFromRequest } from '~/app/api/authorization'
+import { getLogger } from '~/utils/server/log'
+import { logStreamFailure } from '~/utils/server/streamErrors'
+
+const log = getLogger('api.chat.openAI')
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -64,7 +68,7 @@ async function handler(req: AuthenticatedRequest): Promise<NextResponse> {
           )
         }
       } catch (error) {
-        console.error('Error decrypting OpenAI key:', error)
+        log.error('could not decrypt the OpenAI key', undefined, error)
         return NextResponse.json(
           {
             error:
@@ -101,10 +105,23 @@ async function handler(req: AuthenticatedRequest): Promise<NextResponse> {
     }
 
     if (stream) {
-      const result = await streamText(commonParams)
-      const response = createTextStreamResponse({
-        stream: toTextStream({ stream: result.stream }),
+      const result = await streamText({
+        ...commonParams,
+        // streamText does not throw when the provider fails: the error comes
+        // as a part of the stream, and the reply is an empty 200. onError is
+        // the one place that sees it.
+        onError: ({ error }) =>
+          log.error('LLM stream failed', { model }, error),
       })
+      const response = logStreamFailure(
+        createTextStreamResponse({
+          stream: toTextStream({ stream: result.stream }),
+        }),
+        log,
+        {
+          model,
+        },
+      )
       return new NextResponse(response.body, {
         status: response.status,
         headers: response.headers,

@@ -14,11 +14,18 @@ import { get_user_permission } from '~/components/UIUC-Components/runAuthCheck'
 import { type CourseMetadata } from '~/types/courseMetadata'
 import { fetchCourseMetadata } from '~/utils/apiUtils'
 import { initiateSignIn } from '~/utils/authHelpers'
-import { PermissionGate } from '~/components/UIUC-Components/PermissionGate'
+import {
+  PermissionGate,
+  getPermissionGateError,
+  type PermissionGateErrorType,
+} from '~/components/UIUC-Components/PermissionGate'
+import { useFetchIsSuperAdmin } from '~/hooks/queries/useFetchIsSuperAdmin'
 
 const ApiPage: NextPage = () => {
   const router = useRouter()
   const auth = useAuth()
+  const { data: isPlatformSuperAdmin, isLoading: isSuperAdminLoading } =
+    useFetchIsSuperAdmin({ enabled: auth.isAuthenticated })
   const [courseMetadata, setCourseMetadata] = useState<CourseMetadata | null>(
     null,
   )
@@ -26,15 +33,18 @@ const ApiPage: NextPage = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     getInitialCollapsedState(),
   )
-  const [errorType, setErrorType] = useState<401 | 403 | 404 | null>(null)
+  const [errorType, setErrorType] = useState<PermissionGateErrorType | null>(
+    null,
+  )
+  const [errorRequestId, setErrorRequestId] = useState<string>()
 
   const getCurrentPageName = () => {
     const raw = router.query.course_name
     return typeof raw === 'string'
       ? raw
       : Array.isArray(raw)
-        ? raw[0]
-        : undefined
+      ? raw[0]
+      : undefined
   }
   const courseName = getCurrentPageName() as string
 
@@ -54,10 +64,10 @@ const ApiPage: NextPage = () => {
       } catch (error) {
         console.error(error)
 
-        const errorWithStatus = error as Error & { status?: number }
-        const status = errorWithStatus.status
-        if (status === 401 || status === 403 || status === 404) {
-          setErrorType(status as 401 | 403 | 404)
+        const gateError = getPermissionGateError(error)
+        if (gateError) {
+          setErrorType(gateError.errorType)
+          setErrorRequestId(gateError.requestId)
         }
       } finally {
         setIsLoading(false)
@@ -68,7 +78,14 @@ const ApiPage: NextPage = () => {
 
   // Second useEffect to handle permissions and other dependent data
   useEffect(() => {
-    if (auth.isLoading || !auth.isAuthenticated || courseName == null) {
+    if (
+      auth.isLoading ||
+      !auth.isAuthenticated ||
+      courseName == null ||
+      // This branch redirects to /not_authorized, so it must not run before
+      // the super-admin answer arrives.
+      isSuperAdminLoading
+    ) {
       // Do not proceed if we are still loading or if the user data is not loaded yet.
       return
     }
@@ -79,7 +96,11 @@ const ApiPage: NextPage = () => {
           return
         }
 
-        const permission_str = get_user_permission(courseMetadata, auth)
+        const permission_str = get_user_permission(
+          courseMetadata,
+          auth,
+          isPlatformSuperAdmin === true,
+        )
 
         if (permission_str !== 'edit') {
           console.debug(
@@ -94,7 +115,12 @@ const ApiPage: NextPage = () => {
       }
     }
     handlePermissionsAndData()
-  }, [courseMetadata, auth.isAuthenticated])
+  }, [
+    courseMetadata,
+    auth.isAuthenticated,
+    isPlatformSuperAdmin,
+    isSuperAdminLoading,
+  ])
 
   if (isLoading || courseName == null) {
     return <LoadingPlaceholderForAdminPages />
@@ -109,6 +135,7 @@ const ApiPage: NextPage = () => {
       <PermissionGate
         course_name={courseName ? (courseName as string) : 'new'}
         errorType={errorType}
+        requestId={errorRequestId}
       />
     )
   }
@@ -127,7 +154,7 @@ const ApiPage: NextPage = () => {
       <main
         id="main-content"
         tabIndex={-1}
-        className="course-page-main flex min-h-screen w-full flex-col items-center"
+        className="course-page-main flex min-h-(--viewport-height) w-full flex-col items-center"
       >
         <h1 className="sr-only">
           {router.query.course_name as string} API Settings

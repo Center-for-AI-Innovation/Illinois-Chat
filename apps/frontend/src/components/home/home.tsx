@@ -190,8 +190,7 @@ const Home = ({
         dispatch({ field: 'apiKey', value: local_api_key })
       } else {
         console.error(
-          "you have entered an API key that does not start with 'sk-', which indicates it's invalid. Please enter just the key from OpenAI starting with 'sk-'. You entered",
-          apiKey,
+          "you have entered an API key that does not start with 'sk-', which indicates it's invalid. Please enter just the key from OpenAI starting with 'sk-'.",
         )
       }
     }
@@ -591,7 +590,7 @@ const Home = ({
         </Head>
         {selectedConversation && (
           <div
-            className={`flex h-screen w-screen flex-col pt-20 text-sm text-white dark:text-white`}
+            className={`flex h-(--viewport-height) w-screen flex-col pt-(--navbar-height) text-sm text-white dark:text-white`}
           >
             <Navbar isPlain={false} />
 
