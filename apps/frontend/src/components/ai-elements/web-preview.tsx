@@ -167,6 +167,20 @@ export const WebPreviewUrl = ({
   )
 }
 
+// The address comes from what the user types, so only a web address may be
+// loaded: a javascript: or data: address would run in the page.
+export function toSafePreviewUrl(value?: string): string | undefined {
+  if (!value) return undefined
+  try {
+    const parsed = new URL(value)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+      ? parsed.href
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export type WebPreviewBodyProps = ComponentProps<'iframe'> & {
   loading?: ReactNode
 }
@@ -184,7 +198,7 @@ export const WebPreviewBody = ({
       <iframe
         className={cn('size-full', className)}
         sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation"
-        src={(src ?? url) || undefined}
+        src={toSafePreviewUrl(src ?? url)}
         title="Preview"
         {...props}
       />
