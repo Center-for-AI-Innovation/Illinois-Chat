@@ -6,7 +6,7 @@ import {
   type NCSAHostedProvider,
   type OllamaProvider,
 } from '~/utils/modelProviders/LLMProvider'
-import { OllamaModelIDs } from '~/utils/modelProviders/ollama'
+import { OllamaReasoningModels } from '~/utils/modelProviders/ollama'
 import { decryptKeyIfNeeded } from '~/utils/crypto'
 import { ncsaHostedAuthHeaders } from '~/utils/ncsaHostedAuth'
 import { NextResponse } from 'next/server'
@@ -54,9 +54,11 @@ export async function runOllamaChat(
         messages: convertConversatonToVercelAISDKv3(conversation),
         temperature: conversation.temperature,
         maxOutputTokens: 4096,
-        ...([OllamaModelIDs.GPT_OSS_120B, OllamaModelIDs.GPT_OSS_20B].includes(
-          conversation.model.id as OllamaModelIDs,
-        ) && { providerOptions: { ollama: { reasoningEffort: 'medium' } } }),
+        // Ollama's /v1 turns reasoning_effort into its think flag; without it
+        // DeepSeek-R1 and Qwen3 may answer without reasoning.
+        ...(OllamaReasoningModels.has(conversation.model.id) && {
+          providerOptions: { ollama: { reasoningEffort: 'medium' } },
+        }),
       }
 
       // The OpenAI endpoint uses the server/model context size (num_ctx).

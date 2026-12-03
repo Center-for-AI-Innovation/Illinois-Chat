@@ -129,6 +129,28 @@ describe('AI SDK 7 provider transport regression', () => {
     )
   })
 
+  it.each([
+    [OllamaModelIDs.QWEN3_32B, 'medium'],
+    [OllamaModelIDs.DEEPSEEK_R1_70B, 'medium'],
+    [OllamaModelIDs.LLAMA32_1b_fp16, undefined],
+  ])(
+    'sends reasoning_effort to Ollama reasoning models (%s)',
+    async (id, effort) => {
+      const fetchMock = vi.fn(async () => completion())
+      vi.stubGlobal('fetch', fetchMock)
+      await runOllamaChat(
+        { ...conversation, model: { ...conversation.model, id } },
+        { baseUrl: 'http://localhost:11434' } as OllamaProvider,
+        false,
+      )
+      const [, init] = fetchMock.mock.calls[0] as unknown as [
+        string,
+        RequestInit,
+      ]
+      expect(JSON.parse(init.body as string).reasoning_effort).toBe(effort)
+    },
+  )
+
   it('streams Ollama reasoning and text through the real SDK', async () => {
     vi.stubGlobal(
       'fetch',
