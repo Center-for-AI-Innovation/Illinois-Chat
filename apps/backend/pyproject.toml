@@ -62,7 +62,7 @@ api = [
   "nomic==3.4.1",
   "ollama==0.4.7",
   "supabase==2.13.0",
-  "minio==7.2.15",
+  "minio==7.2.20",
   "redis[hiredis]==5.2.1",
   "XlsxWriter==3.2.2",
   # Imported by langchain's OpenAIEmbeddings, not by our code: with tiktoken_enabled=False
