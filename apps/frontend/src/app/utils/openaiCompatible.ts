@@ -196,7 +196,21 @@ function createReasoningFetchMiddleware() {
 
     const contentType = response.headers.get('content-type') || ''
     if (!contentType.includes('text/event-stream')) {
-      const data = await response.json()
+      const text = await response.text()
+      let data
+      try {
+        data = JSON.parse(text)
+      } catch {
+        throw new Error(`Unexpected response from API: ${text.slice(0, 200)}`)
+      }
+      // Some providers (e.g. OpenRouter) report errors with a 200 status.
+      if (data?.error) {
+        const error = new Error(
+          data.error.message || JSON.stringify(data.error),
+        )
+        ;(error as any).status = data.error.code ?? response.status
+        throw error
+      }
       const message = data.choices?.[0]?.message
       if (message) {
         let content = ''
