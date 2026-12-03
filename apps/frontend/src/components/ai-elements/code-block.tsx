@@ -85,13 +85,17 @@ export const CodeBlock = ({
   const mounted = useRef(false)
 
   useEffect(() => {
-    highlightCode(code, language, showLineNumbers).then(([light, dark]) => {
-      if (!mounted.current) {
-        setHtml(light)
-        setDarkHtml(dark)
-        mounted.current = true
-      }
-    })
+    highlightCode(code, language, showLineNumbers)
+      .then(([light, dark]) => {
+        if (!mounted.current) {
+          setHtml(light)
+          setDarkHtml(dark)
+          mounted.current = true
+        }
+      })
+      // Code that cannot be highlighted (no code yet, or an unknown language)
+      // stays plain rather than failing the page.
+      .catch(() => {})
 
     return () => {
       mounted.current = false
