@@ -15,6 +15,10 @@ import { type Conversation } from '~/types/chat'
 import { createGoogle } from '@ai-sdk/google'
 import { decryptKeyIfNeeded } from '~/utils/crypto'
 import { NextResponse } from 'next/server'
+import { getLogger } from '~/utils/server/log'
+import { logStreamFailure } from '~/utils/server/streamErrors'
+
+const log = getLogger('llm.gemini')
 
 export const getGeminiModels = async (
   geminiProvider: GeminiProvider,
@@ -115,10 +119,27 @@ export async function runGeminiChat(
 
   try {
     if (stream) {
-      const result = await streamText(commonParams)
-      return createTextStreamResponse({
-        stream: toTextStream({ stream: result.stream }),
+      const result = await streamText({
+        ...commonParams,
+        // streamText does not throw when the provider fails: the error comes
+        // as a part of the stream, and the reply is an empty 200. onError is
+        // the one place that sees it.
+        onError: ({ error }) =>
+          log.error(
+            'LLM stream failed',
+            { model: conversation.model.id },
+            error,
+          ),
       })
+      return logStreamFailure(
+        createTextStreamResponse({
+          stream: toTextStream({ stream: result.stream }),
+        }),
+        log,
+        {
+          model: conversation.model.id,
+        },
+      )
     } else {
       const result = await generateText(commonParams)
       return NextResponse.json({

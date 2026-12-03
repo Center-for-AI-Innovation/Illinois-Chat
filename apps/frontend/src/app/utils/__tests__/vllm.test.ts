@@ -119,7 +119,71 @@ describe('vLLM through AI SDK', () => {
     expect(response.headers.get('content-type')).toBe(
       'text/plain; charset=utf-8',
     )
+    // [DONE] closes the reply and then the provider stream ends: that must
+    // not be a second close, which would be an ERROR line for every reply.
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     await expect(response.text()).resolves.toBe('4')
+    expect(error).not.toHaveBeenCalled()
+    error.mockRestore()
+  })
+
+  it('writes one ERROR line when the provider stream breaks, and none when the reader went away', async () => {
+    const encode = (text: string) => new TextEncoder().encode(text)
+    const chunk = (content: string) =>
+      `data: ${JSON.stringify({ id: '1', choices: [{ index: 0, delta: { content }, finish_reason: null }] })}\n\n`
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    let sent = false
+    const broken = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (!sent) {
+          sent = true
+          controller.enqueue(encode(chunk('4')))
+        } else {
+          controller.error(new TypeError('terminated'))
+        }
+      },
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(broken, {
+            headers: { 'Content-Type': 'text/event-stream' },
+          }),
+      ),
+    )
+    await expect((await runVLLM(conversation, true)).text()).rejects.toThrow()
+    expect(error).toHaveBeenCalledTimes(1)
+    for (const [line] of error.mock.calls) {
+      expect(String(line)).toMatch(
+        / ERROR   llm\.vllm LLM stream failed model=\S+ at=\S+\n\w*Error: /,
+      )
+    }
+
+    error.mockClear()
+    const many = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let i = 0; i < 20; i++) controller.enqueue(encode(chunk('4')))
+        controller.enqueue(encode('data: [DONE]\n\n'))
+        controller.close()
+      },
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(many, {
+            headers: { 'Content-Type': 'text/event-stream' },
+          }),
+      ),
+    )
+    const reader = (await runVLLM(conversation, true)).body!.getReader()
+    await reader.read()
+    await reader.cancel()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(error).not.toHaveBeenCalled()
+    error.mockRestore()
   })
 
   it('streams reasoning followed by content across partial SSE chunks', async () => {

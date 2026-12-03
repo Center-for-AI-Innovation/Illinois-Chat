@@ -2,6 +2,10 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { type ModelMessage, generateText, streamText } from 'ai'
 import { type Conversation } from '~/types/chat'
 import { toThinkingTextResponse } from '~/utils/aiStream'
+import { getLogger } from '~/utils/server/log'
+import { logStreamFailure } from '~/utils/server/streamErrors'
+
+const log = getLogger('llm.vllm')
 
 export const dynamic = 'force-dynamic'
 
@@ -59,10 +63,22 @@ export async function runVLLM(conversation: Conversation, stream: boolean) {
 
     try {
       if (stream) {
-        return toThinkingTextResponse(streamText(commonParams), {
-          reasoningSeparator: '\n\n',
-          trimStart: true,
+        const result = streamText({
+          ...commonParams,
+          // streamText does not throw when the provider fails: the error comes
+          // as a part of the stream, and the reply is an empty 200. onError is
+          // the one place that sees it.
+          onError: ({ error }) =>
+            log.error('LLM stream failed', { model: modelId }, error),
         })
+        return logStreamFailure(
+          toThinkingTextResponse(result, {
+            reasoningSeparator: '\n\n',
+            trimStart: true,
+          }),
+          log,
+          { model: modelId },
+        )
       }
 
       const result = await generateText(commonParams)
@@ -79,7 +95,11 @@ export async function runVLLM(conversation: Conversation, stream: boolean) {
         ],
       })
     } catch (error) {
-      console.error('VLLM API error:', error)
+      log.warn('VLLM API error', {
+        provider: 'NCSAHostedVLM',
+        model: conversation?.model?.id,
+        status: (error as { statusCode?: number })?.statusCode,
+      })
       if (error instanceof Error && error.message.includes('timeout')) {
         throw new Error(`VLLM request timed out: ${error.message}`)
       } else if (error instanceof Error && error.message.includes('apiKey')) {
@@ -91,7 +111,15 @@ export async function runVLLM(conversation: Conversation, stream: boolean) {
       }
     }
   } catch (error) {
-    console.error('Error in runVLLM:', error)
+    log.error(
+      'VLLM chat request failed',
+      {
+        provider: 'NCSAHostedVLM',
+        model: conversation?.model?.id,
+        status: (error as { statusCode?: number })?.statusCode,
+      },
+      error,
+    )
     return new Response(
       JSON.stringify({
         error:

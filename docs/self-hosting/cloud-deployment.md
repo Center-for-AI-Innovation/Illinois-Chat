@@ -65,25 +65,14 @@ The AWS user whose keys the workflows use needs to push to ECR and redeploy the 
     },
     {
       "Effect": "Allow",
-      "Action": [
-        "ecs:UpdateService",
-        "ecs:DescribeServices",
-        "ecs:DescribeTaskDefinition",
-        "ecs:RegisterTaskDefinition"
-      ],
-      "Resource": "*"
-    },
-    {
-      "Effect": "Allow",
-      "Action": "iam:PassRole",
-      "Resource": [
-        "arn:aws:iam::<account-id>:role/ecsTaskExecutionRole",
-        "arn:aws:iam::<account-id>:role/ecsTaskRole"
-      ]
+      "Action": "ecs:UpdateService",
+      "Resource": "arn:aws:ecs:<region>:<account-id>:service/<cluster>/*"
     }
   ]
 }
 ```
+
+The workflows never register a task definition, so the user needs no `ecs:RegisterTaskDefinition`, `ecs:DescribeTaskDefinition` or `iam:PassRole`. Leaving them out means a leaked key cannot register a revision that points at another image or passes a more privileged role. It can still push images and restart the services, which deploys whatever it pushed, so keep the key in repository secrets only.
 
 ## Health checks
 
@@ -93,7 +82,7 @@ The backend answers `GET /health` on port 8001:
 {"status": "healthy", "service": "ai-ta-backend", "timestamp": 1643723400.123}
 ```
 
-`apps/backend/Dockerfile.ecs` declares a Docker `HEALTHCHECK` against that route (30 s interval, 60 s start period, 3 retries), but the workflows build the backend from `Self-Hosted-Dockerfile`, which has none. Configure the health check on the ECS service or load balancer instead.
+The backend image (`Self-Hosted-Dockerfile`) declares no Docker `HEALTHCHECK`. Configure the health check on the ECS service or load balancer against that route instead.
 
 Environment variables for each service are set in its task definition; keep secrets in AWS Secrets Manager. The [Configuration reference](configuration.md) lists what each service reads, including the SMTP variables the backend needs to email export links.
 
@@ -101,19 +90,36 @@ Environment variables for each service are set in its task definition; keep secr
 
 Every push to `main` that touches the application paths deploys. `update-service --force-new-deployment` is a rolling deployment: new tasks start with the new image, pass their health checks, and the old tasks are stopped. Expect two to five minutes.
 
-A deployment registers no new task definition: the service keeps its current definition and pulls the image tag it names (`latest` or `main`) again. To roll back, point the service at an image tag that is known good, or at an earlier task-definition revision if one exists:
+`illinois-chat-dev.yml` is the only pipeline that deploys to the cluster. A deployment registers no new task definition: the service keeps its current definition and pulls the image tag it names (`main` on the hosted instance) again. This is deliberate. Every deploy ships the same tag, so a new revision per deploy would only add identical copies. A new revision appears only when someone changes the definition itself (environment variables, CPU and memory, log settings), and the revision history then records configuration changes, not deploys.
+
+The cost is that the tag is mutable: any task that starts later, for example after a crash or when the service scales out, also pulls whatever `main` points to at that moment. Rolling back to an earlier revision does not roll back the code either, because that revision names the same `main` tag. To roll back, move the tag back to a known-good image. Every image is also pushed under its commit SHA, so the target is always in ECR:
+
+```bash
+# point `main` at a known-good commit's image
+REPO=uiuc-chat-backend
+GOOD=<good-sha>
+MANIFEST=$(aws ecr batch-get-image --repository-name "$REPO" \
+  --image-ids imageTag="$GOOD" --query 'images[0].imageManifest' --output text)
+MEDIA_TYPE=$(aws ecr batch-get-image --repository-name "$REPO" \
+  --image-ids imageTag="$GOOD" --query 'images[0].imageManifestMediaType' --output text)
+aws ecr put-image --repository-name "$REPO" --image-tag main \
+  --image-manifest "$MANIFEST" --image-manifest-media-type "$MEDIA_TYPE"
+
+# restart the service so it pulls the retagged image
+aws ecs update-service --cluster <cluster> --service <service> --force-new-deployment
+```
+
+Repeat for each image you need to roll back (the backend and worker are built from the same commit, so roll them back together). The next push to `main` moves the tag forward again. Use an earlier task-definition revision only to undo a configuration change:
 
 ```bash
 # which task definition is the service running?
 aws ecs describe-services --cluster <cluster> --services <service> \
   --query 'services[0].taskDefinition'
 
-# roll back to an earlier revision
+# undo a configuration change
 aws ecs update-service --cluster <cluster> --service <service> \
   --task-definition <family>:<previous-revision>
 ```
-
-Because the workflow tags every image with its commit SHA, a revision that pins `uiuc-chat-backend:<sha>` instead of `latest` gives an exact rollback target.
 
 ## Monitoring
 
@@ -128,7 +134,7 @@ aws logs tail /ecs/<service> --follow
 aws ecs update-service --cluster <cluster> --service <service> --force-new-deployment
 ```
 
-- **Logs** — CloudWatch, one log group per ECS service.
+- **Logs** — CloudWatch, one log group per ECS service. Set `LOG_LEVEL` (default `INFO`) per container in the task definition. In each container's `logConfiguration.options`, `"mode": "non-blocking"` with `"max-buffer-size": "25m"` keeps a slow log stream from blocking the app, and `"awslogs-datetime-format": "%Y-%m-%dT%H:%M:%S"` keeps a traceback in one event with its line. Set the datetime format only on the services whose log lines start with the time in this form (the backend, the worker and the frontend). Do not set it on the web crawler: its lines start with a different form. How to read the lines: "Reading the logs" on [Troubleshooting](troubleshooting.md#reading-the-logs).
 - **Service events** — ECS console › Cluster › Service › Events.
 - **Workflow runs** — the Actions tab.
 

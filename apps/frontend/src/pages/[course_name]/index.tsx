@@ -9,7 +9,12 @@ import { LoadingSpinner } from '~/components/UIUC-Components/LoadingSpinner'
 import { get_user_permission } from '~/components/UIUC-Components/runAuthCheck'
 import { MainPageBackground } from '~/components/UIUC-Components/MainPageBackground'
 import { fetchCourseMetadata } from '~/utils/apiUtils'
-import { PermissionGate } from '~/components/UIUC-Components/PermissionGate'
+import {
+  PermissionGate,
+  getPermissionGateError,
+  type PermissionGateErrorType,
+} from '~/components/UIUC-Components/PermissionGate'
+import { useFetchIsSuperAdmin } from '~/hooks/queries/useFetchIsSuperAdmin'
 
 const AUTH_ROUTES = ['sign-in', 'sign-up']
 
@@ -17,13 +22,18 @@ const IfCourseExists: NextPage = () => {
   const router = useRouter()
 
   const auth = useAuth()
+  const { data: isPlatformSuperAdmin, isLoading: isSuperAdminLoading } =
+    useFetchIsSuperAdmin({ enabled: auth.isAuthenticated })
   const { course_name } = router.query
   const [courseName, setCourseName] = useState<string | null>(null)
   const [courseMetadataIsLoaded, setCourseMetadataIsLoaded] = useState(false)
   const [courseMetadata, setCourseMetadata] = useState<CourseMetadata | null>(
     null,
   )
-  const [errorType, setErrorType] = useState<401 | 403 | 404 | null>(null)
+  const [errorType, setErrorType] = useState<PermissionGateErrorType | null>(
+    null,
+  )
+  const [errorRequestId, setErrorRequestId] = useState<string>()
 
   const getCurrentPageName = () => {
     return router.query.course_name as string
@@ -54,11 +64,10 @@ const IfCourseExists: NextPage = () => {
       } catch (error) {
         console.error('Error fetching course metadata:', error)
         // Check if error has a status code (401, 403, or 404)
-        const errorWithStatus = error as Error & { status?: number }
-        const status = errorWithStatus.status
-
-        if (status === 401 || status === 403 || status === 404) {
-          setErrorType(status as 401 | 403 | 404)
+        const gateError = getPermissionGateError(error)
+        if (gateError) {
+          setErrorType(gateError.errorType)
+          setErrorRequestId(gateError.requestId)
         }
       }
     }
@@ -69,8 +78,16 @@ const IfCourseExists: NextPage = () => {
 
     const checkAuth = async () => {
       // AUTH
-      if (courseMetadata && !auth.isLoading) {
-        const permission_str = get_user_permission(courseMetadata, auth)
+      //
+      // Waits on the super-admin check too: this branch redirects to
+      // /not_authorized, and evaluating before the answer arrives would bounce
+      // a super admin off a project the API would have let them into.
+      if (courseMetadata && !auth.isLoading && !isSuperAdminLoading) {
+        const permission_str = get_user_permission(
+          courseMetadata,
+          auth,
+          isPlatformSuperAdmin === true,
+        )
 
         if (permission_str === 'edit' || permission_str === 'view') {
           console.debug('Can view or edit')
@@ -96,6 +113,8 @@ const IfCourseExists: NextPage = () => {
     auth,
     courseMetadata,
     courseName,
+    isPlatformSuperAdmin,
+    isSuperAdminLoading,
   ])
 
   if (errorType !== null) {
@@ -103,6 +122,7 @@ const IfCourseExists: NextPage = () => {
       <PermissionGate
         course_name={course_name ? (course_name as string) : 'new'}
         errorType={errorType}
+        requestId={errorRequestId}
       />
     )
   }

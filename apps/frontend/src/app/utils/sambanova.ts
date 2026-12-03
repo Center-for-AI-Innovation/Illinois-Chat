@@ -10,6 +10,10 @@ import type { SambaNovaProvider } from '~/utils/modelProviders/LLMProvider'
 import { createOpenAI } from '@ai-sdk/openai'
 import { decrypt } from '~/utils/crypto'
 import { SambaNovaModels } from '~/utils/modelProviders/types/SambaNova'
+import { getLogger } from '~/utils/server/log'
+import { logStreamFailure } from '~/utils/server/streamErrors'
+
+const log = getLogger('llm.sambanova')
 
 export async function runSambaNovaChat(
   conversation: Conversation,
@@ -47,10 +51,7 @@ export async function runSambaNovaChat(
     }
 
     const model = openai.chat(conversation.model.id)
-    console.log('Using SambaNova model:', conversation.model.id)
-
     const messages = convertConversationToVercelAISDKv3(conversation)
-    console.log('Converted messages:', JSON.stringify(messages, null, 2))
 
     // Get model's token limit
     const modelConfig = Object.values(SambaNovaModels).find(
@@ -70,29 +71,38 @@ export async function runSambaNovaChat(
       maxOutputTokens: 4096,
     }
 
-    console.log(
-      'Request params:',
-      JSON.stringify(
-        {
-          modelId: conversation.model.id,
-          temperature: commonParams.temperature,
-          maxOutputTokens: commonParams.maxOutputTokens,
-          messageCount: messages.length,
-        },
-        null,
-        2,
-      ),
-    )
+    log.debug('SambaNova request', {
+      model: conversation.model.id,
+      temperature: commonParams.temperature,
+      maxOutputTokens: commonParams.maxOutputTokens,
+      messages: messages.length,
+    })
 
     if (stream) {
       try {
-        const result = await streamText(commonParams)
-        return createTextStreamResponse({
-          stream: toTextStream({ stream: result.stream }),
+        const result = await streamText({
+          ...commonParams,
+          // streamText does not throw when the provider fails: the error comes
+          // as a part of the stream, and the reply is an empty 200. onError is
+          // the one place that sees it.
+          onError: ({ error }) =>
+            log.error(
+              'LLM stream failed',
+              { model: conversation.model.id },
+              error,
+            ),
         })
+        return logStreamFailure(
+          createTextStreamResponse({
+            stream: toTextStream({ stream: result.stream }),
+          }),
+          log,
+          {
+            model: conversation.model.id,
+          },
+        )
       } catch (error) {
-        console.log('SambaNova streaming error:', error)
-        console.error('SambaNova streaming error:', error)
+        // Logged once by the outer catch.
         throw error
       }
     } else {
@@ -101,13 +111,21 @@ export async function runSambaNovaChat(
         const choices = [{ message: { content: result.text } }]
         return { choices }
       } catch (error) {
-        console.log('SambaNova generation error:', error)
-        console.error('SambaNova generation error:', error)
+        // Logged once by the outer catch.
         throw error
       }
     }
   } catch (error) {
-    console.error('SambaNova API error:', error)
+    log.error(
+      'SambaNova chat request failed',
+      {
+        provider: 'SambaNova',
+        model: conversation?.model?.id,
+        stream,
+        status: (error as { statusCode?: number })?.statusCode,
+      },
+      error,
+    )
     throw error
   }
 }

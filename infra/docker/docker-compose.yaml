@@ -229,6 +229,8 @@ services:
     networks:
       - uiuc-chat-network
     environment:
+      # Server log level (DEBUG, INFO, WARNING, ERROR); see src/utils/server/log.ts
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # backend
       RAILWAY_URL: "http://backend:8001"
       INGEST_URL: "http://backend:8001/ingest"
@@ -285,7 +287,6 @@ services:
         condition: service_completed_successfully
 
   backend:
-    platform: linux/arm64/v8
     build:
       context: ./apps/backend
       dockerfile: Self-Hosted-Dockerfile
@@ -334,11 +335,13 @@ services:
       # other
       POSTHOG_API_KEY: ${POSTHOG_API_KEY:-not_a_key}
       POSTHOG_HOST: ${POSTHOG_HOST:-}
+      CANVAS_ACCESS_TOKEN: ${CANVAS_ACCESS_TOKEN:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
 
   worker:
     build:
-      context: ./apps/backend/ai_ta_backend/rabbitmq
-      dockerfile: Dockerfile
+      context: ./apps/backend
+      dockerfile: ai_ta_backend/rabbitmq/Dockerfile
     restart: unless-stopped
     #    ports:
     #      - "8001:8001"
@@ -375,6 +378,7 @@ services:
       # other
       POSTHOG_API_KEY: ${POSTHOG_API_KEY:-}
       POSTHOG_HOST: ${POSTHOG_HOST:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
     depends_on:
       rabbitmq:
         condition: service_healthy
