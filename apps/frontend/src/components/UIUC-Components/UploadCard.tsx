@@ -317,12 +317,12 @@ export const UploadCard = memo(function UploadCard({
                       className="relative m-1 w-[30%] self-end"
                       type="submit"
                       onClick={async () => {
-                        setIsIntroMessageUpdated(false)
-                        if (metadata) {
-                          await saveMetadataFields({
-                            course_intro_message: introMessage,
-                          })
-                        }
+                        if (!metadata) return
+                        // Keep Submit visible if the save fails so the user can retry.
+                        const saved = await saveMetadataFields({
+                          course_intro_message: introMessage,
+                        })
+                        if (saved) setIsIntroMessageUpdated(false)
                       }}
                     >
                       Submit

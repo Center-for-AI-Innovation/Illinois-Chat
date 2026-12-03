@@ -36,14 +36,16 @@ export const getBackendUrl = (): string => {
 
 /**
  * Calls the API to set or update course metadata.
+ *
+ * Send only the fields being changed. The server merges this over the stored
+ * metadata, so every field included here overwrites the stored value.
+ *
  * @param {string} courseName - The name of the course.
- * @param {CourseMetadata | CourseMetadataOptionalForUpsert} courseMetadata - The metadata of the course.
+ * @param {Partial<CourseMetadata | CourseMetadataOptionalForUpsert>} courseMetadata - The fields to change.
  * @returns {Promise<boolean>} - A promise that resolves to a boolean indicating success or failure.
  */
 export const callSetCourseMetadata = async (
   courseName: string,
-  // Send only the fields being changed. The server merges this over the
-  // stored metadata, so every field included here overwrites the stored value.
   courseMetadata: Partial<CourseMetadata | CourseMetadataOptionalForUpsert>,
 ): Promise<boolean> => {
   try {

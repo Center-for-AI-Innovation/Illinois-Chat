@@ -271,6 +271,39 @@ describe('UploadCard', () => {
       'Error upserting course metadata for course: ',
       'CS101',
     )
+    // The typed text stays and Submit stays available for a retry.
+    expect(screen.getByPlaceholderText(/Enter a greeting/i)).toHaveValue(
+      'Hello!',
+    )
+    expect(
+      screen.getByRole('button', { name: /^Submit$/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('hides Submit after the greeting saves', async () => {
+    const user = userEvent.setup()
+    const apiUtils = await import('~/utils/apiUtils')
+    const { UploadCard } = await import('../UploadCard')
+
+    renderWithProviders(
+      <UploadCard
+        projectName="CS101"
+        current_user_email="owner@example.com"
+        metadata={baseMetadata}
+      />,
+    )
+
+    await user.type(screen.getByPlaceholderText(/Enter a greeting/i), 'Hello!')
+    await user.click(screen.getByRole('button', { name: /^Submit$/i }))
+
+    await waitFor(() =>
+      expect((apiUtils as any).callSetCourseMetadata).toHaveBeenCalled(),
+    )
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: /^Submit$/i }),
+      ).not.toBeInTheDocument(),
+    )
   })
 
   it('does not call uploadToS3 when no file is selected', async () => {

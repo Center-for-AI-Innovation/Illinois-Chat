@@ -154,12 +154,10 @@ export default function ShareSettingsModal({
 
     setMetadata(updatedMetadata)
     queryClient.setQueryData(['courseMetadata', projectName], updatedMetadata)
-    // Send only the access fields so a stale copy of the rest of the metadata
-    // (admins, prompt, ...) can't overwrite newer values on the server.
+    // Send only the access fields; pagedChatbots holds the hub section and badge.
     await callSetCourseMetadata(projectName, accessFields)
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['allCourseMetadata'] }),
-      // Access level decides the hub section and badge.
       queryClient.invalidateQueries({ queryKey: ['pagedChatbots'] }),
     ])
     showSuccessToast(
@@ -183,6 +181,8 @@ export default function ShareSettingsModal({
       new_course_metadata,
     )
     void queryClient.invalidateQueries({ queryKey: ['allCourseMetadata'] })
+    // The hub card passes its own copy into this modal, so refresh it too.
+    void queryClient.invalidateQueries({ queryKey: ['pagedChatbots'] })
   }
 
   // See handleAccessSelect for unified access updates

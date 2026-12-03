@@ -14,9 +14,6 @@ import type { CourseMetadata } from '~/types/courseMetadata'
 
 vi.mock('~/utils/apiUtils', () => ({
   callSetCourseMetadata: vi.fn(async () => true),
-  // Mount refresh returns nothing by default so tests drive the form through
-  // the query cache.
-  fetchCourseMetadata: vi.fn(async () => null),
   uploadToS3: vi.fn(async () => 'https://s3.example.com/logo.png'),
 }))
 
@@ -477,44 +474,7 @@ describe('BrandingForm', () => {
     })
   })
 
-  describe('mount refresh races (review of #435 fix)', () => {
-    it('keeps a greeting the user is typing when the refresh lands', async () => {
-      const user = userEvent.setup()
-      const { fetchCourseMetadata } = await import('~/utils/apiUtils')
-      let resolveFetch: (m: CourseMetadata) => void = () => {}
-      vi.mocked(fetchCourseMetadata).mockImplementationOnce(
-        () => new Promise((resolve) => (resolveFetch = resolve)),
-      )
-
-      const queryClient = createTestQueryClient()
-      queryClient.setQueryData(
-        ['courseMetadata', 'TestProject'],
-        makeCourseMetadata({ course_intro_message: 'cached greeting' }),
-      )
-      renderWithProviders(
-        <BrandingForm project_name="TestProject" user_id="user-123" />,
-        { queryClient },
-      )
-
-      const textarea = screen.getByPlaceholderText(/enter a greeting/i)
-      await user.clear(textarea)
-      await user.type(textarea, 'my typed greeting')
-
-      resolveFetch(
-        makeCourseMetadata({ course_intro_message: 'server greeting' }),
-      )
-      await waitFor(() =>
-        expect(
-          queryClient.getQueryData<CourseMetadata>([
-            'courseMetadata',
-            'TestProject',
-          ])?.course_intro_message,
-        ).toBe('server greeting'),
-      )
-
-      expect(textarea).toHaveValue('my typed greeting')
-    })
-
+  describe('save races (review of #435 fix)', () => {
     it('a logo save keeps data that arrived during the upload', async () => {
       const { uploadToS3 } = await import('~/utils/apiUtils')
       let finishUpload: (key: string) => void = () => {}

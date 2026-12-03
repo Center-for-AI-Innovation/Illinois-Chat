@@ -15,11 +15,7 @@ import {
   type CourseMetadata,
   type CourseMetadataOptionalForUpsert,
 } from '~/types/courseMetadata'
-import {
-  callSetCourseMetadata,
-  fetchCourseMetadata,
-  uploadToS3,
-} from '~/utils/apiUtils'
+import { callSetCourseMetadata, uploadToS3 } from '~/utils/apiUtils'
 
 const BrandingForm = ({
   project_name,
@@ -53,9 +49,6 @@ const BrandingForm = ({
     'idle' | 'uploading' | 'success' | 'error'
   >(cachedMetadata?.banner_image_s3 ? 'success' : 'idle')
   const fileInputRef = useRef<HTMLInputElement>(null)
-  // True while the greeting has edits that aren't saved yet (including while
-  // a save is in flight). Cache updates must not replace that text.
-  const greetingDirtyRef = useRef(false)
 
   // Merge saved fields into the latest cached copy, not the copy this form
   // captured earlier, so data fetched in the meantime isn't overwritten. The
@@ -90,34 +83,12 @@ const BrandingForm = ({
       ]) as CourseMetadata | undefined
       if (latestData) {
         setMetadata(latestData)
-        if (!greetingDirtyRef.current) {
-          setIntroMessage(latestData.course_intro_message || '')
-        }
+        setIntroMessage(latestData.course_intro_message || '')
       }
     })
 
     return () => {
       unsubscribe()
-    }
-  }, [project_name, queryClient])
-
-  // Refresh from the server on mount. The cached copy above lets the form
-  // render immediately, but it can be stale (the query cache lasts the whole
-  // session). Writing the fresh copy to the cache updates this form through
-  // the subscription above and keeps sibling editors in sync.
-  useEffect(() => {
-    let cancelled = false
-    fetchCourseMetadata(project_name)
-      .then((fresh: CourseMetadata | null) => {
-        if (!cancelled && fresh) {
-          queryClient.setQueryData(['courseMetadata', project_name], fresh)
-        }
-      })
-      .catch(() => {
-        // Keep showing the cached copy; saves only send changed fields.
-      })
-    return () => {
-      cancelled = true
     }
   }, [project_name, queryClient])
 
@@ -167,7 +138,6 @@ const BrandingForm = ({
                 ) : null
               }
               onChange={(e) => {
-                greetingDirtyRef.current = true
                 setIntroMessage(e.target.value)
                 setIsIntroMessageUpdated(true)
                 setGreetingSaved(false)
@@ -189,7 +159,6 @@ const BrandingForm = ({
                     })
 
                     if (resp) {
-                      greetingDirtyRef.current = false
                       mergeIntoCache({ course_intro_message: introMessage })
                       setGreetingSaved(true)
                     } else {
