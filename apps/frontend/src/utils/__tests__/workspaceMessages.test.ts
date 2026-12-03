@@ -111,4 +111,62 @@ describe('workspace message history', () => {
       }).parts,
     ).toEqual([{ type: 'reasoning', text: 'still thinking', state: 'done' }])
   })
+
+  it('carries feedback and legacy images into the workspace message', () => {
+    const feedback = { isPositive: true, category: null, details: null }
+    const message = toWorkspaceMessage({
+      id: 'm',
+      role: 'user',
+      content: [
+        { type: 'text', text: 'look' },
+        {
+          type: 'image_url',
+          image_url: { url: 'https://example.com/a.png' },
+        },
+        {
+          type: 'image_url',
+          image_url: { url: 'https://example.com/b.png' },
+          fileName: 'b.png',
+        },
+      ],
+      feedback,
+    } as unknown as Parameters<typeof toWorkspaceMessage>[0])
+    expect(message.parts).toEqual([
+      { type: 'text', text: 'look' },
+      {
+        type: 'file',
+        mediaType: 'image/jpeg',
+        url: 'https://example.com/a.png',
+        filename: 'Image',
+      },
+      {
+        type: 'file',
+        mediaType: 'image/jpeg',
+        url: 'https://example.com/b.png',
+        filename: 'b.png',
+      },
+    ])
+    expect(message.metadata).toEqual({ feedback })
+  })
+
+  it('reads no feedback from metadata that is not an object', () => {
+    const message = fromWorkspaceMessage({
+      id: 'm',
+      role: 'assistant',
+      metadata: 'plain',
+      parts: [{ type: 'text', text: 'hi' }],
+    } as UIMessage)
+    expect(message.feedback).toBeUndefined()
+  })
+
+  it('reads feedback back from the metadata', () => {
+    const feedback = { isPositive: false, category: 'wrong', details: 'x' }
+    const message = fromWorkspaceMessage({
+      id: 'm',
+      role: 'assistant',
+      metadata: { feedback },
+      parts: [{ type: 'text', text: 'hi' }],
+    } as UIMessage)
+    expect(message.feedback).toEqual(feedback)
+  })
 })
