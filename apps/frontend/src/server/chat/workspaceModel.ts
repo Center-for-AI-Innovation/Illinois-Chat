@@ -6,6 +6,7 @@ import { createAzure } from '@ai-sdk/azure'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { type LanguageModel } from 'ai'
 import { decryptKeyIfNeeded } from '~/utils/crypto'
+import { ncsaHostedAuthHeaders } from '~/utils/ncsaHostedAuth'
 import {
   type AllLLMProviders,
   type AzureProvider,
@@ -38,6 +39,9 @@ export async function resolveWorkspaceModel(
     case 'Bedrock': {
       const bedrock = provider as BedrockProvider
       return createAmazonBedrock({
+        // An empty apiKey keeps the SDK from using AWS_BEARER_TOKEN_BEDROCK
+        // from the server's environment in place of this project's keys.
+        apiKey: '',
         region: bedrock.region,
         accessKeyId: await decryptKeyIfNeeded(bedrock.accessKeyId!),
         secretAccessKey: await decryptKeyIfNeeded(bedrock.secretAccessKey!),
@@ -45,11 +49,19 @@ export async function resolveWorkspaceModel(
     }
     case 'Azure': {
       const azure = provider as AzureProvider
+      // Each Azure model has its own deployment, as in the legacy route.
+      const deployment = azure.models?.find(
+        (m) => m.id === modelId,
+      )?.azureDeploymentID
+      if (!deployment)
+        throw new Error(
+          'This Azure model has no deployment. Re-save the Azure provider in the Admin Dashboard.',
+        )
       return createAzure({
         apiKey: key,
         baseURL: `${azure.AzureEndpoint?.replace(/\/$/, '')}/openai`,
         useDeploymentBasedUrls: true,
-      }).chat(azure.AzureDeployment || modelId)
+      }).chat(deployment)
     }
     case 'Ollama':
     case 'NCSAHosted': {
@@ -60,7 +72,9 @@ export async function resolveWorkspaceModel(
         name: 'ollama',
         includeUsage: true,
         baseURL: `${baseURL.replace(/\/(?:api|v1)\/?$/, '').replace(/\/$/, '')}/v1`,
-        apiKey: process.env.NCSA_HOSTED_API_KEY || 'ollama',
+        // Only NCSA's own endpoint gets NCSA_HOSTED_API_KEY; a
+        // project-supplied baseUrl must never receive server credentials.
+        headers: ncsaHostedAuthHeaders(baseURL),
       })(modelId)
     }
     case 'NCSAHostedVLM':

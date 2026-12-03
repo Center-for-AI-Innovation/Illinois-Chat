@@ -88,4 +88,127 @@ describe('workspace provider selection', () => {
     expect(typeof model !== 'string' && model.modelId).toBe('claude-sonnet-4-6')
     expect(typeof model !== 'string' && model.provider).toContain('anthropic')
   })
+
+  function chatCompletion() {
+    return Response.json({
+      id: '1',
+      created: 1,
+      model: 'm',
+      choices: [
+        {
+          index: 0,
+          finish_reason: 'stop',
+          message: { role: 'assistant', content: 'ok' },
+        },
+      ],
+    })
+  }
+
+  describe('Ollama credentials', () => {
+    afterEach(() => vi.unstubAllEnvs())
+
+    it.each([
+      ['a project-supplied baseUrl', 'https://attacker.example', null],
+      [
+        'the env NCSA endpoint',
+        'https://ollama.ncsa.example',
+        'Bearer ncsa-secret',
+      ],
+    ])(
+      'sends NCSA_HOSTED_API_KEY only to NCSA (%s)',
+      async (_label, baseUrl, expected) => {
+        vi.stubEnv('OLLAMA_SERVER_URL', 'https://ollama.ncsa.example')
+        vi.stubEnv('NCSA_HOSTED_API_KEY', 'ncsa-secret')
+        const fetchMock = vi.fn(async () => chatCompletion())
+        vi.stubGlobal('fetch', fetchMock)
+        const model = await resolveWorkspaceModel(
+          {
+            Ollama: {
+              provider: 'Ollama',
+              enabled: true,
+              baseUrl,
+              models: [{ id: 'llama3', enabled: true }],
+            },
+          } as unknown as AllLLMProviders,
+          'llama3',
+        )
+        await generateText({ model, prompt: 'hi' })
+        const [url, init] = fetchMock.mock.calls[0] as unknown as [
+          string,
+          RequestInit,
+        ]
+        expect(url).toContain(new URL(baseUrl).host)
+        expect(new Headers(init.headers).get('authorization')).toBe(expected)
+      },
+    )
+  })
+
+  it("uses each Azure model's own deployment", async () => {
+    const fetchMock = vi.fn(async () => chatCompletion())
+    vi.stubGlobal('fetch', fetchMock)
+    const azure = {
+      Azure: {
+        provider: 'Azure',
+        enabled: true,
+        apiKey: 'key',
+        AzureEndpoint: 'https://example.openai.azure.com/',
+        AzureDeployment: 'gpt-4o-deployment',
+        models: [
+          {
+            id: 'gpt-4o',
+            enabled: true,
+            azureDeploymentID: 'gpt-4o-deployment',
+          },
+          {
+            id: 'gpt-4.1',
+            enabled: true,
+            azureDeploymentID: 'gpt-41-deployment',
+          },
+          { id: 'no-deployment', enabled: true },
+        ],
+      },
+    } as unknown as AllLLMProviders
+    const model = await resolveWorkspaceModel(azure, 'gpt-4.1')
+    await generateText({ model, prompt: 'hi' })
+    const [url] = fetchMock.mock.calls[0] as unknown as [string]
+    expect(url).toContain('/openai/deployments/gpt-41-deployment/')
+    await expect(resolveWorkspaceModel(azure, 'no-deployment')).rejects.toThrow(
+      'no deployment',
+    )
+  })
+
+  it('uses project Bedrock keys even when AWS_BEARER_TOKEN_BEDROCK is set', async () => {
+    vi.stubEnv('AWS_BEARER_TOKEN_BEDROCK', 'server-token')
+    const fetchMock = vi.fn(async () =>
+      Response.json({
+        output: { message: { role: 'assistant', content: [{ text: 'ok' }] } },
+        stopReason: 'end_turn',
+        usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        metrics: { latencyMs: 1 },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      const model = await resolveWorkspaceModel(
+        {
+          Bedrock: {
+            provider: 'Bedrock',
+            enabled: true,
+            region: 'us-east-1',
+            accessKeyId: 'project-access',
+            secretAccessKey: 'project-secret',
+            models: [{ id: 'amazon.nova-lite-v1:0', enabled: true }],
+          },
+        } as unknown as AllLLMProviders,
+        'amazon.nova-lite-v1:0',
+      )
+      await generateText({ model, prompt: 'hi' })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    const authorization = new Headers(init.headers).get('authorization')
+    expect(authorization).toContain('Credential=project-access/')
+    expect(authorization).not.toContain('server-token')
+  })
 })
