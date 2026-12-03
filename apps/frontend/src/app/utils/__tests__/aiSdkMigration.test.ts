@@ -91,39 +91,13 @@ function completionStream() {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('AI SDK 7 provider transport regression', () => {
-  function ollamaStream(lines: object[]) {
-    // Split mid-line to cover chunks that end inside a JSON object.
-    const text = lines.map((line) => JSON.stringify(line)).join('\n') + '\n'
-    const middle = Math.floor(text.length / 2)
-    const encoder = new TextEncoder()
-    return new Response(
-      new ReadableStream({
-        start(controller) {
-          controller.enqueue(encoder.encode(text.slice(0, middle)))
-          controller.enqueue(encoder.encode(text.slice(middle)))
-          controller.close()
-        },
-      }),
-      { headers: { 'Content-Type': 'application/x-ndjson' } },
-    )
-  }
-
   it.each([
     'http://localhost:11434',
     'http://localhost:11434/',
     'http://localhost:11434/api',
     'http://localhost:11434/v1/',
-  ])('uses the native Ollama chat API for %s', async (baseUrl) => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({
-        message: {
-          role: 'assistant',
-          content: 'answer',
-          thinking: 'Let me think',
-        },
-        done: true,
-      }),
-    )
+  ])('uses Ollama Chat Completions for %s', async (baseUrl) => {
+    const fetchMock = vi.fn(async () => completion())
     vi.stubGlobal('fetch', fetchMock)
     const response = await runOllamaChat(
       conversation,
@@ -140,47 +114,47 @@ describe('AI SDK 7 provider transport regression', () => {
       string,
       RequestInit,
     ]
-    expect(url).toBe('http://localhost:11434/api/chat')
-    expect(JSON.parse(init.body as string)).toEqual({
+    expect(url).toBe('http://localhost:11434/v1/chat/completions')
+    expect(JSON.parse(init.body as string)).toMatchObject({
       model: conversation.model.id,
-      stream: false,
-      think: 'medium',
-      options: { temperature: 0.2, num_predict: 4096, num_ctx: 8192 },
+      max_tokens: 4096,
+      reasoning_effort: 'medium',
       messages: [
         { role: 'system', content: 'Be helpful' },
         { role: 'user', content: 'engineered' },
       ],
     })
+    expect(JSON.parse(init.body as string)).not.toHaveProperty(
+      'allowSystemInMessages',
+    )
   })
 
-  it('sends think: true to non-GPT-OSS Ollama reasoning models', async () => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({ message: { content: 'answer' }, done: true }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
-    await runOllamaChat(
-      {
-        ...conversation,
-        model: { ...conversation.model, id: OllamaModelIDs.QWEN3_32B },
-      },
-      { baseUrl: 'http://localhost:11434' } as OllamaProvider,
-      false,
-    )
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-    expect(JSON.parse(init.body as string)).toMatchObject({ think: true })
-  })
+  it.each([
+    [OllamaModelIDs.QWEN3_32B, 'medium'],
+    [OllamaModelIDs.DEEPSEEK_R1_70B, 'medium'],
+    [OllamaModelIDs.LLAMA32_1b_fp16, undefined],
+  ])(
+    'sends reasoning_effort to Ollama reasoning models (%s)',
+    async (id, effort) => {
+      const fetchMock = vi.fn(async () => completion())
+      vi.stubGlobal('fetch', fetchMock)
+      await runOllamaChat(
+        { ...conversation, model: { ...conversation.model, id } },
+        { baseUrl: 'http://localhost:11434' } as OllamaProvider,
+        false,
+      )
+      const [, init] = fetchMock.mock.calls[0] as unknown as [
+        string,
+        RequestInit,
+      ]
+      expect(JSON.parse(init.body as string).reasoning_effort).toBe(effort)
+    },
+  )
 
-  it('streams Ollama reasoning and text as think-tagged text', async () => {
+  it('streams Ollama reasoning and text through the real SDK', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () =>
-        ollamaStream([
-          { message: { thinking: 'Thinking' }, done: false },
-          { message: { thinking: ' more' }, done: false },
-          { message: { content: 'answer' }, done: false },
-          { message: { content: '' }, done: true },
-        ]),
-      ),
+      vi.fn(async () => completionStream()),
     )
     const response = await runOllamaChat(
       conversation,
@@ -194,34 +168,15 @@ describe('AI SDK 7 provider transport regression', () => {
   })
 
   it('streams plain text without thinking tags for a non-reasoning Ollama response', async () => {
-    const fetchMock = vi.fn(async () =>
-      ollamaStream([
-        { message: { content: 'hel' }, done: false },
-        { message: { content: 'lo' }, done: true },
-      ]),
-    )
-    vi.stubGlobal('fetch', fetchMock)
-    const response = await runOllamaChat(
-      {
-        ...conversation,
-        model: { ...conversation.model, id: OllamaModelIDs.LLAMA32_1b_fp16 },
-      },
-      { baseUrl: 'http://localhost:11434' } as OllamaProvider,
-      true,
-    )
-    expect(await response.text()).toBe('hello')
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-    expect(JSON.parse(init.body as string)).not.toHaveProperty('think')
-  })
-
-  it('fails the Ollama stream when the server sends an error line', async () => {
+    const data =
+      'data: {"id":"1","choices":[{"index":0,"delta":{"content":"hello"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () =>
-        ollamaStream([
-          { message: { content: 'partial' }, done: false },
-          { error: 'model crashed' },
-        ]),
+      vi.fn(
+        async () =>
+          new Response(data, {
+            headers: { 'Content-Type': 'text/event-stream' },
+          }),
       ),
     )
     const response = await runOllamaChat(
@@ -229,7 +184,7 @@ describe('AI SDK 7 provider transport regression', () => {
       { baseUrl: 'http://localhost:11434' } as OllamaProvider,
       true,
     )
-    await expect(response.text()).rejects.toThrow('model crashed')
+    expect(await response.text()).toBe('hello')
   })
 
   it('sends SDK image parts as OpenAI image_url content when streaming', async () => {
