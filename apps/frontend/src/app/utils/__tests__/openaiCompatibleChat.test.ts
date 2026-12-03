@@ -210,4 +210,22 @@ describe('OpenAI-compatible generation through AI SDK', () => {
       error: 'Invalid API key',
     })
   })
+
+  it('surfaces provider errors sent with a 200 status', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({ error: { message: 'Provider returned error' } }),
+      ),
+    )
+    const response = await runOpenAICompatibleChat(
+      conversation,
+      provider,
+      false,
+    )
+    expect(response.status).toBe(500)
+    expect(await response.json()).toMatchObject({
+      error: 'Provider returned error',
+    })
+  })
 })

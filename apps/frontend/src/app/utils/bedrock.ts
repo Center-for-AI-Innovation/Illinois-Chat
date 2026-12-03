@@ -36,6 +36,9 @@ export async function runBedrockChat(
     }
 
     const bedrock = createAmazonBedrock({
+      // An empty apiKey keeps the SDK from using AWS_BEARER_TOKEN_BEDROCK from
+      // the server's environment in place of this project's credentials.
+      apiKey: '',
       region: bedrockProvider.region,
       accessKeyId: await decryptKeyIfNeeded(bedrockProvider.accessKeyId),
       secretAccessKey: await decryptKeyIfNeeded(
