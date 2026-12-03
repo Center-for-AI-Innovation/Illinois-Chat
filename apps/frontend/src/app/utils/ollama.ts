@@ -1,4 +1,6 @@
-import { type ModelMessage } from 'ai'
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
+import { type ModelMessage, generateText, streamText } from 'ai'
+import { toThinkingTextResponse } from '~/utils/aiStream'
 import { type Conversation } from '~/types/chat'
 import {
   type NCSAHostedProvider,
@@ -12,114 +14,6 @@ import { getLogger } from '~/utils/server/log'
 import { logStreamFailure } from '~/utils/server/streamErrors'
 
 const log = getLogger('llm.ollama')
-
-// Models that reason when the native API is sent `think`.
-const OllamaReasoningModels = new Set<string>([
-  OllamaModelIDs.GPT_OSS_120B,
-  OllamaModelIDs.GPT_OSS_20B,
-  OllamaModelIDs.DEEPSEEK_R1_70B,
-  OllamaModelIDs.DEEPSEEK_R1_32B,
-  OllamaModelIDs.DEEPSEEK_R1_14b_qwen_fp16,
-  OllamaModelIDs.QWEN3_32B,
-])
-
-// GPT-OSS takes 'low'/'medium'/'high' instead of true.
-const GPT_OSS_MODELS = new Set<string>([
-  OllamaModelIDs.GPT_OSS_120B,
-  OllamaModelIDs.GPT_OSS_20B,
-])
-
-interface OllamaChatChunk {
-  message?: { content?: string; thinking?: string }
-  error?: string
-}
-
-// The native /api/chat is used, not the OpenAI-compatible /v1: only the native
-// API takes num_ctx, and without it Ollama truncates prompts to its default
-// context (4096 tokens) without an error.
-function ollamaChatRequest(conversation: Conversation, stream: boolean) {
-  const modelId = conversation.model.id
-  return {
-    model: modelId,
-    messages: convertConversatonToVercelAISDKv3(conversation),
-    stream,
-    ...(OllamaReasoningModels.has(modelId) && {
-      think: GPT_OSS_MODELS.has(modelId) ? 'medium' : true,
-    }),
-    options: {
-      temperature: conversation.temperature,
-      num_predict: 4096,
-      ...(conversation.model.tokenLimit && {
-        num_ctx: conversation.model.tokenLimit,
-      }),
-    },
-  }
-}
-
-function withThinking(content: string, thinking: string | undefined) {
-  return thinking ? `<think>${thinking}</think>\n${content}` : content
-}
-
-// Turns Ollama's NDJSON stream into the plain-text format of the chat, with
-// reasoning in <think> tags.
-function toThinkingText(body: ReadableStream<Uint8Array>): Response {
-  const reader = body.getReader()
-  const decoder = new TextDecoder()
-  const encoder = new TextEncoder()
-  let buffer = ''
-  let thinking = false
-
-  const render = (line: string) => {
-    if (!line.trim()) return ''
-    const chunk = JSON.parse(line) as OllamaChatChunk
-    if (chunk.error) throw new Error(`Ollama stream error: ${chunk.error}`)
-    let output = ''
-    if (chunk.message?.thinking) {
-      if (!thinking) output += '<think>'
-      thinking = true
-      output += chunk.message.thinking
-    }
-    if (chunk.message?.content) {
-      if (thinking) output += '</think>\n'
-      thinking = false
-      output += chunk.message.content
-    }
-    return output
-  }
-
-  return new Response(
-    new ReadableStream<Uint8Array>({
-      async pull(controller) {
-        try {
-          while (true) {
-            const { done, value } = await reader.read()
-            if (done) {
-              let output = render(buffer + decoder.decode())
-              if (thinking) output += '</think>\n'
-              if (output) controller.enqueue(encoder.encode(output))
-              controller.close()
-              return
-            }
-            buffer += decoder.decode(value, { stream: true })
-            const lines = buffer.split('\n')
-            buffer = lines.pop() ?? ''
-            const output = lines.map(render).join('')
-            if (output) {
-              controller.enqueue(encoder.encode(output))
-              return
-            }
-          }
-        } catch (error) {
-          controller.error(error)
-        }
-      },
-      async cancel(reason) {
-        await reader.cancel(reason)
-      },
-    }),
-    { headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
-  )
-}
 
 export async function runOllamaChat(
   conversation: Conversation,
@@ -142,50 +36,53 @@ export async function runOllamaChat(
       ollamaProvider.baseUrl!,
     )) as string
     try {
+      const ollama = createOpenAICompatible({
+        name: 'ollama',
+        baseURL: `${baseUrl.replace(/\/(?:api|v1)\/?$/, '').replace(/\/$/, '')}/v1`,
+        // Only NCSA's own endpoint gets NCSA_HOSTED_API_KEY; a project-supplied
+        // baseUrl must never receive server credentials.
+        headers: ncsaHostedAuthHeaders(baseUrl),
+      })
+
       if (conversation.messages.length === 0) {
         throw new Error('Conversation messages array is empty')
       }
 
-      const response = await fetch(
-        `${baseUrl.replace(/\/(?:api|v1)\/?$/, '').replace(/\/$/, '')}/api/chat`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            // Only NCSA's own endpoint gets NCSA_HOSTED_API_KEY; a
-            // project-supplied baseUrl must never receive server credentials.
-            ...ncsaHostedAuthHeaders(baseUrl),
-          },
-          body: JSON.stringify(ollamaChatRequest(conversation, stream)),
-        },
-      )
-      if (!response.ok || !response.body) {
-        const errorText = await response.text().catch(() => '')
-        throw Object.assign(
-          new Error(`Ollama API error: ${response.status} - ${errorText}`),
-          { statusCode: response.status },
-        )
+      const commonParams = {
+        model: ollama(conversation.model.id),
+        allowSystemInMessages: true,
+        messages: convertConversatonToVercelAISDKv3(conversation),
+        temperature: conversation.temperature,
+        maxOutputTokens: 4096,
+        ...([OllamaModelIDs.GPT_OSS_120B, OllamaModelIDs.GPT_OSS_20B].includes(
+          conversation.model.id as OllamaModelIDs,
+        ) && { providerOptions: { ollama: { reasoningEffort: 'medium' } } }),
       }
 
+      // The OpenAI endpoint uses the server/model context size (num_ctx).
       if (stream) {
-        return logStreamFailure(toThinkingText(response.body), log, {
+        const result = streamText({
+          ...commonParams,
+          // streamText does not throw when the provider fails: the error comes
+          // as a part of the stream, and the reply is an empty 200. onError is
+          // the one place that sees it.
+          onError: ({ error }) =>
+            log.error(
+              'LLM stream failed',
+              { model: conversation.model.id },
+              error,
+            ),
+        })
+        return logStreamFailure(toThinkingTextResponse(result), log, {
           model: conversation.model.id,
         })
+      } else {
+        const result = await generateText(commonParams)
+        const content = result.finalStep.reasoningText
+          ? `<think>${result.finalStep.reasoningText}</think>\n${result.text}`
+          : result.text
+        return NextResponse.json({ choices: [{ message: { content } }] })
       }
-      const data = (await response.json()) as OllamaChatChunk
-      if (data.error) throw new Error(`Ollama API error: ${data.error}`)
-      return NextResponse.json({
-        choices: [
-          {
-            message: {
-              content: withThinking(
-                data.message?.content ?? '',
-                data.message?.thinking,
-              ),
-            },
-          },
-        ],
-      })
     } catch (apiError) {
       log.warn('Ollama API error', {
         provider: ollamaProvider?.provider,
