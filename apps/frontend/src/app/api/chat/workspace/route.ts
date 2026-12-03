@@ -35,7 +35,7 @@ import {
   fetchToolsServer,
   generatePresignedUrlServer,
 } from '~/server/agent/agentServerUtils'
-import { ReasoningCapableModels } from '~/utils/modelProviders/LLMProvider'
+import { isWorkspaceReasoningModel } from '~/utils/modelProviders/LLMProvider'
 import {
   fitHistory,
   fitSources,
@@ -97,8 +97,7 @@ function modelInput(messages: UIMessage[], useKnowledge: boolean) {
     })
 }
 
-const isReasoningModel = (modelId: string) =>
-  [...ReasoningCapableModels].some((id) => id === modelId)
+const isReasoningModel = isWorkspaceReasoningModel
 
 function workflowTools(
   workflows: UIUCTool[],

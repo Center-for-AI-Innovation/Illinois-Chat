@@ -29,7 +29,7 @@ import {
 import { DEFAULT_TEMPERATURE } from '@/utils/app/const'
 import { fetchPresignedUrl } from '@/utils/apiUtils'
 import { expiredSourcePaths, withSourceUrls } from './workspaceParts'
-import { ReasoningCapableModels } from '@/utils/modelProviders/LLMProvider'
+import { isWorkspaceReasoningModel } from '@/utils/modelProviders/LLMProvider'
 import { type CourseMetadata } from '@/types/courseMetadata'
 import { type Conversation } from '@/types/chat'
 import { type DocumentsMenuProps, type Effort } from './ComposerMenus'
@@ -49,8 +49,7 @@ const DEFAULT_EXAMPLES = [
 const editSyncError =
   'Your edit could not remove the older replies. Reload to see the saved conversation.'
 
-const isReasoningModel = (modelId: string) =>
-  [...ReasoningCapableModels].some((id) => id === modelId)
+const isReasoningModel = isWorkspaceReasoningModel
 
 interface SessionProps {
   conversation: Conversation

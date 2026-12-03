@@ -2,7 +2,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { generateText } from 'ai'
 import { resolveWorkspaceModel } from '../workspaceModel'
-import { type AllLLMProviders } from '~/utils/modelProviders/LLMProvider'
+import {
+  type AllLLMProviders,
+  isWorkspaceReasoningModel,
+} from '~/utils/modelProviders/LLMProvider'
 vi.mock('~/utils/crypto', () => ({
   decryptKeyIfNeeded: vi.fn(async (value: string) => value),
 }))
@@ -141,6 +144,28 @@ describe('workspace provider selection', () => {
         expect(new Headers(init.headers).get('authorization')).toBe(expected)
       },
     )
+  })
+
+  it('asks Ollama thinking models to reason through reasoning_effort', async () => {
+    expect(isWorkspaceReasoningModel('qwen3:32b')).toBe(true)
+    expect(isWorkspaceReasoningModel('llama3.2:1b-instruct-fp16')).toBe(false)
+    const fetchMock = vi.fn(async () => chatCompletion())
+    vi.stubGlobal('fetch', fetchMock)
+    const model = await resolveWorkspaceModel(
+      {
+        Ollama: {
+          provider: 'Ollama',
+          enabled: true,
+          baseUrl: 'http://localhost:11434',
+          models: [{ id: 'qwen3:32b', enabled: true }],
+        },
+      } as unknown as AllLLMProviders,
+      'qwen3:32b',
+    )
+    // The route passes the effort as the top-level reasoning option.
+    await generateText({ model, prompt: 'hi', reasoning: 'medium' })
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string).reasoning_effort).toBe('medium')
   })
 
   it("uses each Azure model's own deployment", async () => {
