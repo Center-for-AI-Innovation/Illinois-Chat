@@ -4,15 +4,15 @@
     "type": "module",
     "description": "Using Crawlee to power UIUC.chat.",
     "dependencies": {
-        "@aws-sdk/client-s3": "^3.495.0",
-        "@aws-sdk/s3-presigned-post": "^3.495.0",
+        "@aws-sdk/client-s3": "^3.1184.0",
+        "@aws-sdk/s3-presigned-post": "^3.1184.0",
         "axios": "^1.6.5",
         "cors": "^2.8.5",
         "crawlee": "^3.8.1",
         "dotenv": "^16.3.1",
         "express": "^4.18.2",
         "playwright": "1.64.1",
-        "zod": "^3.22.4"
+        "zod": "^4.6.6"
     },
     "devDependencies": {
         "@apify/tsconfig": "^0.1.0",
