@@ -24,7 +24,7 @@ dependencies = [
   "langchain-community==0.3.16",
   "langchain-openai==0.3.5",
   "pydantic==2.10.6",
-  "posthog==3.13.0",
+  "posthog==8.4.0",
   "sentry-sdk==2.21.0",
   "canvasapi==3.2.0",
   "yt-dlp==2024.7.16",
