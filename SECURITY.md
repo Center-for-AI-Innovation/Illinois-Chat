@@ -6,10 +6,10 @@ Illinois Chat is a self-hostable AI chat platform. The campus-supported instance
 
 Security fixes are applied to the `main` branch and to the latest published release. Older releases do not receive backported fixes; self-hosters should upgrade to the latest release.
 
-| Version | Supported |
-| --- | --- |
-| `main` and the latest release | Yes |
-| Older releases | No |
+| Version                       | Supported |
+| ----------------------------- | --------- |
+| `main` and the latest release | Yes       |
+| Older releases                | No        |
 
 ## Reporting a vulnerability
 
