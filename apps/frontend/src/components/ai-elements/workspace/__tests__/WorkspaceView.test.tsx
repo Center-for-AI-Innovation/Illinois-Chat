@@ -98,6 +98,12 @@ describe('workspace composer', () => {
       screen.getByRole('button', { name: 'Temperature: 0.5' }),
     ).toBeInTheDocument()
   })
+  it('shows no model settings when the model has nothing to adjust', () => {
+    render(<WorkspaceView {...props({ settings: undefined })} />)
+    expect(
+      screen.queryByRole('button', { name: /Reasoning effort|Temperature/ }),
+    ).not.toBeInTheDocument()
+  })
   it('lets users pick document groups but not admin-disabled ones', async () => {
     const onToggleGroup = vi.fn()
     render(
