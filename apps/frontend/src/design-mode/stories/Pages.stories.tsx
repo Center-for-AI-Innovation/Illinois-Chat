@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { http, HttpResponse } from 'msw'
+import { workspaceModelErrorHandler } from '../handlers/workspace'
 import type { CSSProperties } from 'react'
 import { SiteHeader } from '~/components/Layout/SiteHeader'
 import {
@@ -87,17 +88,7 @@ export const ProjectChatModelError: Story = {
     ...route('/[course_name]/chat', { course_name: 'CS101' }),
     msw: {
       handlers: {
-        chatError: [
-          http.post('*/api/allNewRoutingChat', () =>
-            HttpResponse.json(
-              {
-                title: "LLM Didn't Respond",
-                message: 'The model is overloaded. Try again.',
-              },
-              { status: 503 },
-            ),
-          ),
-        ],
+        chatError: [workspaceModelErrorHandler],
       },
     },
   },
