@@ -1,9 +1,15 @@
+import {
+  createTextStreamResponse,
+  toTextStream,
+  type ModelMessage,
+  generateText,
+  streamText,
+} from 'ai'
 import type { Conversation } from '~/types/chat'
 import type { SambaNovaProvider } from '~/utils/modelProviders/LLMProvider'
 import { createOpenAI } from '@ai-sdk/openai'
 import { decrypt } from '~/utils/crypto'
 import { SambaNovaModels } from '~/utils/modelProviders/types/SambaNova'
-import { type CoreMessage, generateText, streamText } from 'ai'
 import { getLogger } from '~/utils/server/log'
 import { logStreamFailure } from '~/utils/server/streamErrors'
 
@@ -29,7 +35,6 @@ export async function runSambaNovaChat(
         sambaNovaProvider.apiKey,
         process.env.NEXT_PUBLIC_SIGNING_KEY as string,
       ),
-      compatibility: 'compatible',
     })
 
     if (conversation.messages.length === 0) {
@@ -45,7 +50,7 @@ export async function runSambaNovaChat(
       throw new Error(`Invalid SambaNova model ID: ${conversation.model.id}`)
     }
 
-    const model = openai(conversation.model.id)
+    const model = openai.chat(conversation.model.id)
     const messages = convertConversationToVercelAISDKv3(conversation)
 
     // Get model's token limit
@@ -59,16 +64,17 @@ export async function runSambaNovaChat(
     }
 
     const commonParams = {
-      model: model as any,
+      model: model,
+      allowSystemInMessages: true,
       messages: messages,
       temperature: conversation.temperature || 0.7,
-      max_tokens: 4096,
+      maxOutputTokens: 4096,
     }
 
     log.debug('SambaNova request', {
       model: conversation.model.id,
       temperature: commonParams.temperature,
-      max_tokens: commonParams.max_tokens,
+      maxOutputTokens: commonParams.maxOutputTokens,
       messages: messages.length,
     })
 
@@ -86,9 +92,15 @@ export async function runSambaNovaChat(
               error,
             ),
         })
-        return logStreamFailure(result.toTextStreamResponse(), log, {
-          model: conversation.model.id,
-        })
+        return logStreamFailure(
+          createTextStreamResponse({
+            stream: toTextStream({ stream: result.stream }),
+          }),
+          log,
+          {
+            model: conversation.model.id,
+          },
+        )
       } catch (error) {
         // Logged once by the outer catch.
         throw error
@@ -120,8 +132,8 @@ export async function runSambaNovaChat(
 
 function convertConversationToVercelAISDKv3(
   conversation: Conversation,
-): CoreMessage[] {
-  const coreMessages: CoreMessage[] = []
+): ModelMessage[] {
+  const coreMessages: ModelMessage[] = []
 
   const systemMessage = conversation.messages.findLast(
     (msg) => msg.latestSystemMessage !== undefined,
