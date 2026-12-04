@@ -84,13 +84,13 @@ describe('workspace composer', () => {
       screen.getByRole('button', { name: 'Reasoning effort: Medium' }),
     )
     await userEvent.click(await screen.findByRole('radio', { name: 'High' }))
-    expect(options.settings.onEffortChange).toHaveBeenCalledWith('high')
+    expect(options.settings!.onEffortChange).toHaveBeenCalledWith('high')
   })
   it('offers temperature instead of effort for non-reasoning models', () => {
     render(
       <WorkspaceView
         {...props({
-          settings: { ...props().settings, reasoning: false },
+          settings: { ...props().settings!, reasoning: false },
         })}
       />,
     )

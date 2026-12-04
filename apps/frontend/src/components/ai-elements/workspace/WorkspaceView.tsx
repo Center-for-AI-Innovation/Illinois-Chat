@@ -56,7 +56,7 @@ export interface WorkspaceViewProps {
   welcome: Omit<EmptyStateProps, 'onPick'>
   documents?: DocumentsMenuProps
   tools?: ToolsMenuProps
-  settings: ComposerProps['settings']
+  settings?: ComposerProps['settings']
   onModelChange: (value: string) => void
   onNew: () => void
   onSend: (message: { text: string; files: FileUIPart[] }) => void

@@ -45,7 +45,8 @@ export interface ComposerProps {
   modelId: string
   documents?: DocumentsMenuProps
   tools?: ToolsMenuProps
-  settings: Omit<ModelSettingsMenuProps, 'disabled'>
+  /** Left out for models with no setting to adjust (fixed-effort reasoning). */
+  settings?: Omit<ModelSettingsMenuProps, 'disabled'>
   queue: QueuedMessage[]
   contextTokens?: number
   usage?: WorkspaceMetadata['usage']
@@ -135,7 +136,9 @@ export function Composer(props: ComposerProps) {
             {props.tools && props.tools.tools.length > 0 && (
               <ToolsMenu {...props.tools} />
             )}
-            <ModelSettingsMenu {...props.settings} disabled={busy} />
+            {props.settings && (
+              <ModelSettingsMenu {...props.settings} disabled={busy} />
+            )}
           </PromptInputTools>
           <div className="ml-auto flex min-w-0 items-center gap-1">
             {selected?.contextWindow ? (
