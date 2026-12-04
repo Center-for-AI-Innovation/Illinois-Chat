@@ -48,11 +48,28 @@ vi.mock('@/components/shadcn/ui/dropdown-menu', () => ({
 }))
 
 vi.mock('../EmailListAccordion', () => ({
-  default: ({ is_for_admins }: any) =>
+  default: ({
+    is_for_admins,
+    metadata,
+    course_name,
+    onEmailAddressesChange,
+  }: any) =>
     React.createElement(
       'div',
       null,
       is_for_admins ? 'Admins accordion' : 'Members accordion',
+      is_for_admins &&
+        React.createElement(
+          'button',
+          {
+            onClick: () =>
+              onEmailAddressesChange(
+                { ...metadata, course_admins: ['new@example.com'] },
+                course_name,
+              ),
+          },
+          'Save admins',
+        ),
     ),
 }))
 
@@ -115,10 +132,8 @@ describe('ShareSettingsModal', () => {
     await waitFor(() =>
       expect(callSetCourseMetadata as any).toHaveBeenCalledWith(
         'CS101',
-        expect.objectContaining({
-          is_private: false,
-          allow_logged_in_users: false,
-        }),
+        // Only the access fields; never the rest of the metadata.
+        { is_private: false, allow_logged_in_users: false },
       ),
     )
     // Hub sections refetch so the bot moves section and badge.
@@ -158,5 +173,30 @@ describe('ShareSettingsModal', () => {
       expect(screen.getByText(/Members accordion/i)).toBeInTheDocument(),
     )
     expect(screen.getByText(/Admins accordion/i)).toBeInTheDocument()
+  })
+
+  it('refreshes the hub list after an admin or member list edit', async () => {
+    const user = userEvent.setup()
+    const ShareSettingsModal = (await import('../ShareSettingsModal')).default
+    const queryClient = createTestQueryClient()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+
+    renderWithProviders(
+      <ShareSettingsModal
+        opened={true}
+        onClose={vi.fn()}
+        projectName="CS101"
+        metadata={{ is_private: true, allow_logged_in_users: false } as any}
+      />,
+      { homeContext: { dispatch: vi.fn() }, queryClient },
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Save admins' }))
+
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ['allCourseMetadata'],
+    })
+    // The hub card passes its pagedChatbots copy into this modal.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['pagedChatbots'] })
   })
 })
