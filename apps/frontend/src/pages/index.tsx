@@ -9,7 +9,6 @@ import { IconArrowNarrowRight, IconExternalLink } from '@tabler/icons-react'
 
 import { doto_font, montserrat_heading, montserrat_paragraph } from 'fonts'
 import GlobalFooter from '~/components/UIUC-Components/GlobalFooter'
-import Navbar from '~/components/UIUC-Components/navbars/Navbar'
 import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '~/utils/app/const'
 import router from 'next/router'
 import type {
@@ -144,14 +143,14 @@ const TypingAnimation: React.FC = () => {
 interface HomeProps {
   /**
    * The runtime announcement banner, or `null` when Redis holds no usable
-   * configuration. Not rendered here: `_app` hands it to the site-wide
-   * `SiteAnnouncementBanner` so the bar is in the first paint on this page.
+   * configuration. Not rendered here: `_app` seeds it into the shared
+   * site-status cache that the site-wide `SiteAnnouncementBanner` reads, so the
+   * bar is in the first paint on this page.
    */
   announcementBanner?: AnnouncementBannerValue | null
-  /** Epoch ms of the Redis read, so the client knows how stale it is. */
-  announcementBannerReadAt?: number
   /** Seeds the navbar brand into `_app`'s query cache for the first paint. */
   navbarBranding?: NavbarBranding
+  /** Epoch ms of the Redis read, so the client knows how stale the brand is. */
   navbarBrandingReadAt?: number
 }
 
@@ -191,12 +190,10 @@ const Home: NextPage<HomeProps> = () => {
         </style>
       </Head>
 
-      <Navbar />
-
       <main
         id="main-content"
         tabIndex={-1}
-        className={`illinois-blue-gradient-bg flex min-h-(--viewport-height) flex-col items-center justify-center overflow-hidden pt-(--navbar-height) ${montserrat_paragraph.variable} font-montserratParagraph`}
+        className={`illinois-blue-gradient-bg flex min-h-(--page-viewport-height) flex-col items-center justify-center overflow-hidden ${montserrat_paragraph.variable} font-montserratParagraph`}
       >
         <div className="container flex w-full max-w-5xl flex-col items-center justify-center gap-4 px-4 py-8 sm:px-8 sm:py-20">
           <div className="flex w-full max-w-3xl flex-col items-start justify-center gap-8 sm:flex-row">
@@ -821,7 +818,6 @@ export const getStaticProps: GetStaticProps<HomeProps> = async () => {
   return {
     props: {
       announcementBanner: toPublicAnnouncementBanner(banner),
-      announcementBannerReadAt: readAt,
       // A build without Redis must not bake in the default brand; without
       // the prop the navbar fetches the real one like every other page.
       ...(branding.state === 'unavailable'
