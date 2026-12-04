@@ -52,6 +52,13 @@ export const OllamaReasoningModels: ReadonlySet<string> = new Set([
   OllamaModelIDs.QWEN3_32B,
 ])
 
+// Ollama models whose reasoning_effort sets a real level. For the other
+// thinking models Ollama treats any level as "think", so they get no picker.
+export const OllamaEffortModels: ReadonlySet<string> = new Set([
+  OllamaModelIDs.GPT_OSS_120B,
+  OllamaModelIDs.GPT_OSS_20B,
+])
+
 export const OllamaModels: Record<OllamaModelIDs, OllamaModel> = {
   [OllamaModelIDs.LLAMA32_1b_fp16]: {
     id: OllamaModelIDs.LLAMA32_1b_fp16,

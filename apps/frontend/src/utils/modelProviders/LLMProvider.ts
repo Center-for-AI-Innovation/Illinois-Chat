@@ -7,6 +7,7 @@ import {
   type OllamaModel,
   OllamaModelIDs,
   OllamaModels,
+  OllamaEffortModels,
   OllamaReasoningModels,
 } from '~/utils/modelProviders/ollama'
 import {
@@ -361,6 +362,15 @@ export const ReasoningCapableModels: Set<
 export const isWorkspaceReasoningModel = (modelId: string) =>
   ReasoningCapableModels.has(modelId as never) ||
   OllamaReasoningModels.has(modelId)
+
+/**
+ * Whether the workspace chat offers a reasoning-effort picker. Ollama thinking
+ * models other than GPT-OSS ignore the level, so they reason at a fixed level
+ * with no setting to adjust.
+ */
+export const hasWorkspaceEffortPicker = (modelId: string) =>
+  isWorkspaceReasoningModel(modelId) &&
+  (!OllamaReasoningModels.has(modelId) || OllamaEffortModels.has(modelId))
 
 export const AllSupportedModels: Set<GenericSupportedModel> = new Set([
   ...Object.values(AnthropicModels),
