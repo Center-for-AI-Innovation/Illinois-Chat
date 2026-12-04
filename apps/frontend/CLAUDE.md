@@ -71,3 +71,9 @@ const cardVariants = cva('rounded-[14px] bg-white', {
 - **Feature-scoped types**: colocate in the feature folder (`chatbots-hub/chatbots.types.ts`).
 - **Shared/global types**: put in `src/types/` (`courseMetadata.ts`, `chat.ts`).
 - If a type is used across features, promote it to `src/types/`.
+
+## Design mode (no backend)
+
+- `npm run design` runs the app with fixtures and a fake signed-in user; `npm run storybook` runs Storybook with the same data. Neither needs a `.env` or any services.
+- For UI work, use design mode instead of starting the backend. See `src/design-mode/README.md` and the `design-mode` skill.
+- When you add an API call to a page, add a matching handler in `src/design-mode/handlers/` so design mode keeps working.
