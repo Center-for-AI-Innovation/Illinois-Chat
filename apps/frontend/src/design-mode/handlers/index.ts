@@ -6,11 +6,13 @@ import { dashboardHandlers } from './dashboard'
 import { analyticsHandlers } from './analytics'
 import { toolsHandlers } from './tools'
 import { adminHandlers } from './admin'
+import { workspaceHandlers } from './workspace'
 
 export const handlers = [
   ...platformHandlers,
   ...projectHandlers,
   ...chatHandlers,
+  ...workspaceHandlers,
   ...dashboardHandlers,
   ...analyticsHandlers,
   ...toolsHandlers,
