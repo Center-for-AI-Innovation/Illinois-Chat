@@ -7,6 +7,7 @@ import {
   type OllamaModel,
   OllamaModelIDs,
   OllamaModels,
+  OllamaReasoningModels,
 } from '~/utils/modelProviders/ollama'
 import {
   type AnthropicModel,
@@ -355,6 +356,11 @@ export const ReasoningCapableModels: Set<
   NCSAHostedVLMModelID.QWEN3_6_27B,
   // Add other reasoning-capable models as they become available
 ])
+
+/** Models the workspace chat asks to reason, including Ollama thinking models. */
+export const isWorkspaceReasoningModel = (modelId: string) =>
+  ReasoningCapableModels.has(modelId as never) ||
+  OllamaReasoningModels.has(modelId)
 
 export const AllSupportedModels: Set<GenericSupportedModel> = new Set([
   ...Object.values(AnthropicModels),
