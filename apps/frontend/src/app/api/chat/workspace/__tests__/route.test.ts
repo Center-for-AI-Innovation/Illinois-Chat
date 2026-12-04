@@ -290,6 +290,28 @@ describe('structured workspace route', () => {
     expect(options.reasoning).toBe('high')
     expect(options.temperature).toBeUndefined()
   })
+  it('keeps Ollama models without effort levels thinking at a fixed level', async () => {
+    mocks.getModels.mockResolvedValue({
+      Ollama: {
+        provider: 'Ollama',
+        enabled: true,
+        models: [{ id: 'qwen3:32b', enabled: true }],
+      },
+    })
+    const response = await POST(
+      request({
+        messages,
+        course_name: 'CS124',
+        modelId: 'qwen3:32b',
+        effort: 'high',
+        temperature: 0.3,
+      }),
+    )
+    await response.text()
+    const options = mocks.streamText.mock.calls[0]![0]
+    expect(options.reasoning).toBe('medium')
+    expect(options.temperature).toBeUndefined()
+  })
   it('continues after a cancelled document search without a missing tool result', async () => {
     const response = await POST(
       request({
