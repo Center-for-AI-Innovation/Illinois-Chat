@@ -10,7 +10,7 @@
 
 import { render, screen } from '@testing-library/react'
 import React from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next-i18next', () => ({
   appWithTranslation: (component: unknown) => component,
@@ -58,9 +58,31 @@ vi.mock('~/contexts/ThemeContext', () => ({
   useTheme: () => ({ theme: 'dark', setTheme: vi.fn() }),
 }))
 
-vi.mock('~/components/UIUC-Components/SiteAnnouncementBanner', () => ({
-  SiteAnnouncementBanner: () => null,
+// The real announcement bar, fed a controllable saved banner, sits inside the
+// header. That lets the tests see whether the maintenance gate hides it.
+const announcement = vi.hoisted(() => ({
+  value: null as {
+    enabled: boolean
+    message: string
+    linkText: string
+    linkUrl: string
+  } | null,
 }))
+
+vi.mock('~/components/Layout/SiteHeader', async () => {
+  const { SiteAnnouncementBanner } = await import(
+    '~/components/UIUC-Components/SiteAnnouncementBanner'
+  )
+  return {
+    SiteHeader: () =>
+      React.createElement(
+        'div',
+        null,
+        'Site header',
+        React.createElement(SiteAnnouncementBanner),
+      ),
+  }
+})
 
 vi.mock('~/components/UIUC-Components/Maintenance', () => ({
   default: () =>
@@ -72,12 +94,28 @@ const maintenanceQuery = vi.hoisted(() => ({
   enabledCalls: [] as (boolean | undefined)[],
 }))
 
-vi.mock('~/hooks/queries/useFetchMaintenanceMode', () => ({
-  useFetchMaintenanceMode: ({ enabled }: { enabled?: boolean } = {}) => {
-    maintenanceQuery.enabledCalls.push(enabled)
-    return { data: enabled === false ? undefined : maintenanceQuery.value }
-  },
-}))
+vi.mock('~/hooks/queries/useFetchSiteStatus', async () => {
+  const actual = await vi.importActual<Record<string, unknown>>(
+    '~/hooks/queries/useFetchSiteStatus',
+  )
+  return {
+    ...actual,
+    useFetchSiteStatus: ({ enabled }: { enabled?: boolean } = {}) => {
+      maintenanceQuery.enabledCalls.push(enabled)
+      // Like React Query, a disabled observer still reads the shared cache, so
+      // the gate's bypass has to hold even when the cache says maintenance is on.
+      return {
+        data:
+          maintenanceQuery.value === undefined
+            ? undefined
+            : {
+                announcementBanner: announcement.value,
+                isMaintenanceMode: maintenanceQuery.value,
+              },
+      }
+    },
+  }
+})
 
 function Page() {
   return <div>Home page content</div>
@@ -111,12 +149,15 @@ describe('_app maintenance gate', () => {
     expect(screen.getByTestId('keycloak-provider')).toBeInTheDocument()
     expect(screen.getByText('Site is under maintenance')).toBeInTheDocument()
     expect(screen.queryByText('Home page content')).not.toBeInTheDocument()
+    // The header carries the announcement and navbar, which stay hidden too.
+    expect(screen.queryByText('Site header')).not.toBeInTheDocument()
   })
 
   it('renders the page normally when maintenance is off', async () => {
     await renderApp({ pathname: '/', isMaintenanceMode: false })
 
     expect(screen.getByText('Home page content')).toBeInTheDocument()
+    expect(screen.getByText('Site header')).toBeInTheDocument()
     expect(
       screen.queryByText('Site is under maintenance'),
     ).not.toBeInTheDocument()
@@ -134,6 +175,9 @@ describe('_app maintenance gate', () => {
     await renderApp({ pathname: '/admin', isMaintenanceMode: true })
 
     expect(screen.getByText('Home page content')).toBeInTheDocument()
+    // Exempt from the maintenance gate, but the site header (saved announcement
+    // and navbar) still renders above it, so the console is not a bare page.
+    expect(screen.getByText('Site header')).toBeInTheDocument()
     expect(
       screen.queryByText('Site is under maintenance'),
     ).not.toBeInTheDocument()
@@ -147,5 +191,160 @@ describe('_app maintenance gate', () => {
 
     expect(screen.getByText('Home page content')).toBeInTheDocument()
     expect(maintenanceQuery.enabledCalls).toContain(false)
+  })
+})
+
+describe('_app page viewport height', () => {
+  // `--page-viewport-height` is what full-height page content uses below the
+  // site header. It must subtract the navbar only on routes that render one;
+  // MainPageBackground pages without a navbar keep the full banner-adjusted
+  // viewport.
+  function appRoot(container: HTMLElement) {
+    return container.querySelector<HTMLElement>('[data-testid="keycloak-provider"]')
+      ?.parentElement as HTMLElement
+  }
+
+  it('subtracts the navbar on a route that renders one', async () => {
+    const { container } = await renderApp({
+      pathname: '/[course_name]/dashboard',
+      isMaintenanceMode: false,
+    })
+
+    expect(
+      appRoot(container).style.getPropertyValue('--page-viewport-height'),
+    ).toBe('calc(var(--viewport-height) - var(--navbar-height))')
+  })
+
+  it('gives the splash page the 72px navbar token and every other route 80px', async () => {
+    const { container } = await renderApp({
+      pathname: '/',
+      isMaintenanceMode: false,
+    })
+    expect(appRoot(container).style.getPropertyValue('--navbar-height')).toBe(
+      '72px',
+    )
+
+    const application = await renderApp({
+      pathname: '/chatbots',
+      isMaintenanceMode: false,
+    })
+    expect(
+      appRoot(application.container).style.getPropertyValue('--navbar-height'),
+    ).toBe('80px')
+  })
+
+  it('switches both tokens on client navigation between splash and application routes', async () => {
+    const { container, rerender } = await renderApp({
+      pathname: '/',
+      isMaintenanceMode: false,
+    })
+    const MyApp = (await import('~/pages/_app')).default as React.ComponentType<{
+      Component: React.ComponentType
+      pageProps: Record<string, unknown>
+      router: unknown
+    }>
+    const navigate = (pathname: string) => {
+      globalThis.__TEST_ROUTER__ = { pathname }
+      rerender(<MyApp Component={Page} pageProps={{}} router={{} as never} />)
+    }
+
+    navigate('/[course_name]/dashboard')
+    expect(appRoot(container).style.getPropertyValue('--navbar-height')).toBe(
+      '80px',
+    )
+    expect(
+      appRoot(container).style.getPropertyValue('--page-viewport-height'),
+    ).toBe('calc(var(--viewport-height) - var(--navbar-height))')
+
+    navigate('/')
+    expect(appRoot(container).style.getPropertyValue('--navbar-height')).toBe(
+      '72px',
+    )
+  })
+
+  it('keeps the banner-adjusted viewport on a route without a navbar', async () => {
+    const { container } = await renderApp({
+      pathname: '/terms',
+      isMaintenanceMode: false,
+    })
+
+    expect(
+      appRoot(container).style.getPropertyValue('--page-viewport-height'),
+    ).toBe('var(--viewport-height)')
+  })
+})
+
+describe('_app maintenance and the saved announcement', () => {
+  const ENABLED = {
+    enabled: true,
+    message: 'Downtime Saturday 8pm.',
+    linkText: '',
+    linkUrl: '',
+  }
+
+  beforeEach(() => {
+    announcement.value = null
+  })
+
+  afterEach(() => {
+    announcement.value = null
+  })
+
+  it('shows an active announcement on /admin while maintenance is on, and the console stays reachable', async () => {
+    announcement.value = ENABLED
+    await renderApp({ pathname: '/admin', isMaintenanceMode: true })
+
+    expect(
+      screen.getByRole('region', { name: 'Site announcement' }),
+    ).toHaveTextContent('Downtime Saturday 8pm.')
+    expect(screen.getByText('Home page content')).toBeInTheDocument()
+    expect(
+      screen.queryByText('Site is under maintenance'),
+    ).not.toBeInTheDocument()
+    // The gate's observer stays off on /admin while the banner's is on, so the
+    // page makes one shared poll and the gate never acts on it.
+    expect(maintenanceQuery.enabledCalls).toEqual(
+      expect.arrayContaining([false, true]),
+    )
+  })
+
+  it('shows no announcement strip on /admin when the saved banner is inactive', async () => {
+    announcement.value = { ...ENABLED, enabled: false }
+    await renderApp({ pathname: '/admin', isMaintenanceMode: true })
+
+    expect(
+      screen.queryByRole('region', { name: 'Site announcement' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Home page content')).toBeInTheDocument()
+  })
+
+  it('hides the announcement and header on ordinary pages while maintenance is on', async () => {
+    announcement.value = ENABLED
+    await renderApp({ pathname: '/chatbots', isMaintenanceMode: true })
+
+    expect(
+      screen.queryByRole('region', { name: 'Site announcement' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Site header')).not.toBeInTheDocument()
+    expect(screen.getByText('Site is under maintenance')).toBeInTheDocument()
+  })
+
+  it('keeps /silent-renew free of the announcement even when one is active', async () => {
+    announcement.value = ENABLED
+    await renderApp({ pathname: '/silent-renew', isMaintenanceMode: true })
+
+    expect(
+      screen.queryByRole('region', { name: 'Site announcement' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Home page content')).toBeInTheDocument()
+  })
+
+  it('makes no status request from /silent-renew: the gate and the banner are both disabled', async () => {
+    await renderApp({ pathname: '/silent-renew', isMaintenanceMode: true })
+
+    expect(maintenanceQuery.enabledCalls.length).toBeGreaterThan(0)
+    expect(maintenanceQuery.enabledCalls.every((enabled) => enabled === false)).toBe(
+      true,
+    )
   })
 })
