@@ -4,7 +4,6 @@ import { NextResponse } from 'next/server'
 import { type CourseMetadata } from '~/types/courseMetadata'
 import { writeCourseMetadata } from '~/utils/courseMetadataStore'
 import { withCourseOwnerOrAdminAccess } from '~/server/authorization'
-import { superAdmins } from '~/utils/superAdmins'
 import { getLogger } from '~/utils/server/log'
 
 const log = getLogger('api.setCourseMetadata')

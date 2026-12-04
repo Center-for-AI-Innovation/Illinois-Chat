@@ -64,6 +64,28 @@ describe('UIUC-api/upsertCourseMetadata', () => {
     expect(hoisted.writeCourseMetadata).not.toHaveBeenCalled()
   })
 
+  it('leaves a missing admin list empty instead of seeding super admins', async () => {
+    hoisted.writeCourseMetadata.mockClear()
+    hoisted.getCourseMetadata.mockResolvedValueOnce(null)
+
+    const res = createMockRes()
+    await handler(
+      createMockReq({
+        method: 'POST',
+        body: {
+          courseName: 'NEW101',
+          courseMetadata: { course_owner: 'owner@example.com' },
+        },
+      }) as any,
+      res as any,
+    )
+    expect(res.status).toHaveBeenCalledWith(200)
+    expect(hoisted.writeCourseMetadata).toHaveBeenCalledWith(
+      'NEW101',
+      expect.objectContaining({ course_admins: [] }),
+    )
+  })
+
   it('combines metadata, encrypts key, and writes to redis', async () => {
     hoisted.getCourseMetadata.mockResolvedValueOnce({
       course_admins: [],
