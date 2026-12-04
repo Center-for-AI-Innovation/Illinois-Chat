@@ -172,7 +172,7 @@ describe('getChatbots', () => {
     expect(calls).toMatchObject({ limit: 5, offset: 0 })
   })
 
-  it('sorts by name ascending when asked', async () => {
+  it('sorts by display name (else project name) ascending when asked', async () => {
     await getChatbots({
       userEmail: 'me@x.edu',
       user: 'owned',
@@ -182,7 +182,7 @@ describe('getChatbots', () => {
       limit: 3,
     })
     expect(render(calls.orderBy).sql).toMatch(
-      /END asc, LOWER\("course_metadata"\."course_name"\) asc, /i,
+      /END asc, LOWER\(COALESCE\(NULLIF\("course_metadata"\."raw_metadata"->>'display_name', ''\), "course_metadata"\."course_name"\)\) asc, /i,
     )
     expect(calls).toMatchObject({ limit: 3, offset: 10 })
   })
