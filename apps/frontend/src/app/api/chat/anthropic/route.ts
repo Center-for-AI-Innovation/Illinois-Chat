@@ -1,5 +1,13 @@
+import {
+  createTextStreamResponse,
+  toTextStream,
+  generateText,
+  smoothStream,
+  streamText,
+  type ModelMessage,
+} from 'ai'
+import { toThinkingTextResponse } from '~/utils/aiStream'
 import { createAnthropic } from '@ai-sdk/anthropic'
-import { generateText, smoothStream, streamText, type CoreMessage } from 'ai'
 import { type ChatBody, type Conversation } from '~/types/chat'
 import { type AuthenticatedRequest } from '~/utils/appRouterAuth'
 import { decryptKeyIfNeeded } from '~/utils/crypto'
@@ -83,6 +91,7 @@ async function handler(req: AuthenticatedRequest): Promise<NextResponse> {
       const result = await streamText({
         model: anthropic(modelId),
         temperature: conversation.temperature,
+        allowSystemInMessages: true,
         messages: convertConversationToVercelAISDKv3(conversation),
         ...(experimentalTransform && {
           experimental_transform: experimentalTransform,
@@ -97,24 +106,21 @@ async function handler(req: AuthenticatedRequest): Promise<NextResponse> {
 
       if (isThinking) {
         log.debug('using Claude with reasoning enabled', { model: modelId })
-        const response = logStreamFailure(
-          result.toDataStreamResponse({
-            sendReasoning: true,
-            getErrorMessage: () => {
-              return `An error occurred while streaming the response.`
-            },
-          }),
-          log,
-          { model: modelId },
-        )
+        const response = logStreamFailure(toThinkingTextResponse(result), log, {
+          model: modelId,
+        })
         return new NextResponse(response.body, {
           status: response.status,
           headers: response.headers,
         })
       } else {
-        const response = logStreamFailure(result.toTextStreamResponse(), log, {
-          model: modelId,
-        })
+        const response = logStreamFailure(
+          createTextStreamResponse({
+            stream: toTextStream({ stream: result.stream }),
+          }),
+          log,
+          { model: modelId },
+        )
         return new NextResponse(response.body, {
           status: response.status,
           headers: response.headers,
@@ -124,6 +130,7 @@ async function handler(req: AuthenticatedRequest): Promise<NextResponse> {
       const result = await generateText({
         model: anthropic(modelId),
         temperature: conversation.temperature,
+        allowSystemInMessages: true,
         messages: convertConversationToVercelAISDKv3(conversation),
         ...(providerOptions && { providerOptions }),
       })
@@ -179,8 +186,8 @@ export const POST = withCourseAccessFromRequest('any')(handler)
 
 function convertConversationToVercelAISDKv3(
   conversation: Conversation,
-): CoreMessage[] {
-  const coreMessages: CoreMessage[] = []
+): ModelMessage[] {
+  const coreMessages: ModelMessage[] = []
 
   const systemMessage = conversation.messages.findLast(
     (msg) => msg.latestSystemMessage !== undefined,
