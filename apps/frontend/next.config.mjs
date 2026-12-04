@@ -96,6 +96,13 @@ const config = {
   typescript: {
     tsconfigPath: 'tsconfig.build.json',
   },
+  // Always defined, so the bundler inlines it and drops design-mode code
+  // (`npm run design`) from every other build. An unset NEXT_PUBLIC_ var is
+  // left as a runtime lookup instead, and the dead branch would still ship.
+  env: {
+    NEXT_PUBLIC_DESIGN_MODE:
+      process.env.NEXT_PUBLIC_DESIGN_MODE === 'true' ? 'true' : 'false',
+  },
   // Write source maps beside the server chunks. The server logger
   // (src/utils/server/log.ts) reads them, so the stack frames and the at=
   // field of an ERROR line name the source file and line, not a position in a

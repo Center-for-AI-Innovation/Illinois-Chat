@@ -41,6 +41,7 @@ import type {
   NavbarBranding,
 } from '~/utils/platformSettings.schema'
 import { KeycloakProvider } from '../providers/KeycloakProvider'
+import dynamic from 'next/dynamic'
 import { Toaster } from '@/components/shadcn/ui/sonner'
 
 /**
@@ -104,6 +105,15 @@ if (typeof window !== 'undefined') {
     })
   }
 }
+
+// Design mode (`npm run design`) swaps Keycloak for a fake user and serves
+// every API call from fixtures. The env check is written out here (not
+// imported) so the bundler can see it is false and drop the import from real
+// builds.
+const AuthRoot =
+  process.env.NEXT_PUBLIC_DESIGN_MODE === 'true'
+  ? dynamic(() => import('~/design-mode/DesignModeRoot'), { ssr: false })
+  : KeycloakProvider
 
 /** Set only by pages whose getStaticProps reads platform settings (home). */
 interface SiteBannerPageProps {
@@ -201,7 +211,7 @@ const MyApp: AppType = ({ Component, pageProps: { ...pageProps } }) => {
           Skip to main content
         </a>
       </nav>
-      <KeycloakProvider>
+      <AuthRoot>
         <QueryClientProvider client={queryClient}>
           <PostHogProvider client={posthog}>
             {/* <SpeedInsights /> */}
@@ -220,7 +230,7 @@ const MyApp: AppType = ({ Component, pageProps: { ...pageProps } }) => {
             </ThemeProvider>
           </PostHogProvider>
         </QueryClientProvider>
-      </KeycloakProvider>
+      </AuthRoot>
     </div>
   )
 }

@@ -8,6 +8,7 @@
     "build:self-hosted": "next build --webpack",
     "local": "next dev --turbopack",
     "local:webpack": "next dev --webpack",
+    "design": "msw init public/ --no-save && cross-env NEXT_PUBLIC_DESIGN_MODE=true next dev --turbopack --port 3100",
     "lint": "eslint src __tests__ --ext .js,.jsx,.ts,.tsx --max-warnings=10000",
     "typecheck": "tsc --noEmit -p tsconfig.build.json",
     "typecheck:all": "tsc --noEmit -p tsconfig.json",

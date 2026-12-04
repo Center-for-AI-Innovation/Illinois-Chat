@@ -23,6 +23,7 @@ import {
   toPublicAnnouncementBanner,
   toPublicNavbarBranding,
 } from '~/utils/platformSettings.server'
+import { IS_DESIGN_MODE } from '~/design-mode/isDesignMode'
 
 // Typing animation component
 const TypingAnimation: React.FC = () => {
@@ -803,6 +804,10 @@ const Home: NextPage<HomeProps> = () => {
  * changes through `SiteAnnouncementBanner`, which polls.
  */
 export const getStaticProps: GetStaticProps<HomeProps> = async () => {
+  // Design mode has no Redis. The banner and navbar fetch their fixtures in
+  // the browser instead.
+  if (IS_DESIGN_MODE) return { props: {} }
+
   const [banner, branding] = await Promise.all([
     readAnnouncementBanner(),
     readNavbarBranding(),
