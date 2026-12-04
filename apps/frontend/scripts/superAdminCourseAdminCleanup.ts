@@ -1,6 +1,6 @@
 // Planning logic for the one-time cleanup that strips super-admin emails out of
 // each project's stored `course_admins` (see
-// scripts/removeSuperAdminsFromCourseAdmins.ts). Kept pure so it can be tested
+// removeSuperAdminsFromCourseAdmins.ts). Kept pure so it can be tested
 // without Redis or Postgres.
 //
 // Super admins used to be written into every project's `course_admins`. Their

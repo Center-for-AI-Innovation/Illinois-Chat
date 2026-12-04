@@ -3,7 +3,7 @@ import {
   normalizeEmailList,
   parseEmailListText,
   planCourseAdminCleanup,
-} from '~/utils/superAdminCourseAdminCleanup'
+} from '../superAdminCourseAdminCleanup'
 
 const strip = new Set(['super@x.edu', 'former@x.edu'])
 

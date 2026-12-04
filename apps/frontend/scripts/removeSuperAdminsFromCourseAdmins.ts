@@ -49,7 +49,7 @@ import {
   normalizeEmailList,
   parseEmailListText,
   planCourseAdminCleanup,
-} from '../src/utils/superAdminCourseAdminCleanup'
+} from './superAdminCourseAdminCleanup'
 import { superAdmins } from '../src/utils/superAdmins'
 import type { CourseMetadata } from '../src/types/courseMetadata'
 
