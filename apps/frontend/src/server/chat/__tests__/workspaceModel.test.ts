@@ -4,6 +4,7 @@ import { generateText } from 'ai'
 import { resolveWorkspaceModel } from '../workspaceModel'
 import {
   type AllLLMProviders,
+  hasWorkspaceEffortPicker,
   isWorkspaceReasoningModel,
 } from '~/utils/modelProviders/LLMProvider'
 vi.mock('~/utils/crypto', () => ({
@@ -166,6 +167,17 @@ describe('workspace provider selection', () => {
     await generateText({ model, prompt: 'hi', reasoning: 'medium' })
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     expect(JSON.parse(init.body as string).reasoning_effort).toBe('medium')
+  })
+
+  it('offers the effort picker only where the level changes the reasoning', () => {
+    expect(hasWorkspaceEffortPicker('gpt-oss:20b')).toBe(true)
+    expect(hasWorkspaceEffortPicker('gpt-oss:120b')).toBe(true)
+    expect(hasWorkspaceEffortPicker('Qwen/Qwen3.6-27B')).toBe(true)
+    for (const id of ['qwen3:32b', 'deepseek-r1:32b', 'deepseek-r1:70b']) {
+      expect(isWorkspaceReasoningModel(id)).toBe(true)
+      expect(hasWorkspaceEffortPicker(id)).toBe(false)
+    }
+    expect(hasWorkspaceEffortPicker('llama3.2:1b-instruct-fp16')).toBe(false)
   })
 
   it("uses each Azure model's own deployment", async () => {
