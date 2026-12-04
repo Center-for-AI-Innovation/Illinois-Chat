@@ -29,7 +29,10 @@ import {
 import { DEFAULT_TEMPERATURE } from '@/utils/app/const'
 import { fetchPresignedUrl } from '@/utils/apiUtils'
 import { expiredSourcePaths, withSourceUrls } from './workspaceParts'
-import { isWorkspaceReasoningModel } from '@/utils/modelProviders/LLMProvider'
+import {
+  hasWorkspaceEffortPicker,
+  isWorkspaceReasoningModel,
+} from '@/utils/modelProviders/LLMProvider'
 import { type CourseMetadata } from '@/types/courseMetadata'
 import { type Conversation } from '@/types/chat'
 import { type DocumentsMenuProps, type Effort } from './ComposerMenus'
@@ -48,8 +51,6 @@ const DEFAULT_EXAMPLES = [
 
 const editSyncError =
   'Your edit could not remove the older replies. Reload to see the saved conversation.'
-
-const isReasoningModel = isWorkspaceReasoningModel
 
 interface SessionProps {
   conversation: Conversation
@@ -381,13 +382,18 @@ function WorkspaceSession({
           : undefined
       }
       tools={{ tools: tools.tools, onToggle: tools.toggle }}
-      settings={{
-        reasoning: isReasoningModel(modelId),
-        effort,
-        temperature,
-        onEffortChange: setEffort,
-        onTemperatureChange: setTemperature,
-      }}
+      settings={
+        // Reasoning models whose effort can't be set have nothing to adjust.
+        isWorkspaceReasoningModel(modelId) && !hasWorkspaceEffortPicker(modelId)
+          ? undefined
+          : {
+              reasoning: isWorkspaceReasoningModel(modelId),
+              effort,
+              temperature,
+              onEffortChange: setEffort,
+              onTemperatureChange: setTemperature,
+            }
+      }
       onModelChange={setModelId}
       onNew={onNew}
       onSend={({ text, files }) => {

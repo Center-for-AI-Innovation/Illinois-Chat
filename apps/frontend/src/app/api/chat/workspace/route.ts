@@ -35,7 +35,10 @@ import {
   fetchToolsServer,
   generatePresignedUrlServer,
 } from '~/server/agent/agentServerUtils'
-import { isWorkspaceReasoningModel } from '~/utils/modelProviders/LLMProvider'
+import {
+  hasWorkspaceEffortPicker,
+  isWorkspaceReasoningModel,
+} from '~/utils/modelProviders/LLMProvider'
 import {
   fitHistory,
   fitSources,
@@ -207,6 +210,7 @@ async function handler(req: AuthenticatedRequest) {
     const citations = !metadata.disableCitations
     const useKnowledge = !systemPromptOnly && (knowledge || documentsOnly)
     const reasoning = isReasoningModel(modelId)
+    const effortPicker = hasWorkspaceEffortPicker(modelId)
     const workflows = systemPromptOnly
       ? []
       : (await fetchToolsServer(course_name, req.signal)).filter(
@@ -387,7 +391,7 @@ async function handler(req: AuthenticatedRequest) {
           experimental_transform: smoothStream({ chunking: 'word' }),
           maxOutputTokens: 20000,
           ...(reasoning
-            ? { reasoning: effort }
+            ? { reasoning: effortPicker ? effort : 'medium' }
             : temperature !== undefined && { temperature }),
           abortSignal: req.signal,
           providerOptions: {
