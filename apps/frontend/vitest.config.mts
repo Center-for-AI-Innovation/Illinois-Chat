@@ -48,6 +48,11 @@ export default defineConfig({
         '**/PluginKeys.tsx',
         // Large rich-text editor (2300+ lines); impractical to unit-test fully
         '**/PromptEditor.tsx',
+        // Design-mode fixtures, Storybook config and stories are dev tooling
+        // that never ships (`npm run design`, `npm run storybook`)
+        'src/design-mode/**',
+        '**/*.stories.*',
+        '.storybook/**',
       ],
     },
   },
