@@ -5,14 +5,11 @@ import { useAuth } from 'react-oidc-context'
 import { SidebarProvider } from '@/components/shadcn/ui/sidebar'
 import { LoadingPlaceholderForAdminPages } from '~/components/UIUC-Components/MainPageBackground'
 import { PermissionGate } from '~/components/UIUC-Components/PermissionGate'
+import Navbar from '~/components/UIUC-Components/navbars/Navbar'
 import { useFetchCourseMetadata } from '~/hooks/queries/useFetchCourseMetadata'
+import { useFetchIsSuperAdmin } from '~/hooks/queries/useFetchIsSuperAdmin'
 import { AdminSidebar } from './AdminSidebar'
-import {
-  ADMIN_CONTENT_ID,
-  focusAdminContent,
-  followSectionUntilSettled,
-} from './adminScroll'
-import { GlobalNav } from '../navbars/GlobalNav'
+import { ADMIN_CONTENT_ID } from './adminScroll'
 import { SubPageHeader } from './SubPageHeader'
 
 // Figma "Admin Sub-Pages": global nav over a bordered admin panel holding the
@@ -31,20 +28,8 @@ function AdminShell({
     return () => document.documentElement.removeAttribute('data-admin-layout')
   }, [])
 
-  // Arriving with a hash (a direct link, or a sidebar section link from
-  // another page): headings only exist once the page's access checks pass and
-  // this layout mounts, and the sections above keep growing as data loads, so
-  // follow the heading until the layout settles.
-  // Hash-following is owned here and runs on mount only: later sidebar clicks
-  // on the current page scroll in place (see AdminSidebar), and the sidebar
-  // must not be keyed on courseName, which would reset its hash state.
-  useEffect(() => {
-    const id = window.location.hash.slice(1)
-    return id ? followSectionUntilSettled(id) : undefined
-  }, [])
-
   return (
-    <div className="bg-background flex h-svh flex-col">
+    <div className="bg-background flex h-(--viewport-height) flex-col pt-(--navbar-height)">
       {/* The app-level skip link in _app.tsx targets #main-content, which
           does not exist here; this one targets the scrolling panel. */}
       <a
@@ -52,12 +37,12 @@ function AdminShell({
         className="skip-nav-link"
         onClick={(e) => {
           e.preventDefault()
-          focusAdminContent()
+          document.getElementById(ADMIN_CONTENT_ID)?.focus()
         }}
       >
         Skip to admin content
       </a>
-      <GlobalNav />
+      <Navbar />
       <div className="flex min-h-0 flex-1 p-4 md:p-8">
         <SidebarProvider className="bg-background border-border min-h-0 overflow-hidden rounded-xl border shadow-sm">
           <AdminSidebar courseName={courseName} />
@@ -66,7 +51,7 @@ function AdminShell({
             <main
               id={ADMIN_CONTENT_ID}
               tabIndex={-1}
-              className="min-h-0 flex-1 overflow-y-auto outline-none"
+              className="min-h-0 flex-1 overflow-y-auto outline-none motion-safe:scroll-smooth"
             >
               {children}
             </main>
@@ -79,7 +64,7 @@ function AdminShell({
 
 /**
  * Every admin page renders inside this layout, so the access check lives here:
- * only the chatbot owner or one of its admins sees the page. Everyone else
+ * only the chatbot owner, one of its admins or a super admin sees the page. Everyone else
  * gets the existing permission screen (403, or the sign-in prompt when signed
  * out), and the page's children are never rendered for them.
  *
@@ -92,8 +77,8 @@ export function AdminLayout({
   courseName: string
   children: ReactNode
 }) {
-  const auth = useAuth()
   const router = useRouter()
+  const auth = useAuth()
   const email = auth.user?.profile.email
   const {
     data: metadata,
@@ -104,9 +89,20 @@ export function AdminLayout({
     courseName,
     enabled: auth.isAuthenticated,
   })
+  // Same tiers as the server's get_user_permission: owner, course admin, or
+  // super admin. Asked of the server because a Redis-granted super admin is
+  // invisible to the client bundle.
+  const { data: isSuperAdmin, isLoading: isSuperAdminLoading } =
+    useFetchIsSuperAdmin({ enabled: auth.isAuthenticated })
 
-  // One loading look for every admin page (the same one the legacy pages use).
-  if (auth.isLoading || (auth.isAuthenticated && isLoading)) {
+  // Until the router has read the URL, courseName is empty and the metadata
+  // query is disabled (which reports isLoading: false), so wait for it rather
+  // than fall through to a 403.
+  if (
+    !router.isReady ||
+    auth.isLoading ||
+    (auth.isAuthenticated && (isLoading || isSuperAdminLoading))
+  ) {
     return <LoadingPlaceholderForAdminPages />
   }
 
@@ -117,7 +113,18 @@ export function AdminLayout({
     )
   }
 
-  // Fail closed: if the metadata cannot be read, nobody is let through.
+  // Treat the chatbot the way the server does: a missing one is a 404, and a
+  // frozen (or forbidden) one rejects every save, so it gets the 403 screen.
+  const status = (error as { status?: number } | null)?.status
+  if (status === 404) {
+    return <PermissionGate course_name={courseName} errorType={404} />
+  }
+  if (metadata?.is_frozen === true || status === 403) {
+    return <PermissionGate course_name={courseName} errorType={403} />
+  }
+
+  // Fail closed: if the metadata cannot be read, only a super admin gets in,
+  // and a failed super-admin lookup counts as "not a super admin".
   const isOwnerOrAdmin =
     !isError &&
     !!metadata &&
@@ -125,15 +132,8 @@ export function AdminLayout({
     (metadata.course_owner === email ||
       (metadata.course_admins ?? []).includes(email))
 
-  if (!isOwnerOrAdmin) {
-    // A chatbot that does not exist is a 404, not a permissions problem.
-    const status = (error as { status?: number } | null)?.status
-    return (
-      <PermissionGate
-        course_name={courseName}
-        errorType={status === 404 ? 404 : 403}
-      />
-    )
+  if (!(isSuperAdmin === true || isOwnerOrAdmin)) {
+    return <PermissionGate course_name={courseName} errorType={403} />
   }
 
   return <AdminShell courseName={courseName}>{children}</AdminShell>

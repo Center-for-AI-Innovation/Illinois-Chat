@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { trackActiveSection } from '../adminScroll'
+import { trackActiveSection } from '../trackActiveSection'
 
 // jsdom has no layout, so give the panel and headings fake geometry.
 function setup() {

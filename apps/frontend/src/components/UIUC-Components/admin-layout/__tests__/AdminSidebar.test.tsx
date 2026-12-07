@@ -7,8 +7,8 @@ import { ThemeProvider } from '~/contexts/ThemeContext'
 import { AdminSidebar } from '../AdminSidebar'
 import { ADMIN_SETTINGS_PAGES } from '../admin-pages'
 
-function renderSidebar(pathname: string) {
-  globalThis.__TEST_ROUTER__ = { pathname }
+function renderSidebar(pathname: string, replace = vi.fn()) {
+  globalThis.__TEST_ROUTER__ = { pathname, replace }
   return render(
     <ThemeProvider>
       <SidebarProvider>
@@ -98,47 +98,9 @@ describe('AdminSidebar', () => {
     expect(tools).toHaveAttribute('aria-current', 'page')
   })
 
-  it('scrolls to a section heading in place when on that page', async () => {
-    const user = userEvent.setup()
+  it('leaves a section link to the router, without scrolling itself', () => {
     renderSidebar('/[course_name]/ai-models')
-
-    await user.click(screen.getByRole('link', { name: 'Commercial LLMs' }))
-
-    expect(scrollIntoView).toHaveBeenCalledTimes(1)
-    expect(scrollIntoView.mock.contexts[0]).toBe(
-      document.getElementById('commercial'),
-    )
-    expect(scrollIntoView).toHaveBeenCalledWith(
-      expect.objectContaining({ block: 'start' }),
-    )
-    expect(window.location.hash).toBe('#commercial')
-    expect(
-      screen.getByRole('link', { name: 'Commercial LLMs' }),
-    ).toHaveAttribute('aria-current', 'location')
-  })
-
-  it('scrolls back to the top when the current page item is clicked', async () => {
-    const user = userEvent.setup()
-    window.location.hash = '#commercial'
-    renderSidebar('/[course_name]/ai-models')
-
-    await user.click(screen.getByRole('link', { name: 'AI Models (LLMs)' }))
-
-    expect(scrollTo.mock.contexts[0]).toBe(
-      document.getElementById('admin-panel-content'),
-    )
-    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
-    expect(window.location.hash).toBe('')
-    expect(
-      screen.getByRole('link', { name: 'Set the Default Model' }),
-    ).toHaveAttribute('aria-current', 'location')
-  })
-
-  it('lets links to other pages navigate normally, without preventDefault', () => {
-    renderSidebar('/[course_name]/tools')
-    const link = screen.getByRole('link', { name: 'AI Models (LLMs)' })
-    // Runs after React's handlers (document is above the root). Record what
-    // they did, then cancel so jsdom does not attempt a real navigation.
+    const link = screen.getByRole('link', { name: 'Commercial LLMs' })
     let handlerPrevented: boolean | undefined
     document.addEventListener(
       'click',
@@ -151,27 +113,9 @@ describe('AdminSidebar', () => {
     link.dispatchEvent(
       new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }),
     )
+
     expect(handlerPrevented).toBe(false)
-    expect(scrollTo).not.toHaveBeenCalled()
     expect(scrollIntoView).not.toHaveBeenCalled()
-  })
-
-  it('keeps the active section after an in-place click and a re-render', async () => {
-    const user = userEvent.setup()
-    const { rerender } = renderSidebar('/[course_name]/ai-models')
-
-    await user.click(screen.getByRole('link', { name: 'Commercial LLMs' }))
-    rerender(
-      <ThemeProvider>
-        <SidebarProvider>
-          <AdminSidebar courseName="CS101" />
-        </SidebarProvider>
-      </ThemeProvider>,
-    )
-
-    expect(
-      screen.getByRole('link', { name: 'Commercial LLMs' }),
-    ).toHaveAttribute('data-active')
   })
 
   it('moves the highlight as the reader scrolls, without touching the URL', async () => {
@@ -202,6 +146,66 @@ describe('AdminSidebar', () => {
       screen.getByRole('link', { name: 'Set the Default Model' }),
     ).not.toHaveAttribute('data-active')
     expect(window.location.href).toBe(before)
+  })
+
+  it('highlights a page that has sections when it is current', () => {
+    renderSidebar('/[course_name]/ai-models')
+
+    expect(
+      screen.getByRole('link', { name: 'AI Models (LLMs)' }),
+    ).toHaveAttribute('data-active')
+  })
+
+  it('scrolls back to the top and clears the hash through the router when the current page item is clicked', async () => {
+    const user = userEvent.setup()
+    const replace = vi.fn()
+    window.location.hash = '#commercial'
+    renderSidebar('/[course_name]/ai-models', replace)
+
+    await user.click(screen.getByRole('link', { name: 'AI Models (LLMs)' }))
+
+    expect(scrollTo.mock.contexts[0]).toBe(
+      document.getElementById('admin-panel-content'),
+    )
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
+    expect(replace).toHaveBeenCalledWith('/CS101/ai-models', undefined, {
+      shallow: true,
+      scroll: false,
+    })
+  })
+
+  it('lets links to other pages navigate normally, without preventDefault', () => {
+    renderSidebar('/[course_name]/tools')
+    const link = screen.getByRole('link', { name: 'AI Models (LLMs)' })
+    // Runs after React's handlers (document is above the root). Record what
+    // they did, then cancel so jsdom does not attempt a real navigation.
+    let handlerPrevented: boolean | undefined
+    document.addEventListener(
+      'click',
+      (e) => {
+        handlerPrevented = e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    link.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }),
+    )
+    expect(handlerPrevented).toBe(false)
+    expect(scrollTo).not.toHaveBeenCalled()
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
+  it('changes the theme with the toggle group', async () => {
+    const user = userEvent.setup()
+    renderSidebar('/[course_name]/ai-models')
+
+    await user.click(screen.getByRole('button', { name: 'Dark' }))
+
+    expect(screen.getByRole('button', { name: 'Dark' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   })
 
   it('marks the closed sidebar inert', () => {

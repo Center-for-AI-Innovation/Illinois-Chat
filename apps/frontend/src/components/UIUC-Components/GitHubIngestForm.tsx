@@ -1,10 +1,7 @@
 import React, { useState } from 'react'
 import { Button } from '@/components/shadcn/ui/button'
 import { Input } from '@/components/shadcn/ui/input'
-import {
-  IconBrandGithub,
-  IconWorldDownload,
-} from '@tabler/icons-react'
+import { IconBrandGithub, IconWorldDownload } from '@tabler/icons-react'
 // import { APIKeyInput } from '../LLMsApiKeyInputForm'
 // import { ModelToggles } from '../ModelToggles'
 import { motion } from 'framer-motion'
@@ -15,7 +12,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/shadcn/ui/dialog'
-import { IntegrationCard } from './project-data/IntegrationCard'
+import {
+  IntegrationCard,
+  IntegrationLogoTile,
+} from './project-data/IntegrationCard'
 // import { Checkbox } from '@radix-ui/react-checkbox'
 import { showToast } from '~/utils/toastUtils'
 import axios from 'axios'
@@ -270,7 +270,15 @@ export default function GitHubIngestForm({
         <DialogTrigger
           render={
             <IntegrationCard
-              logo={<IconBrandGithub className="h-8 w-8" aria-hidden="true" />}
+              logo={
+                <IntegrationLogoTile>
+                  <IconBrandGithub
+                    className="size-[70%]"
+                    stroke={1.5}
+                    aria-hidden="true"
+                  />
+                </IntegrationLogoTile>
+              }
               title="GitHub"
               description="Import content from GitHub repositories, including documentation, code, and README files."
             />

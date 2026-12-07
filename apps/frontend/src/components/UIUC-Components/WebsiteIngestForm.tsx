@@ -13,13 +13,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/shadcn/ui/dialog'
-import { IntegrationCard } from './project-data/IntegrationCard'
+import {
+  IntegrationCard,
+  IntegrationLogoTile,
+} from './project-data/IntegrationCard'
 import {
   IconHome,
   IconSitemap,
   IconSubtask,
   IconWorld,
   IconWorldDownload,
+  IconLink,
   IconHelp,
 } from '@tabler/icons-react'
 // import { APIKeyInput } from '../LLMsApiKeyInputForm'
@@ -403,10 +407,16 @@ export default function WebsiteIngestForm({
           render={
             <IntegrationCard
               logo={
-                <IconWorldDownload className="h-8 w-8" aria-hidden="true" />
+                <IntegrationLogoTile>
+                  <IconLink
+                    className="size-[70%]"
+                    stroke={1.5}
+                    aria-hidden="true"
+                  />
+                </IntegrationLogoTile>
               }
               title="Website"
-              description="Import content from any website by providing the URL. Supports recursive crawling with customizable depth."
+              description="Import content from any website with its URL. Recursive crawling with customizable depth."
             />
           }
         />
