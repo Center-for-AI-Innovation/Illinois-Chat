@@ -26,20 +26,27 @@ Four workflows live in `.github/workflows/`:
 | `pr-checks.yml` | pull requests to `main` | Lint and frontend tests; see [Testing & CI](../contributing/testing-ci.md). |
 | `docs.yml` | push to `main` touching `docs/**`, `mkdocs.yml` or the workflow; or manual run | Strict MkDocs build and GitHub Pages deploy of this site. |
 
-The frontend build fails on purpose when `NEXT_PUBLIC_KEYCLOAK_URL` is empty or lacks a trailing slash, because `NEXT_PUBLIC_*` values are inlined at build time and cannot be corrected by runtime environment variables.
+The frontend image is built first, and its build fails on purpose when `NEXT_PUBLIC_KEYCLOAK_URL` is empty or lacks a trailing slash, because `NEXT_PUBLIC_*` values are inlined at build time and cannot be corrected by runtime environment variables.
 
 ### Secrets and variables
 
-Set these under **Settings → Secrets and variables → Actions** in the repository:
+Set these under **Settings → Secrets and variables → Actions** in the repository.
+
+The rule: credentials and tokens are **secrets**; everything else is a **variable**. Anything named `NEXT_PUBLIC_*` is inlined into the client bundle and ships to every browser, so storing it as a secret protects nothing and only hides it from maintainers (and masks it as `***` in build logs).
 
 | Secret | Used by |
 | --- | --- |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | both image workflows |
-| `ECS_CLUSTER_NAME`, `ECS_FRONTEND_SERVICE_NAME`, `ECS_BACKEND_SERVICE_NAME`, `ECS_WORKER_SERVICE_NAME`, `ECS_CRAWLEE_SERVICE_NAME` | `illinois-chat-dev.yml` |
-| `NEXT_PUBLIC_KEYCLOAK_URL`, `NEXT_PUBLIC_KEYCLOAK_REALM`, `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID` | frontend image (`PROD_NEXT_PUBLIC_KEYCLOAK_URL` for releases) |
-| `POSTHOG_API_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | frontend image (`PROD_*` variants for releases) |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | both image workflows |
+| `POSTHOG_API_KEY` (`PROD_POSTHOG_API_KEY` for releases) | frontend image |
 
-Repository variables (not secrets): `NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG` (default `True`) and `NEXT_PUBLIC_ILLINOIS_CHAT_BANNER_CONTENT`.
+| Variable | Used by |
+| --- | --- |
+| `AWS_REGION` | both image workflows |
+| `ECS_CLUSTER_NAME`, `ECS_FRONTEND_SERVICE_NAME`, `ECS_BACKEND_SERVICE_NAME`, `ECS_WORKER_SERVICE_NAME`, `ECS_CRAWLEE_SERVICE_NAME` | `illinois-chat-dev.yml` |
+| `NEXT_PUBLIC_KEYCLOAK_URL` (`PROD_NEXT_PUBLIC_KEYCLOAK_URL` for releases), `NEXT_PUBLIC_KEYCLOAK_REALM`, `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID` | frontend image |
+| `NEXT_PUBLIC_POSTHOG_HOST` (`PROD_NEXT_PUBLIC_POSTHOG_HOST` for releases) | frontend image |
+| `NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG` (default `True`), `NEXT_PUBLIC_ILLINOIS_CHAT_BANNER_CONTENT` | frontend image |
+| `NEXT_PUBLIC_SUPER_ADMIN_EMAILS` | frontend image |
 
 ### IAM permissions
 
@@ -82,7 +89,7 @@ The backend answers `GET /health` on port 8001:
 {"status": "healthy", "service": "ai-ta-backend", "timestamp": 1643723400.123}
 ```
 
-`apps/backend/Dockerfile.ecs` declares a Docker `HEALTHCHECK` against that route (30 s interval, 60 s start period, 3 retries), but the workflows build the backend from `Self-Hosted-Dockerfile`, which has none. Configure the health check on the ECS service or load balancer instead.
+The backend image (`Self-Hosted-Dockerfile`) declares no Docker `HEALTHCHECK`. Configure the health check on the ECS service or load balancer against that route instead.
 
 Environment variables for each service are set in its task definition; keep secrets in AWS Secrets Manager. The [Configuration reference](configuration.md) lists what each service reads, including the SMTP variables the backend needs to email export links.
 
@@ -145,7 +152,7 @@ aws ecs update-service --cluster <cluster> --service <service> --force-new-deplo
 
 ## Troubleshooting
 
-- **Workflow fails at "Login to Amazon ECR"** — check the AWS secrets and the ECR permissions above.
+- **Workflow fails at "Login to Amazon ECR"** — check the AWS secrets, the `AWS_REGION` variable and the ECR permissions above.
 - **Service won't start** — check CloudWatch logs, verify the task definition, confirm the image tag exists in ECR.
 - **New tasks fail health checks** — check CloudWatch logs; confirm the health check targets `/health` on port 8001 for the backend.
 - **Image pull errors** — verify the task execution role can pull from ECR and that the image was pushed.

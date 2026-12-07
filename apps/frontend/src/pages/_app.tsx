@@ -2,8 +2,13 @@ import { appWithTranslation } from 'next-i18next/pages'
 import nextI18NextConfig from '../../next-i18next.config.mjs'
 import { type AppType } from 'next/app'
 
+import { SiteHeader } from '~/components/Layout/SiteHeader'
+import {
+  getSiteHeaderOffset,
+  getSiteNavbarHeight,
+  routeHasSiteNavbar,
+} from '~/components/Layout/site-header-routes'
 import Maintenance from '~/components/UIUC-Components/Maintenance'
-import { SiteAnnouncementBanner } from '~/components/UIUC-Components/SiteAnnouncementBanner'
 import '~/styles/citation-tooltips.css'
 import '~/styles/globals.css'
 
@@ -12,10 +17,20 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { useRouter } from 'next/router'
 import posthog from 'posthog-js'
 import { PostHogProvider } from 'posthog-js/react'
-import { useEffect, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 
 import { ThemeProvider } from '~/contexts/ThemeContext'
-import { useFetchMaintenanceMode } from '~/hooks/queries/useFetchMaintenanceMode'
+import {
+  isMaintenanceBypassRoute,
+  SITE_STATUS_QUERY_KEY,
+  useFetchSiteStatus,
+  type SiteStatus,
+} from '~/hooks/queries/useFetchSiteStatus'
 import { NAVBAR_BRANDING_QUERY_KEY } from '~/hooks/queries/useFetchNavbarBranding'
 import type {
   AnnouncementBanner,
@@ -23,15 +38,6 @@ import type {
 } from '~/utils/platformSettings.schema'
 import { KeycloakProvider } from '../providers/KeycloakProvider'
 import { Toaster } from '@/components/shadcn/ui/sonner'
-
-// Routes that must stay reachable while maintenance mode is on.
-//
-// `/silent-renew` is the OIDC silent-renewal target and `/admin` is where an
-// operator turns maintenance back off — gating either one makes maintenance
-// unrecoverable. Note this list is only half the story: the gate itself now
-// lives *below* KeycloakProvider so the sign-in callback (which Keycloak
-// returns to `/`, not to an exempt path) is still processed. See MaintenanceGate.
-const MAINTENANCE_EXEMPT_PREFIXES = ['/admin', '/silent-renew']
 
 /**
  * Swaps page content for the maintenance notice, leaving the surrounding
@@ -43,19 +49,21 @@ const MAINTENANCE_EXEMPT_PREFIXES = ['/admin', '/silent-renew']
  * the code on the floor and locks everyone out, including whoever needs to
  * disable maintenance.
  *
+ * Routes that must stay reachable while maintenance is on — `/admin` (where an
+ * operator turns it back off) and `/silent-renew` (the OIDC renewal target) —
+ * are bypassed via `isMaintenanceBypassRoute`. The gate's own observer is
+ * disabled there, but the banner may still enable the same shared query on
+ * `/admin`; the bypass check below holds regardless of what the cache says.
+ *
  * Fails open: while the check is in flight or errored, content renders. That
  * matches the previous `useState(false)` default.
  */
 function MaintenanceGate({ children }: { children: ReactNode }) {
   const router = useRouter()
-  const isExempt = MAINTENANCE_EXEMPT_PREFIXES.some((prefix) =>
-    router.pathname.startsWith(prefix),
-  )
-  const { data: isMaintenanceMode } = useFetchMaintenanceMode({
-    enabled: !isExempt,
-  })
+  const isBypass = isMaintenanceBypassRoute(router.pathname)
+  const { data: status } = useFetchSiteStatus({ enabled: !isBypass })
 
-  if (!isExempt && isMaintenanceMode === true) {
+  if (!isBypass && status?.isMaintenanceMode === true) {
     return <Maintenance />
   }
   return <>{children}</>
@@ -96,7 +104,6 @@ if (typeof window !== 'undefined') {
 /** Set only by pages whose getStaticProps reads platform settings (home). */
 interface SiteBannerPageProps {
   announcementBanner?: AnnouncementBanner | null
-  announcementBannerReadAt?: number
   navbarBranding?: NavbarBranding
   navbarBrandingReadAt?: number
 }
@@ -108,11 +115,19 @@ const MyApp: AppType = ({ Component, pageProps: { ...pageProps } }) => {
   // cache and refetch on each render.
   const [queryClient] = useState(() => {
     const client = new QueryClient()
-    // Seeded once so a statically generated page paints its navbar brand
-    // without waiting on a fetch; later navigations reuse the cache. Stamped
-    // with the read time so an old ISR page is refetched, not trusted.
-    const { navbarBranding, navbarBrandingReadAt } =
+    // Seeded once so a statically generated page paints its banner and navbar
+    // brand without waiting on a fetch; later navigations reuse the cache.
+    // The seeded status carries no maintenance state, so the status query
+    // refetches it on mount regardless of age (see useFetchSiteStatus), and it
+    // needs no read time. The branding is stamped with its read time so an old
+    // ISR page is refetched, not trusted.
+    const { announcementBanner, navbarBranding, navbarBrandingReadAt } =
       pageProps as SiteBannerPageProps
+    if (announcementBanner !== undefined) {
+      client.setQueryData<SiteStatus>(SITE_STATUS_QUERY_KEY, {
+        announcementBanner,
+      })
+    }
     if (navbarBranding) {
       client.setQueryData(NAVBAR_BRANDING_QUERY_KEY, navbarBranding, {
         updatedAt: navbarBrandingReadAt ?? 0,
@@ -131,8 +146,26 @@ const MyApp: AppType = ({ Component, pageProps: { ...pageProps } }) => {
     }
   }, [])
 
+  // Layout tokens for the whole app, set from the route here (not in a head
+  // style) so the header and page offsets are right on the first render, and a
+  // splash-only value cannot leak into application routes.
+  //  - `--navbar-height`: 72px on the splash page, 80px elsewhere.
+  //  - `--page-viewport-height`: full-height page content below the header. It
+  //    subtracts the navbar only on routes that render one.
+  //  - `--site-header-offset`: how much of the viewport the sticky header
+  //    covers; the skip link's target scrolls clear of it.
+  const pageViewportHeight = routeHasSiteNavbar(router.pathname)
+    ? 'calc(var(--viewport-height) - var(--navbar-height))'
+    : 'var(--viewport-height)'
+  const layoutTokens = {
+    '--navbar-height': getSiteNavbarHeight(router.pathname),
+    '--page-viewport-height': pageViewportHeight,
+    '--site-header-offset': getSiteHeaderOffset(router.pathname),
+  } as CSSProperties
+
   return (
     <div
+      style={layoutTokens}
       onKeyDownCapture={(event) => {
         if (event.key === 'Tab') {
           document.documentElement.dataset.inputModality = 'keyboard'
@@ -175,14 +208,7 @@ const MyApp: AppType = ({ Component, pageProps: { ...pageProps } }) => {
               <ThemeProvider>
               <Toaster position="bottom-center" />
               <MaintenanceGate>
-                <SiteAnnouncementBanner
-                  initialBanner={
-                    (pageProps as SiteBannerPageProps).announcementBanner
-                  }
-                  initialBannerReadAt={
-                    (pageProps as SiteBannerPageProps).announcementBannerReadAt
-                  }
-                />
+                <SiteHeader />
                 <Component {...pageProps} />
               </MaintenanceGate>
             </ThemeProvider>
