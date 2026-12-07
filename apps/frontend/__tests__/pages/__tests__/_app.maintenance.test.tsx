@@ -42,8 +42,6 @@ vi.mock('@mantine/notifications', () => ({
   Notifications: () => null,
 }))
 
-vi.mock('@vercel/analytics/next', () => ({ Analytics: () => null }))
-
 vi.mock('@tanstack/react-query-devtools', () => ({
   ReactQueryDevtools: () => null,
 }))

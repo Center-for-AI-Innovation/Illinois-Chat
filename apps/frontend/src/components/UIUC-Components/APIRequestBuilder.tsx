@@ -129,7 +129,7 @@ export default function APIRequestBuilder({
   const escapeForCurlJson = (s: string) =>
     escapeForSingleQuotedShell(escapeForJson(s))
 
-  const baseUrl = process.env.VERCEL_URL || window.location.origin
+  const baseUrl = window.location.origin
 
   const codeSnippets = {
     curl: `curl -X POST ${baseUrl}/api/chat-api/chat \\
