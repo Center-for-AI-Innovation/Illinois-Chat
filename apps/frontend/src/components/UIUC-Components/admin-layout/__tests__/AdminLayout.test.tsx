@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 import { ThemeProvider } from '~/contexts/ThemeContext'
 import { AdminLayout } from '../AdminLayout'
@@ -233,6 +234,38 @@ describe('AdminLayout', () => {
         }),
       ).toBeInTheDocument()
       expect(screen.queryByText('admin page content')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('sidebar state', () => {
+    beforeEach(() => {
+      globalThis.__TEST_ROUTER__ = { pathname: '/[course_name]/tools' }
+    })
+    afterEach(() => {
+      document.cookie = 'sidebar_state=; path=/; max-age=0'
+    })
+
+    const renderPage = () =>
+      render(
+        <ThemeProvider>
+          <AdminLayout courseName="CS101">
+            <p>admin page content</p>
+          </AdminLayout>
+        </ThemeProvider>,
+      )
+
+    it('keeps a collapsed sidebar collapsed on the next admin page', async () => {
+      const user = userEvent.setup()
+      const first = renderPage()
+      expect(screen.getByLabelText('Project settings')).not.toHaveAttribute(
+        'inert',
+      )
+
+      await user.click(screen.getByRole('button', { name: 'Toggle Sidebar' }))
+      first.unmount()
+      renderPage()
+
+      expect(screen.getByLabelText('Project settings')).toHaveAttribute('inert')
     })
   })
 })
