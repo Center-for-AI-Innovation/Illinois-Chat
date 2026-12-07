@@ -1,8 +1,12 @@
 import { type ReactNode, useEffect } from 'react'
 import { useRouter } from 'next/router'
 import { useAuth } from 'react-oidc-context'
+import Cookies from 'js-cookie'
 
-import { SidebarProvider } from '@/components/shadcn/ui/sidebar'
+import {
+  SIDEBAR_COOKIE_NAME,
+  SidebarProvider,
+} from '@/components/shadcn/ui/sidebar'
 import { LoadingPlaceholderForAdminPages } from '~/components/UIUC-Components/MainPageBackground'
 import { PermissionGate } from '~/components/UIUC-Components/PermissionGate'
 import Navbar from '~/components/UIUC-Components/navbars/Navbar'
@@ -44,7 +48,10 @@ function AdminShell({
       </a>
       <Navbar />
       <div className="flex min-h-0 flex-1 p-4 md:p-8">
-        <SidebarProvider className="bg-background border-border min-h-0 overflow-hidden rounded-xl border shadow-sm">
+        <SidebarProvider
+          defaultOpen={Cookies.get(SIDEBAR_COOKIE_NAME) !== 'false'}
+          className="bg-background border-border min-h-0 overflow-hidden rounded-xl border shadow-sm"
+        >
           <AdminSidebar courseName={courseName} />
           <div className="flex min-w-0 flex-1 flex-col">
             <SubPageHeader courseName={courseName} />
