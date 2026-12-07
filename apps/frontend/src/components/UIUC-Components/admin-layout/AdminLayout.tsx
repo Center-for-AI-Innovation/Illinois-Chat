@@ -28,6 +28,7 @@ function AdminShell({
     <div className="bg-background flex h-(--viewport-height) flex-col pt-(--navbar-height)">
       <Navbar />
       <div className="flex min-h-0 flex-1 p-4 md:p-8">
+        <SidebarProvider
           defaultOpen={Cookies.get(SIDEBAR_COOKIE_NAME) !== 'false'}
           className="bg-background border-border min-h-0 overflow-hidden rounded-xl border shadow-sm"
         >
