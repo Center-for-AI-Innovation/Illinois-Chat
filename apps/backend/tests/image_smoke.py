@@ -71,6 +71,36 @@ def _make_pptx(path: str) -> str:
     return "smoke slide title"
 
 
+# unstructured asks NLTK whether a lone cell or a body paragraph is a sentence. The table
+# and the title slide above never get that far, so these two fixtures carry one.
+SMOKE_SENTENCE = "The farmers planted the corn early because the spring was warm."
+
+
+def _make_xlsx_with_sentence(path: str) -> str:
+    import openpyxl
+
+    workbook = openpyxl.Workbook()
+    sheet = workbook.active
+    sheet["A1"] = "name"
+    sheet["B1"] = "value"
+    sheet["A2"] = "corn"
+    sheet["B2"] = 42
+    sheet["A4"] = SMOKE_SENTENCE
+    workbook.save(path)
+    return SMOKE_SENTENCE
+
+
+def _make_pptx_with_sentence(path: str) -> str:
+    import pptx
+
+    presentation = pptx.Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[1])
+    slide.shapes.title.text = "smoke slide title"
+    slide.placeholders[1].text = SMOKE_SENTENCE
+    presentation.save(path)
+    return SMOKE_SENTENCE
+
+
 def _make_pdf(path: str) -> str:
     import fitz
 
@@ -267,8 +297,11 @@ def check_worker_system_binaries(tmp: str, lenient: bool) -> None:
     assert git.Git().version().startswith("git version")
 
 
-def check_worker_nltk_data(tmp: str, lenient: bool) -> None:
-    """unstructured needs these two NLTK packages; the Dockerfile bakes them in (a runtime fetch gets a 403)."""
+def check_nltk_data(tmp: str, lenient: bool) -> None:
+    """unstructured needs these two NLTK packages; both Dockerfiles bake them in (a runtime fetch gets a 403).
+
+    The API reaches them through the chat-upload fallbacks (.xls, .xlt, .xla), the worker through ingest.
+    """
     import nltk
 
     try:
@@ -278,6 +311,16 @@ def check_worker_nltk_data(tmp: str, lenient: bool) -> None:
         if lenient:
             raise _Skipped("NLTK data not downloaded on this host")
         raise
+
+    from langchain.document_loaders import UnstructuredExcelLoader, UnstructuredPowerPointLoader
+
+    xlsx_path = os.path.join(tmp, "sentence.xlsx")
+    sentence = _make_xlsx_with_sentence(xlsx_path)
+    assert sentence in _page_text(UnstructuredExcelLoader(xlsx_path, mode="elements").load())
+
+    pptx_path = os.path.join(tmp, "sentence.pptx")
+    sentence = _make_pptx_with_sentence(pptx_path)
+    assert sentence in _page_text(UnstructuredPowerPointLoader(pptx_path).load())
 
 
 # ---------------------------------------------------------------------------
@@ -292,12 +335,13 @@ CHECKS = {
         check_api_entrypoint,
         check_api_embeddings_without_tiktoken,
         check_api_chat_upload_fallbacks,
+        check_nltk_data,
     ],
     "worker": [
         check_worker_entrypoint,
         check_worker_document_loaders,
         check_worker_system_binaries,
-        check_worker_nltk_data,
+        check_nltk_data,
     ],
 }
 

@@ -21,9 +21,17 @@ COPY pyproject.toml uv.lock .python-version ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=from=uv,source=/uv,target=/bin/uv \
     uv sync --locked --no-dev --extra api
+ENV PATH="/usr/src/app/.venv/bin:$PATH"
+
+# The chat-upload fallbacks in retrieval_service read .xls, .xlt and .xla with unstructured,
+# which calls NLTK on sentence-like cells. Bake its data in so nothing is fetched at runtime.
+# The downloader keeps each package's .zip beside the unpacked folder; NLTK reads the folder.
+ENV NLTK_DATA=/usr/share/nltk_data
+RUN mkdir -p "$NLTK_DATA" \
+    && python -m nltk.downloader -d "$NLTK_DATA" punkt_tab averaged_perceptron_tagger_eng \
+    && rm -f "$NLTK_DATA"/*/*.zip && chmod -R 755 "$NLTK_DATA"
 
 COPY . .
-ENV PATH="/usr/src/app/.venv/bin:$PATH"
 
 # Send print() and log output straight to the container log (no buffering).
 ENV PYTHONUNBUFFERED=1

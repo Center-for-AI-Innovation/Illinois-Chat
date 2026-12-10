@@ -26,20 +26,27 @@ Four workflows live in `.github/workflows/`:
 | `pr-checks.yml` | pull requests to `main` | Lint and frontend tests; see [Testing & CI](../contributing/testing-ci.md). |
 | `docs.yml` | push to `main` touching `docs/**`, `mkdocs.yml` or the workflow; or manual run | Strict MkDocs build and GitHub Pages deploy of this site. |
 
-The frontend build fails on purpose when `NEXT_PUBLIC_KEYCLOAK_URL` is empty or lacks a trailing slash, because `NEXT_PUBLIC_*` values are inlined at build time and cannot be corrected by runtime environment variables.
+The frontend image is built first, and its build fails on purpose when `NEXT_PUBLIC_KEYCLOAK_URL` is empty or lacks a trailing slash, because `NEXT_PUBLIC_*` values are inlined at build time and cannot be corrected by runtime environment variables.
 
 ### Secrets and variables
 
-Set these under **Settings → Secrets and variables → Actions** in the repository:
+Set these under **Settings → Secrets and variables → Actions** in the repository.
+
+The rule: credentials and tokens are **secrets**; everything else is a **variable**. Anything named `NEXT_PUBLIC_*` is inlined into the client bundle and ships to every browser, so storing it as a secret protects nothing and only hides it from maintainers (and masks it as `***` in build logs).
 
 | Secret | Used by |
 | --- | --- |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | both image workflows |
-| `ECS_CLUSTER_NAME`, `ECS_FRONTEND_SERVICE_NAME`, `ECS_BACKEND_SERVICE_NAME`, `ECS_WORKER_SERVICE_NAME`, `ECS_CRAWLEE_SERVICE_NAME` | `illinois-chat-dev.yml` |
-| `NEXT_PUBLIC_KEYCLOAK_URL`, `NEXT_PUBLIC_KEYCLOAK_REALM`, `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID` | frontend image (`PROD_NEXT_PUBLIC_KEYCLOAK_URL` for releases) |
-| `POSTHOG_API_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | frontend image (`PROD_*` variants for releases) |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | both image workflows |
+| `POSTHOG_API_KEY` (`PROD_POSTHOG_API_KEY` for releases) | frontend image |
 
-Repository variables (not secrets): `NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG` (default `True`) and `NEXT_PUBLIC_ILLINOIS_CHAT_BANNER_CONTENT`.
+| Variable | Used by |
+| --- | --- |
+| `AWS_REGION` | both image workflows |
+| `ECS_CLUSTER_NAME`, `ECS_FRONTEND_SERVICE_NAME`, `ECS_BACKEND_SERVICE_NAME`, `ECS_WORKER_SERVICE_NAME`, `ECS_CRAWLEE_SERVICE_NAME` | `illinois-chat-dev.yml` |
+| `NEXT_PUBLIC_KEYCLOAK_URL` (`PROD_NEXT_PUBLIC_KEYCLOAK_URL` for releases), `NEXT_PUBLIC_KEYCLOAK_REALM`, `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID` | frontend image |
+| `NEXT_PUBLIC_POSTHOG_HOST` (`PROD_NEXT_PUBLIC_POSTHOG_HOST` for releases) | frontend image |
+| `NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG` (default `True`), `NEXT_PUBLIC_ILLINOIS_CHAT_BANNER_CONTENT` | frontend image |
+| `NEXT_PUBLIC_SUPER_ADMIN_EMAILS` | frontend image |
 
 ### IAM permissions
 
@@ -65,25 +72,14 @@ The AWS user whose keys the workflows use needs to push to ECR and redeploy the 
     },
     {
       "Effect": "Allow",
-      "Action": [
-        "ecs:UpdateService",
-        "ecs:DescribeServices",
-        "ecs:DescribeTaskDefinition",
-        "ecs:RegisterTaskDefinition"
-      ],
-      "Resource": "*"
-    },
-    {
-      "Effect": "Allow",
-      "Action": "iam:PassRole",
-      "Resource": [
-        "arn:aws:iam::<account-id>:role/ecsTaskExecutionRole",
-        "arn:aws:iam::<account-id>:role/ecsTaskRole"
-      ]
+      "Action": "ecs:UpdateService",
+      "Resource": "arn:aws:ecs:<region>:<account-id>:service/<cluster>/*"
     }
   ]
 }
 ```
+
+The workflows never register a task definition, so the user needs no `ecs:RegisterTaskDefinition`, `ecs:DescribeTaskDefinition` or `iam:PassRole`. Leaving them out means a leaked key cannot register a revision that points at another image or passes a more privileged role. It can still push images and restart the services, which deploys whatever it pushed, so keep the key in repository secrets only.
 
 ## Health checks
 
@@ -101,19 +97,36 @@ Environment variables for each service are set in its task definition; keep secr
 
 Every push to `main` that touches the application paths deploys. `update-service --force-new-deployment` is a rolling deployment: new tasks start with the new image, pass their health checks, and the old tasks are stopped. Expect two to five minutes.
 
-A deployment registers no new task definition: the service keeps its current definition and pulls the image tag it names (`latest` or `main`) again. To roll back, point the service at an image tag that is known good, or at an earlier task-definition revision if one exists:
+`illinois-chat-dev.yml` is the only pipeline that deploys to the cluster. A deployment registers no new task definition: the service keeps its current definition and pulls the image tag it names (`main` on the hosted instance) again. This is deliberate. Every deploy ships the same tag, so a new revision per deploy would only add identical copies. A new revision appears only when someone changes the definition itself (environment variables, CPU and memory, log settings), and the revision history then records configuration changes, not deploys.
+
+The cost is that the tag is mutable: any task that starts later, for example after a crash or when the service scales out, also pulls whatever `main` points to at that moment. Rolling back to an earlier revision does not roll back the code either, because that revision names the same `main` tag. To roll back, move the tag back to a known-good image. Every image is also pushed under its commit SHA, so the target is always in ECR:
+
+```bash
+# point `main` at a known-good commit's image
+REPO=uiuc-chat-backend
+GOOD=<good-sha>
+MANIFEST=$(aws ecr batch-get-image --repository-name "$REPO" \
+  --image-ids imageTag="$GOOD" --query 'images[0].imageManifest' --output text)
+MEDIA_TYPE=$(aws ecr batch-get-image --repository-name "$REPO" \
+  --image-ids imageTag="$GOOD" --query 'images[0].imageManifestMediaType' --output text)
+aws ecr put-image --repository-name "$REPO" --image-tag main \
+  --image-manifest "$MANIFEST" --image-manifest-media-type "$MEDIA_TYPE"
+
+# restart the service so it pulls the retagged image
+aws ecs update-service --cluster <cluster> --service <service> --force-new-deployment
+```
+
+Repeat for each image you need to roll back (the backend and worker are built from the same commit, so roll them back together). The next push to `main` moves the tag forward again. Use an earlier task-definition revision only to undo a configuration change:
 
 ```bash
 # which task definition is the service running?
 aws ecs describe-services --cluster <cluster> --services <service> \
   --query 'services[0].taskDefinition'
 
-# roll back to an earlier revision
+# undo a configuration change
 aws ecs update-service --cluster <cluster> --service <service> \
   --task-definition <family>:<previous-revision>
 ```
-
-Because the workflow tags every image with its commit SHA, a revision that pins `uiuc-chat-backend:<sha>` instead of `latest` gives an exact rollback target.
 
 ## Monitoring
 
@@ -139,7 +152,7 @@ aws ecs update-service --cluster <cluster> --service <service> --force-new-deplo
 
 ## Troubleshooting
 
-- **Workflow fails at "Login to Amazon ECR"** — check the AWS secrets and the ECR permissions above.
+- **Workflow fails at "Login to Amazon ECR"** — check the AWS secrets, the `AWS_REGION` variable and the ECR permissions above.
 - **Service won't start** — check CloudWatch logs, verify the task definition, confirm the image tag exists in ECR.
 - **New tasks fail health checks** — check CloudWatch logs; confirm the health check targets `/health` on port 8001 for the backend.
 - **Image pull errors** — verify the task execution role can pull from ECR and that the image was pushed.
