@@ -83,20 +83,20 @@ export function DocGroupsTable({ course_name }: { course_name: string }) {
           <Table aria-label="Document groups" className="table-fixed">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="text-muted-foreground w-[50%] px-4 font-medium sm:w-[60%] md:w-[70%]">
+                <TableHead className="text-muted-foreground w-1/3 px-4 font-medium">
                   Document Group
                 </TableHead>
-                <TableHead className="text-muted-foreground w-[30%] font-medium sm:w-[25%] md:w-[15%]">
+                <TableHead className="text-muted-foreground w-1/3 font-medium">
                   Number of Docs
                 </TableHead>
-                <TableHead className="text-muted-foreground w-[20%] text-center font-medium sm:w-[15%]">
+                <TableHead className="text-muted-foreground w-1/3 font-medium">
                   <Tooltip>
                     <TooltipTrigger
                       render={
-                        <span className="flex items-center justify-center whitespace-nowrap" />
+                        <span className="flex items-center whitespace-nowrap" />
                       }
                     >
-                      <span className="hidden sm:inline">Enabled</span>
+                      <span>Enabled</span>
                       <IconHelp size={16} aria-hidden="true" className="ml-1" />
                     </TooltipTrigger>
                     <TooltipContent className="max-w-[220px] text-wrap">
@@ -118,7 +118,7 @@ export function DocGroupsTable({ course_name }: { course_name: string }) {
                     {doc_group_obj.doc_count}
                   </TableCell>
                   <TableCell>
-                    <div className="flex justify-center">
+                    <div className="flex justify-start">
                       <Switch
                         aria-label={`${doc_group_obj.name} enabled`}
                         checked={doc_group_obj.enabled}
