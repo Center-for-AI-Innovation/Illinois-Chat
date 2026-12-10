@@ -21,7 +21,7 @@ import { useMemo, useState } from 'react'
 
 import { useFetchDocumentGroups } from '@/hooks/queries/useFetchDocumentGroups'
 import { useUpdateDocGroup } from '@/hooks/queries/useUpdateDocGroup'
-import { NewDocGroupDialog } from './project-data/NewDocGroupDialog'
+import { NewDocGroupDialog } from '~/components/UIUC-Components/project-data/NewDocGroupDialog'
 import { useQueryClient } from '@tanstack/react-query'
 
 export function DocGroupsTable({ course_name }: { course_name: string }) {
@@ -59,19 +59,19 @@ export function DocGroupsTable({ course_name }: { course_name: string }) {
 
   return (
     <>
-      <div className="flex w-full flex-col gap-4">
+      <div className="flex w-full flex-col gap-5">
         <div className="flex items-center justify-between gap-4">
-          <div className="relative w-full max-w-sm">
+          <div className="relative w-full max-w-[373px]">
             <IconSearch
               aria-hidden="true"
-              className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+              className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
             />
             <Input
               placeholder="Search by Document Group"
               aria-label="Search by Document Group"
               value={documentGroupSearch}
               onChange={handleDocumentGroupSearchChange}
-              className="pl-9"
+              className="rounded-lg pl-10 text-sm"
             />
           </div>
           <NewDocGroupDialog
@@ -79,17 +79,17 @@ export function DocGroupsTable({ course_name }: { course_name: string }) {
             existingNames={(documentGroups ?? []).map((g) => g.name)}
           />
         </div>
-        <ScrollArea className="border-border max-h-[calc(80vh-16rem)] overflow-hidden rounded-xl border">
+        <ScrollArea className="border-border max-h-[calc(80vh-16rem)] overflow-hidden rounded-lg border">
           <Table aria-label="Document groups" className="table-fixed">
             <TableHeader>
-              <TableRow className="bg-muted/50 hover:bg-muted/50">
-                <TableHead className="w-[50%] font-semibold sm:w-[60%] md:w-[70%]">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="text-muted-foreground w-[50%] px-4 font-medium sm:w-[60%] md:w-[70%]">
                   Document Group
                 </TableHead>
-                <TableHead className="w-[30%] font-semibold sm:w-[25%] md:w-[15%]">
+                <TableHead className="text-muted-foreground w-[30%] font-medium sm:w-[25%] md:w-[15%]">
                   Number of Docs
                 </TableHead>
-                <TableHead className="w-[20%] text-center font-semibold sm:w-[15%]">
+                <TableHead className="text-muted-foreground w-[20%] text-center font-medium sm:w-[15%]">
                   <Tooltip>
                     <TooltipTrigger
                       render={
@@ -111,14 +111,16 @@ export function DocGroupsTable({ course_name }: { course_name: string }) {
             <TableBody>
               {filteredDocumentGroups.map((doc_group_obj) => (
                 <TableRow key={doc_group_obj.name}>
-                  <TableCell className="break-words whitespace-normal">
+                  <TableCell className="px-4 break-words whitespace-normal">
                     {doc_group_obj.name}
                   </TableCell>
-                  <TableCell>{doc_group_obj.doc_count}</TableCell>
+                  <TableCell className="px-2">
+                    {doc_group_obj.doc_count}
+                  </TableCell>
                   <TableCell>
                     <div className="flex justify-center">
                       <Switch
-                        aria-label={`Enable ${doc_group_obj.name}`}
+                        aria-label={`${doc_group_obj.name} enabled`}
                         checked={doc_group_obj.enabled}
                         onCheckedChange={(checked) =>
                           updateDocGroup.mutate({

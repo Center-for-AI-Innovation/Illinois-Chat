@@ -69,7 +69,9 @@ export function NewDocGroupDialog({
         if (!next) reset()
       }}
     >
-      <DialogTrigger render={<Button type="button" />}>
+      <DialogTrigger
+        render={<Button type="button" size="sm" className="rounded-lg" />}
+      >
         <Plus aria-hidden="true" />
         New Group
       </DialogTrigger>

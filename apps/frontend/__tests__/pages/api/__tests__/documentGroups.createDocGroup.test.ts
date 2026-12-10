@@ -4,15 +4,19 @@ const mocks = vi.hoisted(() => ({
   hGet: vi.fn(),
   isSuperAdminAsync: vi.fn(),
   createDocGroup: vi.fn(),
+  verifyTokenAsync: vi.fn(),
   DuplicateDocGroupError: class DuplicateDocGroupError extends Error {},
 }))
 
-// The real wrapper runs, backed by a fake Redis. The project is public, so the
-// wrapper skips withAuth and req.user is whatever the test sets.
+// The real wrapper and the real withAuth run, backed by a fake Redis and a fake
+// token verifier. The project is public, so the wrapper skips withAuth and
+// leaves req.user unset; the handler must resolve the user from the cookie.
 vi.mock('~/utils/redisClient', () => ({
   ensureRedisConnected: async () => ({ hGet: mocks.hGet }),
 }))
-vi.mock('~/utils/authMiddleware', () => ({ withAuth: (h: unknown) => h }))
+vi.mock('~/utils/keycloakClient', () => ({
+  verifyTokenAsync: mocks.verifyTokenAsync,
+}))
 vi.mock('~/utils/superAdmins.server', () => ({
   isSuperAdminAsync: mocks.isSuperAdminAsync,
 }))
@@ -30,7 +34,7 @@ vi.mock('~/utils/vectorUtils', () => ({
 }))
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }))
 
-import handler from '../documentGroups'
+import handler from '~/pages/api/documentGroups'
 
 const meta = {
   is_private: false,
@@ -44,7 +48,7 @@ function run(body: Record<string, unknown>, email?: string) {
     body: { action: 'createDocGroup', courseName: 'CS101', ...body },
     query: {},
     headers: {},
-    user: email ? { email } : undefined,
+    cookies: email ? { access_token: `token-for-${email}` } : {},
   }
   const res: any = {}
   res.status = vi.fn(() => res)
@@ -57,6 +61,10 @@ describe('documentGroups createDocGroup', () => {
     vi.clearAllMocks()
     mocks.hGet.mockResolvedValue(JSON.stringify(meta))
     mocks.isSuperAdminAsync.mockResolvedValue(false)
+    mocks.verifyTokenAsync.mockImplementation(async (token: string) => {
+      if (token === 'bad') throw new Error('bad token')
+      return { email: token.replace('token-for-', '') }
+    })
     mocks.createDocGroup.mockImplementation(
       async (_c: string, name: string) => ({
         id: 1,
@@ -92,6 +100,22 @@ describe('documentGroups createDocGroup', () => {
       (await run({ docGroup: '   ' }, 'owner@x.edu')).status,
     ).toHaveBeenCalledWith(400)
     expect((await run({}, 'owner@x.edu')).status).toHaveBeenCalledWith(400)
+    expect(mocks.createDocGroup).not.toHaveBeenCalled()
+  })
+
+  it('returns 401 when the token does not verify', async () => {
+    const req: any = {
+      method: 'POST',
+      body: { action: 'createDocGroup', courseName: 'CS101', docGroup: 'a' },
+      query: {},
+      headers: {},
+      cookies: { access_token: 'bad' },
+    }
+    const res: any = {}
+    res.status = vi.fn(() => res)
+    res.json = vi.fn(() => res)
+    await (handler as any)(req, res)
+    expect(res.status).toHaveBeenCalledWith(401)
     expect(mocks.createDocGroup).not.toHaveBeenCalled()
   })
 

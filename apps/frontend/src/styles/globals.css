@@ -1584,35 +1584,6 @@ button.css-s37qmw {
   /* Changed from 1 to 0 to match surrounding text */
 }
 
-/* table is also older v6 version and needs to be updated */
-.document_groups_table {
-  thead {
-    tr {
-      th {
-        color: var(--foreground);
-        border-color: var(--table-border);
-        border-bottom-color: var(--table-border) !important;
-
-        &:last-of-type {
-          border-left-color: transparent;
-        }
-      }
-    }
-  }
-
-  tbody {
-    tr {
-      td {
-        border-color: var(--table-border);
-
-        &:last-of-type {
-          border-left-color: transparent;
-        }
-      }
-    }
-  }
-}
-
 /* Common Modal Styles */
 .modal-common {
   background-color: var(--modal);

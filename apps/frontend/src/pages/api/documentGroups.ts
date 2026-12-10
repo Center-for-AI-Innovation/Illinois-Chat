@@ -1,6 +1,6 @@
 // src/pages/api/documentGroups.ts
 import { type NextApiResponse } from 'next'
-import { AuthenticatedRequest } from '~/utils/authMiddleware'
+import { type AuthenticatedRequest } from '~/utils/authMiddleware'
 import posthog from 'posthog-js'
 import { type CourseDocument } from '~/types/courseMaterials'
 import {
@@ -20,6 +20,7 @@ import {
   isCourseOwner,
   withCourseAccessFromRequest,
 } from '~/server/authorization'
+import { withAuth } from '~/utils/authMiddleware'
 import { isSuperAdminAsync } from '~/utils/superAdmins.server'
 
 interface RequestBody {
@@ -181,14 +182,24 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
             .json({ success: false, error: 'Document group name is required' })
         }
 
-        // 'any' access only sets req.courseName, and skips auth on public
-        // courses, so the user may be missing here.
+        // 'any' access skips withAuth on public courses, so req.user can be
+        // missing even with a valid token. Resolve it the same way withAuth
+        // does; withAuth answers 401 itself when there is no valid token.
+        if (!req.user) {
+          let authenticated = false
+          await withAuth(async () => {
+            authenticated = true
+          })(req, res)
+          if (!authenticated) return
+        }
         if (!req.user?.email) {
           return res
             .status(401)
             .json({ success: false, error: 'Authentication required' })
         }
         const meta = await getCourseMetadata(courseName)
+        // The wrapper already 404s a missing project; this only narrows the type
+        // and covers metadata disappearing between the two reads.
         if (!meta) {
           return res
             .status(404)
