@@ -89,14 +89,19 @@ describe('IntegrationsSection', () => {
     }
   })
 
-  it('switches to a three-column grid and back', async () => {
+  it('switches to a responsive grid and back', async () => {
     const user = userEvent.setup()
     renderSection()
     const list = screen.getByTestId('integrations-list')
 
     await user.click(screen.getByRole('button', { name: 'Grid View' }))
     expect(list).toHaveAttribute('data-layout', 'grid')
-    expect(list).toHaveClass('grid-cols-3')
+    expect(list).toHaveClass(
+      'grid-cols-1',
+      '@2xl:grid-cols-2',
+      '@5xl:grid-cols-3',
+    )
+    expect(list).not.toHaveClass('grid-cols-3')
     expect(screen.getByRole('button', { name: 'Grid View' })).toHaveAttribute(
       'aria-pressed',
       'true',

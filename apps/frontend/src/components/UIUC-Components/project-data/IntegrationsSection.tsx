@@ -73,7 +73,8 @@ export function IntegrationsSection({
 }) {
   return (
     <IntegrationCardSizeContext.Provider value="figma">
-      <div className="flex flex-col gap-4">
+      {/* Container queries: the sidebar changes the width independently of the viewport. */}
+      <div className="@container flex flex-col gap-4">
         <div
           data-testid="integrations-list"
           data-layout={layout}
@@ -83,7 +84,7 @@ export function IntegrationsSection({
             layout === 'gallery'
               ? // Figma gallery (2574:10784): 349px cards, 29px gap, 12/32px padding.
                 'flex gap-[29px] overflow-x-auto pt-3 pr-8 pb-8 [&>*]:min-w-[349px] [&>*]:shrink-0 [&>*]:basis-[349px]'
-              : 'grid auto-rows-fr grid-cols-3 gap-6',
+              : 'grid auto-rows-fr grid-cols-1 gap-6 @2xl:grid-cols-2 @5xl:grid-cols-3',
           )}
         >
           <CanvasIngestForm
