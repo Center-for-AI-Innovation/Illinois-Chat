@@ -11,13 +11,7 @@ export interface ActiveSectionTracker {
   hold: (ms?: number) => void
 }
 
-/**
- * Reports which section heading the reader has reached, so the sidebar can
- * follow manual scrolling. Reads layout at most once per animation frame, only
- * in response to a scroll of the admin panel or a change to its DOM (headings
- * appear after data loads), and only calls `onChange` when the answer changes.
- * Never touches the URL.
- */
+/** Reports the section heading the reader has reached, at most once per frame. */
 export function trackActiveSection(
   ids: readonly string[],
   onChange: (id: string) => void,

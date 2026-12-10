@@ -69,15 +69,13 @@ export function useAIModelsSettings(projectName: string) {
         await mutateAsync({ projectName, llmProviders: next })
         savedRef.current = next
         ok = true
-        // The mutation's onError (from an overlapping failed save) may have
-        // written its stale snapshot over our newer optimistic state.
+        // An overlapping failed save's onError may have overwritten our state.
         if (latestRef.current)
           queryClient.setQueryData(queryKey, latestRef.current)
       } catch (error) {
         roundErrorRef.current =
           error instanceof Error ? error.message : String(error)
-        // Roll the cache back ourselves, but only when no later action is
-        // still pending: those carry their own optimistic state.
+        // Roll back only when no later action is pending.
         if (inFlightRef.current === 1 && savedRef.current) {
           latestRef.current = savedRef.current
           queryClient.setQueryData(queryKey, savedRef.current)
@@ -90,8 +88,7 @@ export function useAIModelsSettings(projectName: string) {
         if (inFlightRef.current === 0) {
           latestRef.current = null
           setPending(null)
-          // One toast each time the pending actions drain to zero, however many
-          // actions (or requests) that covered.
+          // One toast per drained round of pending actions.
           const failure = roundErrorRef.current
           roundErrorRef.current = null
           showToast(

@@ -8,9 +8,7 @@ import { AdminLayout } from '~/components/UIUC-Components/admin-layout/AdminLayo
 import { AIModelsContent } from '~/components/UIUC-Components/ai-models/AIModelsContent'
 import { useAIModelsSettings } from '~/components/UIUC-Components/ai-models/useAIModelsSettings'
 
-// Redesigned replacement for /[course_name]/llms. Access (signed in, chatbot
-// exists, owner or admin) is decided by AdminLayout, so every admin page gets
-// the same rule; this page only keeps the legacy special-name check.
+// Replaces /[course_name]/llms; AdminLayout does the access check.
 const AIModelsPage: NextPage = () => {
   const router = useRouter()
   const raw = router.query.course_name
@@ -32,8 +30,7 @@ const AIModelsPage: NextPage = () => {
   )
 }
 
-// Rendered inside AdminLayout, so the settings are only fetched for users who
-// pass the access check.
+// Inside AdminLayout so settings are fetched only after the access check.
 function AIModelsBody({ courseName }: { courseName: string }) {
   const settings = useAIModelsSettings(courseName)
   return <AIModelsContent projectName={courseName} settings={settings} />

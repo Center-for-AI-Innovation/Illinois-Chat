@@ -18,7 +18,6 @@ interface ProviderFieldProps {
   disabled?: boolean
 }
 
-// Figma "Provider Card / Field": label above input, 6px apart.
 export function ProviderField({
   label,
   value,

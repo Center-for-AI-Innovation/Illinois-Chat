@@ -25,8 +25,7 @@ function AdminShell({
   courseName: string
   children: ReactNode
 }) {
-  // Hides the app-level skip link (its #main-content target is not on admin
-  // pages); this layout renders its own.
+  // Hides the app-level skip link; this layout renders its own.
   useEffect(() => {
     document.documentElement.setAttribute('data-admin-layout', '')
     return () => document.documentElement.removeAttribute('data-admin-layout')
@@ -34,8 +33,6 @@ function AdminShell({
 
   return (
     <div className="bg-background flex h-(--viewport-height) flex-col pt-(--navbar-height)">
-      {/* The app-level skip link in _app.tsx targets #main-content, which
-          does not exist here; this one targets the scrolling panel. */}
       <a
         href={`#${ADMIN_CONTENT_ID}`}
         className="skip-nav-link"

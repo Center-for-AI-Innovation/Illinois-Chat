@@ -40,8 +40,7 @@ export function AIModelsProviderCard({
   projectName,
   actions,
 }: AIModelsProviderCardProps) {
-  // Only fields the user has edited are drafts; everything else shows the
-  // server value, so a refetch updates untouched fields automatically.
+  // Only edited fields are drafts, so refetches update untouched ones.
   const [drafts, setDrafts] = useState<Drafts>({})
   const [saving, setSaving] = useState(false)
 
