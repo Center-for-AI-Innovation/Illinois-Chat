@@ -6,6 +6,7 @@ import {
   type LLMProvider,
   ProviderNames,
 } from '~/utils/modelProviders/LLMProvider'
+import { REDACTED_SECRET } from '~/utils/modelProviders/providerSecrets'
 import { AIModelsProviderCard } from '../AIModelsProviderCard'
 import { CLOSED_SOURCE_PROVIDERS } from '../ai-models.providers'
 
@@ -166,6 +167,57 @@ describe('AIModelsProviderCard', () => {
 
     expect(cardA.getByRole('button', { name: 'Saving…' })).toBeDisabled()
     expect(cardB.getByRole('button', { name: 'Save' })).toBeEnabled()
+  })
+
+  it('masks a saved key, clears it on focus, and sends only a new key', async () => {
+    const user = userEvent.setup()
+    const actions = makeActions()
+    render(
+      <AIModelsProviderCard
+        config={openAIConfig}
+        provider={openAI({ apiKey: REDACTED_SECRET })}
+        projectName="CS101"
+        actions={actions}
+      />,
+    )
+
+    const input = screen.getByLabelText('OpenAI API Key')
+    expect(input).not.toHaveValue(REDACTED_SECRET)
+    expect(input).not.toHaveValue('')
+    expect(input).toHaveAccessibleDescription(
+      'A key is saved. Type a new one to replace it.',
+    )
+
+    await user.click(input)
+    expect(input).toHaveValue('')
+    await user.tab()
+    expect(input).not.toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+
+    await user.type(input, 'sk-new')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(actions.saveProviderFields).toHaveBeenCalledWith(
+      ProviderNames.OpenAI,
+      { apiKey: 'sk-new' },
+    )
+  })
+
+  it('keeps the saved key when a typed replacement is erased', async () => {
+    const user = userEvent.setup()
+    render(
+      <AIModelsProviderCard
+        config={openAIConfig}
+        provider={openAI({ apiKey: REDACTED_SECRET })}
+        projectName="CS101"
+        actions={makeActions()}
+      />,
+    )
+
+    const input = screen.getByLabelText('OpenAI API Key')
+    await user.type(input, 'sk')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    await user.clear(input)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
   it('blocks saving an OpenAI-compatible base URL without /v1', async () => {

@@ -12,6 +12,7 @@ import {
 } from '@/components/shadcn/ui/card'
 import { Switch } from '@/components/shadcn/ui/switch'
 import { type LLMProvider } from '~/utils/modelProviders/LLMProvider'
+import { REDACTED_SECRET } from '~/utils/modelProviders/providerSecrets'
 import { type ProviderConfig } from './ai-models.providers'
 import { ModelList } from './ModelList'
 import { ProviderField } from './ProviderField'
@@ -47,8 +48,11 @@ export function AIModelsProviderCard({
   const fields = config.fields ?? []
   const serverValue = (name: keyof ProviderFieldValues) =>
     (provider as ProviderFieldValues)[name] ?? ''
+  // The server sends a placeholder for saved secrets; never show or edit it.
+  const isSaved = (name: keyof ProviderFieldValues) =>
+    serverValue(name) === REDACTED_SECRET
   const valueOf = (name: keyof ProviderFieldValues) =>
-    drafts[name] ?? serverValue(name)
+    drafts[name] ?? (isSaved(name) ? '' : serverValue(name))
   const errors = Object.fromEntries(
     fields.map((f) => [f.name, f.validate?.(valueOf(f.name))]),
   )
@@ -124,10 +128,17 @@ export function AIModelsProviderCard({
                     label={field.label}
                     placeholder={field.placeholder}
                     secret={field.secret}
+                    saved={isSaved(field.name)}
                     value={valueOf(field.name)}
                     error={errors[field.name]}
                     onChange={(value) =>
-                      setDrafts((d) => ({ ...d, [field.name]: value }))
+                      setDrafts((d) => {
+                        const next = { ...d, [field.name]: value }
+                        // Emptying a saved key's box keeps the saved key.
+                        if (value === '' && isSaved(field.name))
+                          delete next[field.name]
+                        return next
+                      })
                     }
                   />
                 ))}
