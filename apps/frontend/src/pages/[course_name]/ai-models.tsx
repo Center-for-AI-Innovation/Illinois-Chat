@@ -27,7 +27,7 @@ const AIModelsPage: NextPage = () => {
       <Head>
         <title>{`${courseName} — AI Models — Illinois Chat`}</title>
       </Head>
-      <AIModelsBody courseName={courseName} />
+      <AIModelsBody key={courseName} courseName={courseName} />
     </AdminLayout>
   )
 }
