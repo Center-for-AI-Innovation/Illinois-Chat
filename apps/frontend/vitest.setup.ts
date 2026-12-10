@@ -261,11 +261,11 @@ vi.mock('next/image', () => ({
 }))
 
 vi.mock('next/link', () => ({
-  // Pass DOM attributes (aria-*, data-*, ref) through like the real Link;
-  // drop only Next-specific routing props.
-  default: React.forwardRef(function MockLink(props: any, ref) {
-    /* eslint-disable @typescript-eslint/no-unused-vars */
-    const {
+  // Forwards the ref and every DOM prop so aria-*, data-*, and target survive,
+  // and so primitives that render through a Link (base-ui `render`) compose.
+  default: React.forwardRef<HTMLAnchorElement, any>(function MockLink(
+    {
+      href,
       prefetch: _prefetch,
       replace: _replace,
       scroll: _scroll,
@@ -273,11 +273,15 @@ vi.mock('next/link', () => ({
       passHref: _passHref,
       legacyBehavior: _legacyBehavior,
       locale: _locale,
-      as: _as,
-      ...rest
-    } = props
-    /* eslint-enable @typescript-eslint/no-unused-vars */
-    return React.createElement('a', { ...rest, ref }, props.children)
+      ...props
+    },
+    ref,
+  ) {
+    return React.createElement('a', {
+      ...props,
+      ref,
+      href: typeof href === 'string' ? href : href?.pathname,
+    })
   }),
 }))
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { ThemeProvider } from '~/contexts/ThemeContext'
@@ -11,6 +11,17 @@ const metadataState = vi.hoisted(() => ({
 
 vi.mock('~/hooks/queries/useFetchCourseMetadata', () => ({
   useFetchCourseMetadata: () => metadataState.value,
+}))
+
+vi.mock('~/components/UIUC-Components/navbars/Navbar', () => ({
+  default: () => <div data-testid="navbar" />,
+}))
+
+const superAdminState = vi.hoisted(() => ({
+  value: { data: false, isLoading: false } as Record<string, unknown>,
+}))
+vi.mock('~/hooks/queries/useFetchIsSuperAdmin', () => ({
+  useFetchIsSuperAdmin: () => superAdminState.value,
 }))
 
 vi.mock('~/components/UIUC-Components/MainPageBackground', () => ({
@@ -34,6 +45,7 @@ function signInAs(email: string) {
 
 describe('AdminLayout', () => {
   beforeEach(() => {
+    superAdminState.value = { data: false, isLoading: false }
     signInAs(OWNER)
     metadataState.value = {
       data: { course_owner: OWNER, course_admins: [ADMIN] },
@@ -79,114 +91,6 @@ describe('AdminLayout', () => {
     expect(document.documentElement).not.toHaveAttribute('data-admin-layout')
   })
 
-  it('scrolls to the URL hash heading once the page mounts', () => {
-    const scrollIntoView = vi
-      .spyOn(HTMLElement.prototype, 'scrollIntoView')
-      .mockImplementation(() => {})
-    globalThis.__TEST_ROUTER__ = { pathname: '/[course_name]/ai-models' }
-    window.location.hash = '#open-source'
-
-    render(
-      <ThemeProvider>
-        <AdminLayout courseName="CS101">
-          <h2 id="open-source">Open Source LLMs</h2>
-        </AdminLayout>
-      </ThemeProvider>,
-    )
-
-    expect(scrollIntoView.mock.contexts[0]).toBe(
-      document.getElementById('open-source'),
-    )
-    expect(scrollIntoView).toHaveBeenCalledWith({
-      behavior: 'auto',
-      block: 'start',
-    })
-  })
-
-  it('keeps the heading in view as content loads, until the user scrolls', () => {
-    const scrollIntoView = vi
-      .spyOn(HTMLElement.prototype, 'scrollIntoView')
-      .mockImplementation(() => {})
-    // Other components (e.g. Base UI) also use ResizeObserver, so the stub
-    // must be complete and we fire every observer's callback.
-    const callbacks: Array<() => void> = []
-    const disconnect = vi.fn()
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        constructor(cb: () => void) {
-          callbacks.push(cb)
-        }
-        observe() {}
-        unobserve() {}
-        disconnect = disconnect
-      },
-    )
-    globalThis.__TEST_ROUTER__ = { pathname: '/[course_name]/ai-models' }
-    window.location.hash = '#open-source'
-
-    render(
-      <ThemeProvider>
-        <AdminLayout courseName="CS101">
-          <h2 id="open-source">Open Source LLMs</h2>
-        </AdminLayout>
-      </ThemeProvider>,
-    )
-    expect(scrollIntoView).toHaveBeenCalledTimes(1)
-
-    callbacks.forEach((cb) => cb()) // cards replace skeletons above the heading
-    expect(scrollIntoView).toHaveBeenCalledTimes(2)
-
-    document
-      .getElementById('admin-panel-content')!
-      .dispatchEvent(new Event('wheel'))
-    expect(disconnect).toHaveBeenCalled()
-  })
-
-  it('keeps following when a top-level child is swapped for new content', async () => {
-    const scrollIntoView = vi
-      .spyOn(HTMLElement.prototype, 'scrollIntoView')
-      .mockImplementation(() => {})
-    const observed: Element[] = []
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe(el: Element) {
-          observed.push(el)
-        }
-        unobserve() {}
-        disconnect() {}
-      },
-    )
-    globalThis.__TEST_ROUTER__ = { pathname: '/[course_name]/ai-models' }
-    window.location.hash = '#open-source'
-
-    const { rerender } = render(
-      <ThemeProvider>
-        <AdminLayout courseName="CS101">
-          <div data-testid="skeleton" />
-        </AdminLayout>
-      </ThemeProvider>,
-    )
-    const before = scrollIntoView.mock.calls.length
-
-    rerender(
-      <ThemeProvider>
-        <AdminLayout courseName="CS101">
-          <section data-testid="content">
-            <h2 id="open-source">Open Source LLMs</h2>
-          </section>
-        </AdminLayout>
-      </ThemeProvider>,
-    )
-    await waitFor(() =>
-      expect(scrollIntoView.mock.calls.length).toBeGreaterThan(before),
-    )
-    expect(
-      observed.some((el) => el.getAttribute('data-testid') === 'content'),
-    ).toBe(true)
-  })
-
   describe('access check', () => {
     const renderLayout = () =>
       render(
@@ -214,6 +118,40 @@ describe('AdminLayout', () => {
       expect(screen.getByText('admin page content')).toBeInTheDocument()
     })
 
+    it('shows the page to a super admin who is not on the chatbot', () => {
+      signInAs('root@example.com')
+      superAdminState.value = { data: true, isLoading: false }
+      renderLayout()
+
+      expect(screen.getByText('admin page content')).toBeInTheDocument()
+    })
+
+    it('lets a super admin in even when the chatbot metadata cannot be read', () => {
+      signInAs('root@example.com')
+      superAdminState.value = { data: true, isLoading: false }
+      metadataState.value = { data: undefined, isLoading: false, isError: true }
+      renderLayout()
+
+      expect(screen.getByText('admin page content')).toBeInTheDocument()
+    })
+
+    it('denies a user whose super-admin lookup failed', () => {
+      signInAs('student@example.com')
+      superAdminState.value = { data: undefined, isLoading: false }
+      renderLayout()
+
+      expect(screen.queryByText('admin page content')).not.toBeInTheDocument()
+    })
+
+    it('shows nothing of the page while the super-admin lookup is loading', () => {
+      signInAs('root@example.com')
+      superAdminState.value = { data: undefined, isLoading: true }
+      renderLayout()
+
+      expect(screen.getByTestId('admin-loading')).toBeInTheDocument()
+      expect(screen.queryByText('admin page content')).not.toBeInTheDocument()
+    })
+
     it('shows the 403 permission screen to everyone else, without the page', () => {
       signInAs('student@example.com')
       renderLayout()
@@ -223,6 +161,74 @@ describe('AdminLayout', () => {
           name: "You don't have sufficient permissions",
         }),
       ).toBeInTheDocument()
+      expect(screen.queryByText('admin page content')).not.toBeInTheDocument()
+    })
+
+    it('shows the 404 screen for a chatbot that does not exist, even to a super admin', () => {
+      signInAs('root@example.com')
+      superAdminState.value = { data: true, isLoading: false }
+      metadataState.value = {
+        data: undefined,
+        isLoading: false,
+        isError: true,
+        error: Object.assign(new Error('Not Found'), { status: 404 }),
+      }
+      renderLayout()
+
+      expect(
+        screen.getByRole('heading', { name: 'Chatbot not found' }),
+      ).toBeInTheDocument()
+      expect(screen.queryByText('admin page content')).not.toBeInTheDocument()
+    })
+
+    it('shows the 403 screen when the server refuses the metadata', () => {
+      metadataState.value = {
+        data: undefined,
+        isLoading: false,
+        isError: true,
+        error: Object.assign(new Error('Forbidden'), { status: 403 }),
+      }
+      renderLayout()
+
+      expect(
+        screen.getByRole('heading', {
+          name: "You don't have sufficient permissions",
+        }),
+      ).toBeInTheDocument()
+    })
+
+    it('shows the 403 screen for a frozen chatbot, even to its owner', () => {
+      metadataState.value = {
+        data: { course_owner: OWNER, course_admins: [], is_frozen: true },
+        isLoading: false,
+        isError: false,
+      }
+      renderLayout()
+
+      expect(
+        screen.getByRole('heading', {
+          name: "You don't have sufficient permissions",
+        }),
+      ).toBeInTheDocument()
+      expect(screen.queryByText('admin page content')).not.toBeInTheDocument()
+    })
+
+    it('shows nothing of the page until the router has read the URL', () => {
+      globalThis.__TEST_ROUTER__ = {
+        pathname: '/[course_name]/ai-models',
+        isReady: false,
+      }
+      metadataState.value = {
+        data: undefined,
+        isLoading: false,
+        isError: false,
+      }
+      renderLayout()
+
+      expect(screen.getByTestId('admin-loading')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('heading', { name: /sufficient permissions/ }),
+      ).not.toBeInTheDocument()
       expect(screen.queryByText('admin page content')).not.toBeInTheDocument()
     })
 

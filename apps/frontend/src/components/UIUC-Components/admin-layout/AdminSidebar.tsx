@@ -1,6 +1,7 @@
 import { type MouseEvent, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
+import { cva } from 'class-variance-authority'
 import { ChevronRight, Monitor, Moon, Sun, Undo2 } from 'lucide-react'
 
 import { Avatar, AvatarImage } from '@/components/shadcn/ui/avatar'
@@ -26,17 +27,19 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from '@/components/shadcn/ui/sidebar'
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from '@/components/shadcn/ui/toggle-group'
 import { cn } from '@/components/shadcn/lib/utils'
 import { useTheme } from '~/contexts/ThemeContext'
 import { ADMIN_HOME_PAGE, ADMIN_SETTINGS_PAGES } from './admin-pages'
 import { type AdminPage } from './admin-pages.types'
+import { scrollContentToTop } from './adminScroll'
 import {
   type ActiveSectionTracker,
-  replaceHash,
-  scrollContentToTop,
-  scrollToSection,
   trackActiveSection,
-} from './adminScroll'
+} from './trackActiveSection'
 
 /**
  * Current URL hash, read after mount (SSR has none) and kept in sync.
@@ -51,9 +54,11 @@ function useLocationHash() {
     const update = () => setHash(window.location.hash.slice(1))
     update()
     router.events.on('hashChangeComplete', update)
+    router.events.on('routeChangeComplete', update)
     window.addEventListener('hashchange', update)
     return () => {
       router.events.off('hashChangeComplete', update)
+      router.events.off('routeChangeComplete', update)
       window.removeEventListener('hashchange', update)
     }
   }, [router.events])
@@ -75,34 +80,32 @@ function PageItem({
   courseName,
   activePath,
   hash,
-  setHash,
   onScrollStart,
 }: {
   page: AdminPage
   courseName: string
   activePath: string
   hash: string
-  setHash: (hash: string) => void
   /** Called before a click-triggered scroll, so scroll tracking pauses. */
   onScrollStart: () => void
 }) {
+  const router = useRouter()
   const { isMobile, setOpenMobile } = useSidebar()
   const href = `/${courseName}/${page.path}`
   const isCurrent = activePath === page.path
   const Icon = page.icon
 
-  // On the current page, scroll in place instead of navigating: the page
-  // item goes back to the top, a section item to its heading. On other pages
-  // the Link navigates and AdminLayout scrolls to the hash once mounted.
-  const scrollInPlace = (sectionId?: string) => (e: MouseEvent) => {
+  // Section links are plain Links: the router updates the URL hash (history
+  // and asPath stay correct) and scrolls to the heading, smoothly via the
+  // content panel's scroll-smooth. Only the page item on the current page is
+  // handled here: back to the top, and the hash cleared through the router.
+  const onClick = (e: MouseEvent) => {
     if (isMobile) setOpenMobile(false)
     if (!isCurrent || !isPlainClick(e)) return
     e.preventDefault()
     onScrollStart()
-    if (sectionId) scrollToSection(sectionId)
-    else scrollContentToTop()
-    replaceHash(sectionId ?? '')
-    setHash(sectionId ?? '')
+    scrollContentToTop()
+    void router.replace(href, undefined, { shallow: true, scroll: false })
   }
 
   if (!page.sections?.length) {
@@ -111,7 +114,7 @@ function PageItem({
         <SidebarMenuButton
           isActive={isCurrent}
           className={LABEL_LINE_HEIGHT}
-          onClick={scrollInPlace()}
+          onClick={onClick}
           render={
             <Link href={href} aria-current={isCurrent ? 'page' : undefined} />
           }
@@ -129,8 +132,9 @@ function PageItem({
   return (
     <Collapsible defaultOpen={isCurrent} render={<SidebarMenuItem />}>
       <SidebarMenuButton
+        isActive={isCurrent}
         className={LABEL_LINE_HEIGHT}
-        onClick={scrollInPlace()}
+        onClick={onClick}
         render={
           <Link href={href} aria-current={isCurrent ? 'page' : undefined} />
         }
@@ -155,7 +159,10 @@ function PageItem({
               <SidebarMenuSubButton
                 className={LABEL_LINE_HEIGHT}
                 isActive={activeSection === section.id}
-                onClick={scrollInPlace(section.id)}
+                onClick={(e) => {
+                  if (isMobile) setOpenMobile(false)
+                  if (isCurrent && isPlainClick(e)) onScrollStart()
+                }}
                 render={
                   <Link
                     href={`${href}#${section.id}`}
@@ -186,30 +193,27 @@ const THEME_OPTIONS = [
 function ThemeSwitcher() {
   const { theme, setTheme } = useTheme()
   return (
-    <div
-      role="radiogroup"
+    <ToggleGroup
+      value={[theme]}
+      onValueChange={(value) => {
+        const next = THEME_OPTIONS.find((option) => option.value === value[0])
+        if (next) setTheme(next.value)
+      }}
       aria-label="Theme"
-      className="bg-muted flex rounded-lg p-1"
+      spacing={1}
+      className="bg-muted w-full rounded-lg p-1"
     >
       {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
-        <button
+        <ToggleGroupItem
           key={value}
-          type="button"
-          role="radio"
-          aria-checked={theme === value}
-          onClick={() => setTheme(value)}
-          className={cn(
-            'text-foreground flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md text-sm transition-colors [&_svg]:size-4',
-            theme === value
-              ? 'bg-background shadow-sm'
-              : 'hover:bg-background/60',
-          )}
+          value={value}
+          className="text-foreground data-pressed:bg-background flex-1 gap-1.5 data-pressed:shadow-sm [&_svg]:size-4"
         >
           <Icon aria-hidden="true" />
           {label}
-        </button>
+        </ToggleGroupItem>
       ))}
-    </div>
+    </ToggleGroup>
   )
 }
 
@@ -272,7 +276,6 @@ function SidebarBody({ courseName }: { courseName: string }) {
               courseName={courseName}
               activePath={activePath}
               hash={hash}
-              setHash={setHash}
               onScrollStart={holdTracking}
             />
           </SidebarMenu>
@@ -285,7 +288,6 @@ function SidebarBody({ courseName }: { courseName: string }) {
                 courseName={courseName}
                 activePath={activePath}
                 hash={hash}
-                setHash={setHash}
                 onScrollStart={holdTracking}
               />
             ))}
@@ -298,6 +300,13 @@ function SidebarBody({ courseName }: { courseName: string }) {
     </>
   )
 }
+
+const desktopSidebarVariants = cva(
+  'overflow-hidden transition-[width] duration-200 ease-linear',
+  {
+    variants: { open: { true: '', false: 'w-0 min-w-0' } },
+  },
+)
 
 // Desktop: an in-panel column that the header trigger shows/hides.
 // Mobile: the shadcn Sidebar's built-in Sheet.
@@ -320,10 +329,7 @@ export function AdminSidebar({ courseName }: { courseName: string }) {
       collapsible="none"
       aria-label="Project settings"
       inert={!open}
-      className={cn(
-        'overflow-hidden transition-[width] duration-200 ease-linear',
-        !open && 'w-0 min-w-0',
-      )}
+      className={desktopSidebarVariants({ open })}
     >
       {/* Fixed-width inner column: while the outer width animates to 0 the
           content is clipped instead of reflowing (and truncating) mid-way. */}
