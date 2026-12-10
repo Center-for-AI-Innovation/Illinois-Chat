@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { useFetchLLMProviders } from '~/hooks/queries/useFetchLLMProviders'
@@ -34,29 +34,6 @@ function updateProvider(
   return provider ? { ...providers, [key]: update(provider) } : providers
 }
 
-/**
- * Data layer for the AI Models page. Call it ONCE, in the page, and pass the
- * actions down: the pending-change ref and the mutation's debounce live per
- * hook instance, so several instances would send competing payloads.
- *
- * Why it looks the way it does (see useUpdateProjectLLMProviders):
- * - The shared mutation is debounced (1s) and only sends the last payload of a
- *   batch, so every action sends the FULL provider state ("cumulative").
- * - It is not optimistic, so each action writes the query cache first.
- * - Its onSettled invalidates the query; a refetch can land while later
- *   changes are still queued and overwrite the cache with stale server data.
- *   Actions therefore build on `latestRef` (our pending state) rather than the
- *   cache while anything is in flight.
- * - mutateAsync resolves/rejects for EVERY call in a batch, so per-call code
- *   after the await (draft resets) always runs. The toast is shown once, when
- *   the last pending action settles.
- * - A failed save restores the cache to the last known server state itself
- *   (see savedRef); the onSettled refetch then confirms it.
- *
- * Accepted edge case: if a batch fails after a later action was already built
- * on top of it, that later payload re-sends the failed change. The error toast
- * says so.
- */
 export function useAIModelsSettings(projectName: string) {
   const queryClient = useQueryClient()
   const query = useFetchLLMProviders({ projectName })
@@ -64,9 +41,8 @@ export function useAIModelsSettings(projectName: string) {
   const { mutateAsync } = useUpdateProjectLLMProviders(queryClient)
 
   const latestRef = useRef<AllLLMProviders | null>(null)
-  // Server state as of the last save we know succeeded (or the cache when
-  // nothing was in flight). The mutation's own onError rollback snapshots the
-  // cache AFTER our optimistic write, so it cannot restore the server value.
+  // Shown while saves are pending, so a refetch can't flash old values.
+  const [pending, setPending] = useState<AllLLMProviders | null>(null)
   const savedRef = useRef<AllLLMProviders | null>(null)
   const inFlightRef = useRef(0)
   const roundErrorRef = useRef<string | null>(null)
@@ -84,6 +60,7 @@ export function useAIModelsSettings(projectName: string) {
 
       const next = apply(prev)
       latestRef.current = next
+      setPending(next)
       inFlightRef.current += 1
       queryClient.setQueryData(queryKey, next)
 
@@ -112,6 +89,7 @@ export function useAIModelsSettings(projectName: string) {
         inFlightRef.current -= 1
         if (inFlightRef.current === 0) {
           latestRef.current = null
+          setPending(null)
           // One toast each time the pending actions drain to zero, however many
           // actions (or requests) that covered.
           const failure = roundErrorRef.current
@@ -182,7 +160,7 @@ export function useAIModelsSettings(projectName: string) {
   )
 
   return {
-    llmProviders: query.data,
+    llmProviders: pending ?? query.data,
     isLoading: query.isLoading,
     isError: query.isError,
     toggleProvider,

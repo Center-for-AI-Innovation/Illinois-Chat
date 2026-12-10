@@ -159,6 +159,10 @@ describe('useAIModelsSettings', () => {
     act(() => {
       queryClient.setQueryData(KEY, makeProviders())
     })
+    // The page keeps showing the pending toggle, not the stale data.
+    expect(
+      hook.result.current.llmProviders?.[ProviderNames.OpenAI]?.enabled,
+    ).toBe(true)
     act(() => {
       void hook.result.current.toggleModel(
         ProviderNames.Anthropic,
