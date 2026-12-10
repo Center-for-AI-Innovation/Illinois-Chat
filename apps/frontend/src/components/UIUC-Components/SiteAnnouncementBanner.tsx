@@ -1,43 +1,28 @@
 import { useRouter } from 'next/router'
 import { useLayoutEffect, useRef } from 'react'
 import { AnnouncementBanner } from '~/components/UIUC-Components/AnnouncementBanner'
-import { useFetchAnnouncementBanner } from '~/hooks/queries/useFetchAnnouncementBanner'
-import type { AnnouncementBanner as AnnouncementBannerValue } from '~/utils/platformSettings.schema'
-
-/**
- * /admin renders its own live preview, and /silent-renew is the hidden
- * Keycloak iframe.
- */
-const BANNER_EXEMPT_PREFIXES = ['/admin', '/silent-renew']
+import {
+  isStatusPollExempt,
+  useFetchSiteStatus,
+} from '~/hooks/queries/useFetchSiteStatus'
 
 const HEIGHT_VARIABLE = '--announcement-banner-height'
 
-interface SiteAnnouncementBannerProps {
-  /** The page's statically generated banner, when it has one (home only). */
-  initialBanner?: AnnouncementBannerValue | null
-  /** Epoch ms at which `initialBanner` was read from Redis. */
-  initialBannerReadAt?: number
-}
-
 /**
- * The announcement bar on every page. Sticky and in normal flow, so it never
- * overlaps content before hydration; its measured height is published as
- * `--announcement-banner-height` for the fixed navbars and viewport-height
- * layouts that would otherwise sit underneath it.
+ * The announcement bar on every page. Rendered inside `SiteHeader`, which
+ * makes it sticky together with the navbar, so the two can't overlap.
+ *
+ * Its measured height is published as `--announcement-banner-height`. Only
+ * fixed sidebars and sticky sub-bars read that variable; the navbar does not.
+ * The banner comes from the shared site-status query seeded by `_app`.
  */
-export function SiteAnnouncementBanner({
-  initialBanner,
-  initialBannerReadAt,
-}: SiteAnnouncementBannerProps) {
+export function SiteAnnouncementBanner() {
   const router = useRouter()
-  const isExempt = BANNER_EXEMPT_PREFIXES.some((prefix) =>
-    router.pathname.startsWith(prefix),
-  )
-  const { data: banner } = useFetchAnnouncementBanner({
-    initialBanner,
-    initialBannerReadAt,
-    enabled: !isExempt,
-  })
+  // /admin is not exempt: its tab shows the saved live announcement and polls
+  // for it. Only the hidden silent-renew iframe makes no status request.
+  const isExempt = isStatusPollExempt(router.pathname)
+  const { data: status } = useFetchSiteStatus({ enabled: !isExempt })
+  const banner = status?.announcementBanner ?? null
   const containerRef = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
@@ -62,11 +47,17 @@ export function SiteAnnouncementBanner({
 
   if (isExempt) return null
 
+  // The splash page keeps its orange strip even with no message, so its navbar
+  // sits below the same bar as when a message is active. Other pages show no
+  // bar without a message.
+  const isSplash = router.pathname === '/'
+
   return (
-    <div ref={containerRef} className="sticky top-0 z-40">
+    <div ref={containerRef}>
       <AnnouncementBanner
-        banner={banner ?? null}
-        legacyFallback={router.pathname === '/'}
+        banner={banner}
+        legacyFallback={isSplash}
+        preserveEmptySpace={isSplash}
       />
     </div>
   )

@@ -49,11 +49,69 @@ jobs:
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ secrets.AWS_REGION }}
+          aws-region: ${{ vars.AWS_REGION }}
 
       - name: Login to Amazon ECR
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
+
+      # Frontend first: its build validates the NEXT_PUBLIC_* variables, so a
+      # missing or malformed one fails the run before the other images build.
+      - name: Build frontend image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: uiuc-chat-frontend
+          IMAGE_TAG: ${{ github.sha }}
+          NEXT_PUBLIC_KEYCLOAK_URL: ${{ vars.NEXT_PUBLIC_KEYCLOAK_URL }}
+          NEXT_PUBLIC_KEYCLOAK_REALM: ${{ vars.NEXT_PUBLIC_KEYCLOAK_REALM }}
+          NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: ${{ vars.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID }}
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          NEXT_PUBLIC_POSTHOG_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          NEXT_PUBLIC_POSTHOG_HOST: ${{ vars.NEXT_PUBLIC_POSTHOG_HOST }}
+          NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG: ${{ vars.NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG || 'True' }}
+          NEXT_PUBLIC_ILLINOIS_CHAT_BANNER_CONTENT: ${{ vars.NEXT_PUBLIC_ILLINOIS_CHAT_BANNER_CONTENT }}
+          NEXT_PUBLIC_SUPER_ADMIN_EMAILS: ${{ vars.NEXT_PUBLIC_SUPER_ADMIN_EMAILS }}
+        run: |
+          cd apps/frontend
+
+          # See release-images.yml: NEXT_PUBLIC_* is baked in at build time and cannot be
+          # fixed at runtime, so an empty or slash-less Keycloak URL must fail the build.
+          if [ -z "$NEXT_PUBLIC_KEYCLOAK_URL" ]; then
+            echo "::error::NEXT_PUBLIC_KEYCLOAK_URL is empty; JWT issuer would fall back to the Host header."
+            exit 1
+          fi
+          case "$NEXT_PUBLIC_KEYCLOAK_URL" in
+            */) ;;
+            *) echo "::error::NEXT_PUBLIC_KEYCLOAK_URL must end with a trailing slash."; exit 1 ;;
+          esac
+          # The rest are repository variables; a deleted or renamed one would bake in empty.
+          for name in NEXT_PUBLIC_KEYCLOAK_REALM NEXT_PUBLIC_KEYCLOAK_CLIENT_ID NEXT_PUBLIC_POSTHOG_HOST; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is empty; set the repository variable before building."
+              exit 1
+            fi
+          done
+
+          docker build --platform=linux/amd64 -f Dockerfile \
+            --build-arg NEXT_PUBLIC_KEYCLOAK_URL="$NEXT_PUBLIC_KEYCLOAK_URL" \
+            --build-arg NEXT_PUBLIC_KEYCLOAK_REALM="$NEXT_PUBLIC_KEYCLOAK_REALM" \
+            --build-arg NEXT_PUBLIC_KEYCLOAK_CLIENT_ID="$NEXT_PUBLIC_KEYCLOAK_CLIENT_ID" \
+            --build-arg NEXT_PUBLIC_POSTHOG_KEY="$NEXT_PUBLIC_POSTHOG_KEY" \
+            --build-arg NEXT_PUBLIC_POSTHOG_HOST="$NEXT_PUBLIC_POSTHOG_HOST" \
+            --build-arg NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG="$NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG" \
+            --build-arg NEXT_PUBLIC_ILLINOIS_CHAT_BANNER_CONTENT="$NEXT_PUBLIC_ILLINOIS_CHAT_BANNER_CONTENT" \
+            --build-arg NEXT_PUBLIC_SUPER_ADMIN_EMAILS="$NEXT_PUBLIC_SUPER_ADMIN_EMAILS" \
+            -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG \
+            -t $ECR_REGISTRY/$ECR_REPOSITORY:latest \
+            -t $ECR_REGISTRY/$ECR_REPOSITORY:main \
+            .
+
+      - name: Push frontend image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: uiuc-chat-frontend
+        run: |
+          docker push --all-tags $ECR_REGISTRY/$ECR_REPOSITORY
 
       - name: Build backend image
         env:
@@ -82,11 +140,11 @@ jobs:
           WORKER_IMAGE_TAG: ${{ github.sha }}
         run: |
           cd apps/backend
-          docker build \
+          docker build -f ai_ta_backend/rabbitmq/Dockerfile \
             -t $ECR_REGISTRY/$ECR_REPOSITORY_WORKER:$WORKER_IMAGE_TAG \
             -t $ECR_REGISTRY/$ECR_REPOSITORY_WORKER:latest \
             -t $ECR_REGISTRY/$ECR_REPOSITORY_WORKER:main \
-            ai_ta_backend/rabbitmq/
+            .
 
       - name: Push worker image
         env:
@@ -94,55 +152,6 @@ jobs:
           ECR_REPOSITORY_WORKER: uiuc-chat-worker
         run: |
           docker push --all-tags $ECR_REGISTRY/$ECR_REPOSITORY_WORKER
-
-      - name: Build frontend image
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: uiuc-chat-frontend
-          IMAGE_TAG: ${{ github.sha }}
-          NEXT_PUBLIC_KEYCLOAK_URL: ${{ secrets.NEXT_PUBLIC_KEYCLOAK_URL }}
-          NEXT_PUBLIC_KEYCLOAK_REALM: ${{ secrets.NEXT_PUBLIC_KEYCLOAK_REALM }}
-          NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: ${{ secrets.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID }}
-          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
-          NEXT_PUBLIC_POSTHOG_KEY: ${{ secrets.POSTHOG_API_KEY }}
-          NEXT_PUBLIC_POSTHOG_HOST: ${{ secrets.NEXT_PUBLIC_POSTHOG_HOST }}
-          NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG: ${{ vars.NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG || 'True' }}
-          NEXT_PUBLIC_ILLINOIS_CHAT_BANNER_CONTENT: ${{ vars.NEXT_PUBLIC_ILLINOIS_CHAT_BANNER_CONTENT }}
-          NEXT_PUBLIC_SUPER_ADMIN_EMAILS: ${{ vars.NEXT_PUBLIC_SUPER_ADMIN_EMAILS }}
-        run: |
-          cd apps/frontend
-
-          # See release-images.yml: NEXT_PUBLIC_* is baked in at build time and cannot be
-          # fixed at runtime, so an empty or slash-less Keycloak URL must fail the build.
-          if [ -z "$NEXT_PUBLIC_KEYCLOAK_URL" ]; then
-            echo "::error::NEXT_PUBLIC_KEYCLOAK_URL is empty; JWT issuer would fall back to the Host header."
-            exit 1
-          fi
-          case "$NEXT_PUBLIC_KEYCLOAK_URL" in
-            */) ;;
-            *) echo "::error::NEXT_PUBLIC_KEYCLOAK_URL must end with a trailing slash."; exit 1 ;;
-          esac
-
-          docker build --platform=linux/amd64 -f Dockerfile \
-            --build-arg NEXT_PUBLIC_KEYCLOAK_URL="$NEXT_PUBLIC_KEYCLOAK_URL" \
-            --build-arg NEXT_PUBLIC_KEYCLOAK_REALM="$NEXT_PUBLIC_KEYCLOAK_REALM" \
-            --build-arg NEXT_PUBLIC_KEYCLOAK_CLIENT_ID="$NEXT_PUBLIC_KEYCLOAK_CLIENT_ID" \
-            --build-arg NEXT_PUBLIC_POSTHOG_KEY="$NEXT_PUBLIC_POSTHOG_KEY" \
-            --build-arg NEXT_PUBLIC_POSTHOG_HOST="$NEXT_PUBLIC_POSTHOG_HOST" \
-            --build-arg NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG="$NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG" \
-            --build-arg NEXT_PUBLIC_ILLINOIS_CHAT_BANNER_CONTENT="$NEXT_PUBLIC_ILLINOIS_CHAT_BANNER_CONTENT" \
-            --build-arg NEXT_PUBLIC_SUPER_ADMIN_EMAILS="$NEXT_PUBLIC_SUPER_ADMIN_EMAILS" \
-            -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG \
-            -t $ECR_REGISTRY/$ECR_REPOSITORY:latest \
-            -t $ECR_REGISTRY/$ECR_REPOSITORY:main \
-            .
-
-      - name: Push frontend image
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: uiuc-chat-frontend
-        run: |
-          docker push --all-tags $ECR_REGISTRY/$ECR_REPOSITORY
 
       - name: Build crawlee image
         env:
@@ -166,11 +175,11 @@ jobs:
 
       - name: Update ECS services
         env:
-          CLUSTER_NAME: ${{ secrets.ECS_CLUSTER_NAME }}
-          FRONTEND_SERVICE_NAME: ${{ secrets.ECS_FRONTEND_SERVICE_NAME }}
-          BACKEND_SERVICE_NAME: ${{ secrets.ECS_BACKEND_SERVICE_NAME }}
-          WORKER_SERVICE_NAME: ${{ secrets.ECS_WORKER_SERVICE_NAME }}
-          CRAWLEE_SERVICE_NAME: ${{ secrets.ECS_CRAWLEE_SERVICE_NAME }}
+          CLUSTER_NAME: ${{ vars.ECS_CLUSTER_NAME }}
+          FRONTEND_SERVICE_NAME: ${{ vars.ECS_FRONTEND_SERVICE_NAME }}
+          BACKEND_SERVICE_NAME: ${{ vars.ECS_BACKEND_SERVICE_NAME }}
+          WORKER_SERVICE_NAME: ${{ vars.ECS_WORKER_SERVICE_NAME }}
+          CRAWLEE_SERVICE_NAME: ${{ vars.ECS_CRAWLEE_SERVICE_NAME }}
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
         run: |
           aws ecs update-service --cluster "$CLUSTER_NAME" --service "$FRONTEND_SERVICE_NAME" --force-new-deployment

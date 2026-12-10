@@ -4,16 +4,27 @@ import { SiteAnnouncementBanner } from '~/components/UIUC-Components/SiteAnnounc
 import type { AnnouncementBanner } from '~/utils/platformSettings.schema'
 
 const query = vi.hoisted(() => ({
-  data: undefined as AnnouncementBanner | null | undefined,
+  banner: undefined as AnnouncementBanner | null | undefined,
   options: undefined as { enabled?: boolean } | undefined,
 }))
 
-vi.mock('~/hooks/queries/useFetchAnnouncementBanner', () => ({
-  useFetchAnnouncementBanner: (options: { enabled?: boolean }) => {
-    query.options = options
-    return { data: query.data }
-  },
-}))
+vi.mock('~/hooks/queries/useFetchSiteStatus', async () => {
+  const actual = await vi.importActual<Record<string, unknown>>(
+    '~/hooks/queries/useFetchSiteStatus',
+  )
+  return {
+    ...actual,
+    useFetchSiteStatus: (options: { enabled?: boolean }) => {
+      query.options = options
+      return {
+        data:
+          query.banner === undefined
+            ? undefined
+            : { announcementBanner: query.banner },
+      }
+    },
+  }
+})
 
 const ENABLED: AnnouncementBanner = {
   enabled: true,
@@ -37,7 +48,7 @@ function bannerHeightVariable() {
 }
 
 beforeEach(() => {
-  query.data = undefined
+  query.banner = undefined
   query.options = undefined
   // Without Illinois Chat config the legacy chain renders the rebrand notice,
   // which makes "did the fallback fire" observable.
@@ -57,31 +68,39 @@ afterEach(() => {
 
 describe('SiteAnnouncementBanner', () => {
   it('shows the configured banner on any page', () => {
-    query.data = ENABLED
+    query.banner = ENABLED
     renderAt('/[course_name]/chat')
 
     expect(screen.getByText('Downtime Saturday 8pm.')).toBeInTheDocument()
   })
 
-  it('skips /admin, which has its own live preview', () => {
-    query.data = ENABLED
+  it('shows the saved announcement on /admin, so operators see what visitors see', () => {
+    query.banner = ENABLED
     renderAt('/admin')
 
-    expect(screen.queryByText('Downtime Saturday 8pm.')).not.toBeInTheDocument()
-    expect(bannerHeightVariable()).toBe('0px')
+    expect(
+      screen.getByRole('region', { name: 'Site announcement' }),
+    ).toHaveTextContent('Downtime Saturday 8pm.')
   })
 
   it('skips the silent-renew iframe', () => {
-    query.data = ENABLED
+    query.banner = ENABLED
     renderAt('/silent-renew')
 
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
+    expect(bannerHeightVariable()).toBe('0px')
   })
 
-  it.each(['/admin', '/silent-renew'])('does not poll on %s', (pathname) => {
-    renderAt(pathname)
+  it('does not poll on the silent-renew iframe', () => {
+    renderAt('/silent-renew')
 
     expect(query.options?.enabled).toBe(false)
+  })
+
+  it('polls on /admin, so an open admin tab follows the saved banner', () => {
+    renderAt('/admin')
+
+    expect(query.options?.enabled).toBe(true)
   })
 
   it('polls on regular pages', () => {
@@ -91,7 +110,7 @@ describe('SiteAnnouncementBanner', () => {
   })
 
   it('keeps the legacy fallback on the home page only', () => {
-    query.data = null
+    query.banner = null
     const { unmount } = renderAt('/')
     expect(screen.getByText(/rebranded to Illinois Chat/)).toBeInTheDocument()
     unmount()
@@ -109,7 +128,7 @@ describe('SiteAnnouncementBanner', () => {
   })
 
   it('resets the height variable when it unmounts', () => {
-    query.data = ENABLED
+    query.banner = ENABLED
     const { unmount } = renderAt('/chatbots')
     document.documentElement.style.setProperty(
       '--announcement-banner-height',
