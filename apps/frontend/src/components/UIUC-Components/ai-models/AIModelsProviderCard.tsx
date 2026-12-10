@@ -129,6 +129,7 @@ export function AIModelsProviderCard({
                     placeholder={field.placeholder}
                     secret={field.secret}
                     saved={isSaved(field.name)}
+                    disabled={saving}
                     value={valueOf(field.name)}
                     error={errors[field.name]}
                     onChange={(value) =>

@@ -92,6 +92,8 @@ describe('AIModelsProviderCard', () => {
     expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Saving…' }))
     expect(actions.saveProviderFields).toHaveBeenCalledTimes(1)
+    // Edits made now would be wiped when the save succeeds.
+    expect(screen.getByLabelText('OpenAI API Key')).toBeDisabled()
 
     save.resolve(true)
     rerender(
@@ -106,6 +108,7 @@ describe('AIModelsProviderCard', () => {
       expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled(),
     )
     expect(screen.getByLabelText('OpenAI API Key')).toHaveValue('sk-new')
+    expect(screen.getByLabelText('OpenAI API Key')).toBeEnabled()
   })
 
   it('keeps the draft when the save fails', async () => {
@@ -166,7 +169,9 @@ describe('AIModelsProviderCard', () => {
     await user.type(cardB.getByLabelText('API Key'), 'sk-b')
 
     expect(cardA.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+    expect(cardA.getByLabelText('OpenAI API Key')).toBeDisabled()
     expect(cardB.getByRole('button', { name: 'Save' })).toBeEnabled()
+    expect(cardB.getByLabelText('API Key')).toBeEnabled()
   })
 
   it('masks a saved key, clears it on focus, and sends only a new key', async () => {
