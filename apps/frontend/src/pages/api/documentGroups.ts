@@ -5,6 +5,8 @@ import posthog from 'posthog-js'
 import { type CourseDocument } from '~/types/courseMaterials'
 import {
   addDocumentsToDocGroup,
+  createDocGroup,
+  DuplicateDocGroupError,
   fetchDocumentGroups,
   fetchEnabledDocGroups,
   removeDocGroup,
@@ -12,7 +14,13 @@ import {
 } from '~/db/dbHelpers'
 
 import { updateDocGroupsInVectorStore } from '~/utils/vectorUtils'
-import { withCourseAccessFromRequest } from '~/server/authorization'
+import {
+  getCourseMetadata,
+  isCourseAdmin,
+  isCourseOwner,
+  withCourseAccessFromRequest,
+} from '~/server/authorization'
+import { isSuperAdminAsync } from '~/utils/superAdmins.server'
 
 interface RequestBody {
   action:
@@ -22,6 +30,7 @@ interface RequestBody {
     | 'getDocumentGroups'
     | 'updateDocGroupStatus'
     | 'fetchEnabledDocGroups'
+    | 'createDocGroup'
   courseName: string
   doc?: CourseDocument
   docGroup?: string
@@ -164,6 +173,51 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
         console.log('Updating doc group status: ', docGroup, 'to: ', enabled)
         await updateDocGroupStatus(courseName, docGroup, enabled)
         res.status(200).json({ success: true })
+      } else if (action === 'createDocGroup') {
+        const name = typeof docGroup === 'string' ? docGroup.trim() : ''
+        if (!name) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'Document group name is required' })
+        }
+
+        // 'any' access only sets req.courseName, and skips auth on public
+        // courses, so the user may be missing here.
+        if (!req.user?.email) {
+          return res
+            .status(401)
+            .json({ success: false, error: 'Authentication required' })
+        }
+        const meta = await getCourseMetadata(courseName)
+        if (!meta) {
+          return res
+            .status(404)
+            .json({ success: false, error: 'Project not found' })
+        }
+        const allowed =
+          isCourseOwner(req.user, meta) ||
+          isCourseAdmin(req.user, meta) ||
+          (await isSuperAdminAsync(req.user.email))
+        if (!allowed) {
+          return res.status(403).json({
+            success: false,
+            error: 'Only project owners and admins can create document groups',
+          })
+        }
+
+        try {
+          const created = await createDocGroup(courseName, name)
+          res.status(201).json({ success: true, docGroup: created })
+        } catch (error) {
+          if (error instanceof DuplicateDocGroupError) {
+            res.status(409).json({
+              success: false,
+              error: `A document group named '${name}' already exists`,
+            })
+          } else {
+            throw error
+          }
+        }
       } else if (action === 'fetchEnabledDocGroups') {
         const documents = await fetchEnabledDocGroups(courseName)
         res.status(200).json({ success: true, documents })

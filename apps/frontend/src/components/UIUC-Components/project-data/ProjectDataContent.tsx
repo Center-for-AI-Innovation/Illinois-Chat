@@ -6,6 +6,7 @@ import { Separator } from '@/components/shadcn/ui/separator'
 import { type CourseMetadata } from '~/types/courseMetadata'
 import UploadNotification from '../UploadNotification'
 import { useUploadNotifications } from '~/hooks/useUploadNotifications'
+import { DocGroupsTable } from '../DocGroupsTable'
 import { DocumentUploadSection } from './DocumentUploadSection'
 import {
   IntegrationsLayoutToggle,
@@ -14,9 +15,8 @@ import {
 } from './IntegrationsSection'
 import { PROJECT_DATA_SECTIONS } from './project-data.sections'
 
-// Page shell: header plus the four section headings. Only the upload body
-// exists so far; integrations, document groups and project files follow in the
-// next pages of the stack.
+// Page shell: header plus the four section headings. Project files follows in
+// the next page of the stack.
 export function ProjectDataContent({
   projectName,
   courseMetadata,
@@ -50,6 +50,7 @@ export function ProjectDataContent({
         queryClient={queryClient}
       />
     ),
+    'document-groups': <DocGroupsTable course_name={projectName} />,
   }
 
   const sectionActions: Partial<Record<string, ReactNode>> = {

@@ -121,7 +121,7 @@ describe('docGroupsQueries hooks', () => {
     })
   })
 
-  it('useCreateDocumentGroup optimistically adds group and updates documents', async () => {
+  it('useCreateDocumentGroup optimistically adds an empty group and leaves documents alone', async () => {
     const deferred = createDeferred<Response>()
     vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(deferred.promise as any)
 
@@ -143,7 +143,7 @@ describe('docGroupsQueries hooks', () => {
     queryClient.setQueryData(['documents', courseName, page], docsState)
 
     const { result } = renderHook(
-      () => useCreateDocumentGroup(courseName, queryClient, page),
+      () => useCreateDocumentGroup(courseName, queryClient),
       { wrapper: Wrapper },
     )
 
@@ -153,17 +153,16 @@ describe('docGroupsQueries hooks', () => {
       expect(queryClient.getQueryData(['documentGroups', courseName])).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ name: 'g1' }),
-          expect.objectContaining({ name: 'g2', enabled: true }),
+          expect.objectContaining({
+            name: 'g2',
+            enabled: true,
+            doc_count: 0,
+          }),
         ]),
       ),
     )
-    await waitFor(() =>
-      expect(queryClient.getQueryData(['documents', courseName, page])).toEqual(
-        {
-          final_docs: [{ ...record, doc_groups: ['g2'] }],
-          total_count: 1,
-        },
-      ),
+    expect(queryClient.getQueryData(['documents', courseName, page])).toEqual(
+      docsState,
     )
 
     deferred.resolve(
@@ -197,7 +196,7 @@ describe('docGroupsQueries hooks', () => {
     queryClient.setQueryData(['documents', courseName, page], docsState)
 
     const { result } = renderHook(
-      () => useCreateDocumentGroup(courseName, queryClient, page),
+      () => useCreateDocumentGroup(courseName, queryClient),
       { wrapper: Wrapper },
     )
 

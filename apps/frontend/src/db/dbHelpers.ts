@@ -150,6 +150,60 @@ export async function removeDocGroup(
   }
 }
 
+export class DuplicateDocGroupError extends Error {
+  constructor(name: string) {
+    super(`Document group '${name}' already exists`)
+    this.name = 'DuplicateDocGroupError'
+  }
+}
+
+/**
+ * Create an empty document group. Names are unique per project ignoring case:
+ * the pre-check covers differently-cased names, and the exact-case unique index
+ * (`doc_groups_name_course_unique`) covers two racing requests with the same
+ * name. Both surface as DuplicateDocGroupError.
+ */
+export async function createDocGroup(courseName: string, name: string) {
+  const db = await connectionManager.getDocumentsDb(courseName)
+  const existing = await db
+    .select({ id: docGroups.id })
+    .from(docGroups)
+    .where(
+      and(
+        eq(docGroups.course_name, courseName),
+        sql`lower(${docGroups.name}) = lower(${name})`,
+      ),
+    )
+    .limit(1)
+  if (existing.length > 0) {
+    throw new DuplicateDocGroupError(name)
+  }
+
+  try {
+    const [row] = await db
+      .insert(docGroups)
+      .values({
+        name,
+        course_name: courseName,
+        enabled: true,
+        doc_count: 0,
+      })
+      .returning({
+        id: docGroups.id,
+        name: docGroups.name,
+        enabled: docGroups.enabled,
+        doc_count: docGroups.doc_count,
+      })
+    return row
+  } catch (error) {
+    if ((error as { code?: string })?.code === '23505') {
+      throw new DuplicateDocGroupError(name)
+    }
+    console.error('Error in createDocGroup:', error)
+    throw error
+  }
+}
+
 export async function updateDocGroupStatus(
   courseName: string,
   docGroup: string,

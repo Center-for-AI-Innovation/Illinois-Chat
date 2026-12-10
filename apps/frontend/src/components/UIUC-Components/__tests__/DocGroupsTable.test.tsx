@@ -18,6 +18,14 @@ vi.mock('@/hooks/queries/useUpdateDocGroup', () => ({
   useUpdateDocGroup: hooks.useUpdateDocGroup,
 }))
 
+vi.mock('~/hooks/queries/useCreateDocumentGroup', () => ({
+  useCreateDocumentGroup: () => ({
+    mutate: vi.fn(),
+    reset: vi.fn(),
+    isPending: false,
+  }),
+}))
+
 describe('DocGroupsTable', () => {
   it('filters document groups by search and toggles enabled via mutation', async () => {
     const groups = [
@@ -71,5 +79,34 @@ describe('DocGroupsTable', () => {
       target: { value: 'zzz' },
     })
     expect(screen.getByText('No document groups found')).toBeInTheDocument()
+  })
+
+  it('filters ignoring case and has no row menu or delete control', () => {
+    vi.mocked(hooks.useUpdateDocGroup).mockReturnValue({
+      mutate: vi.fn(),
+    } as any)
+    vi.mocked(hooks.useFetchDocumentGroups).mockReturnValue({
+      data: [
+        { name: 'Week 1', doc_count: 2, enabled: true },
+        { name: 'Final Review', doc_count: 5, enabled: false },
+      ],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as any)
+    renderWithProviders(<DocGroupsTable course_name="CS101" />)
+
+    fireEvent.change(screen.getByPlaceholderText('Search by Document Group'), {
+      target: { value: 'WEEK' },
+    })
+    expect(screen.getByText('Week 1')).toBeInTheDocument()
+    expect(screen.queryByText('Final Review')).toBeNull()
+
+    const row = screen.getByText('Week 1').closest('tr') as HTMLElement
+    expect(within(row).queryAllByRole('button')).toHaveLength(0)
+    expect(within(row).getAllByRole('cell')).toHaveLength(3)
+    expect(
+      screen.getByRole('button', { name: /new group/i }),
+    ).toBeInTheDocument()
   })
 })
