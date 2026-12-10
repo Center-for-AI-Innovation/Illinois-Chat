@@ -55,10 +55,7 @@ function Section({
   )
 }
 
-// Loading placeholders mirror the final layout (a card per provider, in the
-// same grid, at the height of a collapsed card) so the content above a
-// section heading keeps about the same height when the data arrives and the
-// one-shot scroll to the URL hash lands where it should.
+// Placeholders match the loaded height so the hash scroll lands correctly.
 function SectionSkeleton({ id }: { id: string }) {
   if (id === 'default-model') {
     return <Skeleton className="h-40 w-full rounded-xl" />
@@ -114,8 +111,6 @@ export function AIModelsContent({
 }) {
   const { llmProviders, isLoading, isError } = settings
 
-  // Arriving on a section link: scroll once, when the data has loaded and the
-  // content above the heading has its final height.
   useScrollToHashWhenReady(!isLoading)
 
   const body = (id: string) => {

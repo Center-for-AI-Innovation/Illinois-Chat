@@ -80,8 +80,7 @@ button:disabled {
   cursor: default;
 }
 
-/* Admin pages have no #main-content and ship their own skip link
-   (AdminLayout), so hide the app-level one there. */
+/* Admin pages ship their own skip link. */
 html[data-admin-layout] .app-skip-nav {
   display: none;
 }
