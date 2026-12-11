@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.12.*"
 resolution-markers = [
     "python_full_version >= '3.12.4'",
@@ -97,7 +97,7 @@ requires-dist = [
     { name = "beautifulsoup4", specifier = "==4.12.2" },
     { name = "boto3", specifier = "==1.36.20" },
     { name = "brotli", specifier = ">=1.2.1" },
-    { name = "canvasapi", specifier = "==3.2.0" },
+    { name = "canvasapi", specifier = "==3.6.0" },
     { name = "cryptography", specifier = "==50.0.2" },
     { name = "docx2txt", specifier = "==0.8" },
     { name = "flask", specifier = "==3.1.0" },
@@ -406,14 +406,17 @@ wheels = [
 
 [[package]]
 name = "canvasapi"
-version = "3.2.0"
+version = "3.6.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "arrow" },
     { name = "pytz" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2a/68/316c1778181b175a1cf139c20f795da0f4164e7da9ef31d8f3652c182358/canvasapi-3.2.0.tar.gz", hash = "sha256:7cf97ad1ddc860e250c3453e229897ed1273095ad061c34baf651bf1b0e5a9c7", size = 87042, upload-time = "2023-05-25T14:45:54.522Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3e/19/a8b783fad00354102a9ec48a2d20f915e79aed3efe98c87f0c1e7124f049/canvasapi-3.6.0.tar.gz", hash = "sha256:484d9f33ad015e9e238bce25ca3fd40b30af1b6932aca0de2d90352cd6711b1c", size = 158116, upload-time = "2026-04-16T04:35:02.106Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6d/62/029a877a27e829629216d37e5768884d0eaea2179ffe2ff04e26360cc650/canvasapi-3.6.0-py3-none-any.whl", hash = "sha256:18cdf71e040a6889e7a36e132e2ac592383e15cc28c42d49db4371a36ef605ff", size = 116758, upload-time = "2026-04-16T04:35:01.055Z" },
+]
 
 [[package]]
 name = "certifi"
