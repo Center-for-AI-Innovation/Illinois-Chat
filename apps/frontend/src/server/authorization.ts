@@ -96,6 +96,52 @@ export function isCourseRegularUser(
 }
 
 // Middleware for course-based access control
+/**
+ * Guard for write actions inside a handler wrapped with the `'any'` access
+ * level. That wrapper skips `withAuth` on public projects, so `req.user` can
+ * be missing even with a valid token; this resolves it the same way `withAuth`
+ * does (which answers 401 itself when there is no valid token), then allows
+ * only the project owner, a project admin or a platform super admin.
+ * `forbiddenMessage` is the 403 body text, so each caller words its own.
+ *
+ * Returns true only when the caller may go on. On false the response has
+ * already been sent, so the handler must return immediately.
+ */
+export async function requireCourseOwnerOrAdmin(
+  req: AuthenticatedRequest,
+  res: NextApiResponse,
+  courseName: string,
+  forbiddenMessage: string,
+): Promise<boolean> {
+  if (!req.user) {
+    let authenticated = false
+    await withAuth(async () => {
+      authenticated = true
+    })(req, res)
+    if (!authenticated) return false
+  }
+  if (!req.user?.email) {
+    res.status(401).json({ success: false, error: 'Authentication required' })
+    return false
+  }
+  const meta = await getCourseMetadata(courseName)
+  // The route wrapper already 404s a missing project; this covers metadata
+  // disappearing between the two reads.
+  if (!meta) {
+    res.status(404).json({ success: false, error: 'Project not found' })
+    return false
+  }
+  const allowed =
+    isCourseOwner(req.user, meta) ||
+    isCourseAdmin(req.user, meta) ||
+    (await isSuperAdminAsync(req.user.email))
+  if (!allowed) {
+    res.status(403).json({ success: false, error: forbiddenMessage })
+    return false
+  }
+  return true
+}
+
 export function withCourseAccess(courseName: string) {
   return function (
     handler: (
@@ -400,7 +446,7 @@ export function withCourseAccessFromRequest(
           // Determine required access for this HTTP method
           const method = (req.method || 'GET').toUpperCase() as Method
           const requiredLevel: AccessLevel =
-            typeof access === 'string' ? access : access[method] ?? 'any'
+            typeof access === 'string' ? access : (access[method] ?? 'any')
 
           // Check access. The super-admin bypass is gated on the tier: at
           // 'owner' the stored owner check is the only way through.

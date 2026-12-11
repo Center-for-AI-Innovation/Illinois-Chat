@@ -7,6 +7,7 @@ import { type CourseMetadata } from '~/types/courseMetadata'
 import UploadNotification from '../UploadNotification'
 import { useUploadNotifications } from '~/hooks/useUploadNotifications'
 import { DocGroupsTable } from '../DocGroupsTable'
+import { ProjectFilesTable } from '../ProjectFilesTable'
 import { DocumentUploadSection } from './DocumentUploadSection'
 import {
   IntegrationsLayoutToggle,
@@ -15,8 +16,7 @@ import {
 } from './IntegrationsSection'
 import { PROJECT_DATA_SECTIONS } from './project-data.sections'
 
-// Page shell: header plus the four section headings. Project files follows in
-// the next page of the stack.
+// Page shell: header plus the four sections.
 export function ProjectDataContent({
   projectName,
   courseMetadata,
@@ -31,6 +31,8 @@ export function ProjectDataContent({
   // Local only: the choice is not persisted.
   const [integrationsLayout, setIntegrationsLayout] =
     useState<IntegrationsLayout>('gallery')
+  const [filesTab, setFilesTab] = useState('success')
+  const [failedCount, setFailedCount] = useState(0)
 
   const sectionBodies: Partial<Record<string, ReactNode>> = {
     'document-upload': (
@@ -51,6 +53,15 @@ export function ProjectDataContent({
       />
     ),
     'document-groups': <DocGroupsTable course_name={projectName} />,
+    'project-files': (
+      <ProjectFilesTable
+        course_name={projectName}
+        tabValue={filesTab}
+        onTabChange={setFilesTab}
+        failedCount={failedCount}
+        setFailedCount={setFailedCount}
+      />
+    ),
   }
 
   const sectionActions: Partial<Record<string, ReactNode>> = {

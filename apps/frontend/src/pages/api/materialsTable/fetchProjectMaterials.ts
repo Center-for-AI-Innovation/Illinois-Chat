@@ -92,6 +92,7 @@ async function fetchDocuments(req: AuthenticatedRequest, res: NextApiResponse) {
       readable_filename: documents.readable_filename,
       s3_path: documents.s3_path,
       url: documents.url,
+      base_url: documents.base_url,
       created_at: documents.created_at,
       doc_groups: sql`array_remove(array_agg(${docGroups.name}), null)`,
     }

@@ -5,10 +5,11 @@ import {
   type DocumentGroup,
 } from '~/types/courseMaterials'
 
+type DocumentsPage = { final_docs: CourseDocument[]; total_count: number }
+
 export function useAppendToDocGroup(
   course_name: string,
   queryClient: QueryClient,
-  page: number,
 ) {
   // USAGE:
   // removeFromDocGroup (course_name) -mutate(f
@@ -57,7 +58,6 @@ export function useAppendToDocGroup(
       queryClient.setQueryData(
         ['documentGroups', course_name],
         (old: DocumentGroup[] | undefined) => {
-          console.log('old doc groups: ', old)
           // Perform the optimistic update
           const updatedDocumentGroups = old?.map((docGroup) => {
             if (docGroup.name === appendedGroup) {
@@ -69,33 +69,28 @@ export function useAppendToDocGroup(
         },
       )
 
-      const previousDocuments = queryClient.getQueryData([
-        'documents',
-        course_name,
-        page,
-      ])
-      queryClient.setQueryData(
-        ['documents', course_name, page],
-        (
-          old:
-            | { final_docs: CourseDocument[]; total_count: number }
-            | undefined,
-        ) => {
-          // Perform the optimistic update
-          if (!old) return
-
-          const updatedDocuments = old?.final_docs.map((doc) => {
-            if (doc.url === record.url || doc.s3_path === record.s3_path) {
-              return {
-                ...doc,
-                doc_groups: [...(doc.doc_groups || []), appendedGroup],
-              }
-            }
-            return doc
-          })
+      // Every cached page/filter/sort variant of the documents query, so the
+      // chips change on the table the user is looking at right away.
+      const previousDocuments = queryClient.getQueriesData<DocumentsPage>({
+        queryKey: ['documents', course_name],
+      })
+      queryClient.setQueriesData<DocumentsPage>(
+        { queryKey: ['documents', course_name] },
+        (old) => {
+          if (!old?.final_docs) return old
           return {
             ...old,
-            final_docs: updatedDocuments,
+            final_docs: old.final_docs.map((doc) => {
+              if (doc.url === record.url || doc.s3_path === record.s3_path) {
+                return {
+                  ...doc,
+                  doc_groups: (doc.doc_groups || []).includes(appendedGroup)
+                    ? doc.doc_groups
+                    : [...(doc.doc_groups || []), appendedGroup],
+                }
+              }
+              return doc
+            }),
           }
         },
       )
@@ -108,10 +103,9 @@ export function useAppendToDocGroup(
         context?.previousDocumentGroups,
       )
 
-      queryClient.setQueryData(
-        ['documents', course_name, page],
-        context?.previousDocuments,
-      )
+      for (const [key, data] of context?.previousDocuments ?? []) {
+        queryClient.setQueryData(key, data)
+      }
     },
     onSettled: () => {
       // Refetch after mutation or error

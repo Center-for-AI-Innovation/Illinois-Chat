@@ -1,4 +1,3 @@
-import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react'
 import { Button } from '@/components/shadcn/ui/button'
 
 interface TablePaginationFooterProps {
@@ -6,19 +5,22 @@ interface TablePaginationFooterProps {
   totalRecords: number
   recordsPerPage: number
   onPageChange: (page: number) => void
+  /** Appends "(filtered)" to the caption while a filter is active. */
+  filtered?: boolean
   className?: string
 }
 
 /**
  * A minimal page/prev/next footer for server- or client-paginated tables.
- * Shared by `ProjectFilesTable` and `N8nWorkflowsTable` — neither exposes a
- * records-per-page selector today, so this intentionally doesn't either.
+ * Used by `ProjectFilesTable`, which has no records-per-page selector, so
+ * this intentionally doesn't either.
  */
 export function TablePaginationFooter({
   page,
   totalRecords,
   recordsPerPage,
   onPageChange,
+  filtered = false,
   className,
 }: TablePaginationFooterProps) {
   const totalPages = Math.max(1, Math.ceil(totalRecords / recordsPerPage))
@@ -31,37 +33,31 @@ export function TablePaginationFooter({
 
   return (
     <div
-      className={`flex items-center justify-between gap-2 px-2 py-2 text-sm text-(--foreground) ${className ?? ''}`}
+      className={`text-muted-foreground flex items-center justify-between gap-2 py-2 text-sm ${className ?? ''}`}
     >
       <span aria-live="polite">
-        {totalRecords === 0 ? 'No records' : `${from}–${to} of ${totalRecords}`}
+        {totalRecords === 0
+          ? 'No records'
+          : `${from} - ${to} of ${totalRecords}${filtered ? ' (filtered)' : ''}`}
       </span>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-2">
         <Button
           type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Previous page"
+          variant="outline"
+          size="sm"
           disabled={currentPage <= 1}
           onClick={() => onPageChange(currentPage - 1)}
         >
-          <IconChevronLeft size={16} aria-hidden="true" />
+          Previous
         </Button>
-        <span className="min-w-12 text-center">
-          <span aria-hidden="true">
-            {currentPage} / {totalPages}
-          </span>
-          <span className="sr-only">{`Page ${currentPage} of ${totalPages}`}</span>
-        </span>
         <Button
           type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Next page"
+          variant="outline"
+          size="sm"
           disabled={currentPage >= totalPages}
           onClick={() => onPageChange(currentPage + 1)}
         >
-          <IconChevronRight size={16} aria-hidden="true" />
+          Next
         </Button>
       </div>
     </div>

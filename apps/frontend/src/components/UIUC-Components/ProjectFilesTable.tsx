@@ -13,6 +13,7 @@ import {
   IconX,
 } from '@tabler/icons-react'
 import axios from 'axios'
+import { cva } from 'class-variance-authority'
 import { createRef, useEffect, useRef, useState } from 'react'
 
 import { Badge } from '@/components/shadcn/ui/badge'
@@ -46,9 +47,8 @@ import {
 } from '@/components/shadcn/ui/tooltip'
 
 import { useMediaQuery } from '@/components/shadcn/hooks/use-media-query'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { montserrat_heading, montserrat_paragraph } from 'fonts'
-import { useRouter } from 'next/router'
 import {
   type CourseDocument,
   type DocumentGroup,
@@ -56,22 +56,26 @@ import {
 import { useAppendToDocGroup } from '@/hooks/queries/useAppendToDocGroup'
 import { useFetchDocumentGroups } from '@/hooks/queries/useFetchDocumentGroups'
 import { useDeleteFromDocGroup } from '@/hooks/queries/useDeleteFromDocGroup'
+import { useFetchProjectMaterials } from '@/hooks/queries/useFetchProjectMaterials'
+import { useFetchFailedDocuments } from '@/hooks/queries/useFetchFailedDocuments'
+import {
+  compactFilters,
+  PROJECT_FILES_PAGE_SIZE,
+  type ProjectFilesFilterKey,
+  type ProjectFilesFilters,
+} from '@/hooks/queries/projectFilesQuery'
+import { ProjectFilesFilterChips } from './project-data/ProjectFilesFilterChips'
 
-import { handleExport } from '~/utils/handleExport'
 import { fetchPresignedUrl } from '~/utils/apiUtils'
 import { showErrorToast, showToast } from '~/utils/toastUtils'
 import { DocGroupMultiSelect } from './DocGroupMultiSelect'
 import { LoadingSpinner } from './LoadingSpinner'
-import { showToastOnUpdate } from './MakeQueryAnalysisPage'
 import { TablePaginationFooter } from './TablePaginationFooter'
 import { SUPPORT_EMAIL } from '~/utils/app/const'
 
-const PAGE_SIZE = 100
+const PAGE_SIZE = PROJECT_FILES_PAGE_SIZE
 
-// The table refreshes on a slow interval (plus window-focus refetch and the
-// event-driven invalidations fired by the upload pollers); the refresh button
-// refetches immediately, which also restarts this countdown.
-const TABLE_REFRESH_INTERVAL_MS = 5 * 60_000
+type DocumentsPage = { final_docs: CourseDocument[]; total_count: number }
 
 /*
  * react-query hands back freshly constructed objects on every refetch, so
@@ -95,19 +99,20 @@ interface SortStatus {
   direction: SortDirection
 }
 
-/*
- * This table is drawn as a full grid. The shared shadcn <Table> only draws row
- * separators, so the vertical dividers and the `--table-border` color are
- * applied here rather than in `table.tsx`, which every other table in the app
- * also renders.
- */
-const TABLE_GRID_CLASSES = [
-  '[&_tr]:border-(--table-border)',
-  '[&_th]:border-(--table-border)',
-  '[&_td]:border-(--table-border)',
-  '[&_th:not(:last-child)]:border-r',
-  '[&_td:not(:last-child)]:border-r',
-].join(' ')
+const toggleVariants = cva(
+  'inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dashboard-button)',
+  {
+    variants: {
+      active: {
+        true: 'bg-secondary text-secondary-foreground ring-1 ring-border',
+        false: 'text-foreground hover:bg-muted',
+      },
+    },
+  },
+)
+
+// Row separators only, like the Document Groups table above it.
+const TABLE_GRID_CLASSES = '[&_tr]:border-border'
 
 function SortableColumnHeader({
   label,
@@ -124,7 +129,7 @@ function SortableColumnHeader({
   return (
     <button
       type="button"
-      className="flex items-center gap-1 font-medium"
+      className="flex items-center gap-1 text-left font-medium"
       onClick={() =>
         onSortStatusChange({
           columnAccessor: accessor,
@@ -156,19 +161,17 @@ function FilterPopover({
   label,
   placeholder,
   columnKey,
-  filterKey,
-  filterValue,
+  filters,
   onFilterChange,
 }: {
   label: string
   placeholder: string
-  columnKey: string
-  filterKey: string
-  filterValue: string
-  onFilterChange: (key: string, value: string) => void
+  columnKey: ProjectFilesFilterKey
+  filters: ProjectFilesFilters
+  onFilterChange: (key: ProjectFilesFilterKey, value: string) => void
 }) {
-  const isActive = filterKey === columnKey
-  const hasValue = isActive && filterValue !== ''
+  const filterValue = filters[columnKey] ?? ''
+  const hasValue = filterValue !== ''
   // The trigger is this column's only filter control, so it takes the
   // "Filter by ..." name; the input inside the popover keeps the plain
   // column label.
@@ -179,10 +182,10 @@ function FilterPopover({
           <button
             type="button"
             aria-label={`Filter by ${label}`}
-            className={`rounded border p-1 transition-colors ${
+            className={`rounded p-0.5 transition-colors ${
               hasValue
-                ? 'border-(--dashboard-button) text-(--dashboard-button)'
-                : 'border-(--table-border) text-(--foreground-faded) hover:text-(--foreground)'
+                ? 'text-(--dashboard-button)'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           />
         }
@@ -190,11 +193,12 @@ function FilterPopover({
         <IconFilter size={14} aria-hidden="true" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 gap-2 p-2">
+        <p className="text-sm font-medium">Filter by {label}</p>
         <div className="relative">
           <Input
             aria-label={label}
             placeholder={placeholder}
-            value={isActive ? filterValue : ''}
+            value={filterValue}
             onChange={(e) => onFilterChange(columnKey, e.target.value)}
             className="h-8 pr-7 text-xs"
           />
@@ -209,6 +213,9 @@ function FilterPopover({
             </button>
           )}
         </div>
+        <p className="text-muted-foreground text-xs">
+          Shows rows whose {label} contains this text.
+        </p>
       </PopoverContent>
     </Popover>
   )
@@ -229,8 +236,13 @@ export function ProjectFilesTable({
 }) {
   const queryClient = useQueryClient()
   const [selectedRecords, setSelectedRecords] = useState<CourseDocument[]>([])
-  const [filterKey, setFilterKey] = useState<string>('')
-  const [filterValue, setFilterValue] = useState<string>('')
+  // Each tab keeps its own filters, so switching tabs does not carry one
+  // tab's filter over to the other.
+  const [tabFilters, setTabFilters] = useState<
+    Record<'success' | 'failed', ProjectFilesFilters>
+  >({ success: {}, failed: {} })
+  const activeTab = tabValue === 'failed' ? 'failed' : 'success'
+  const filters = tabFilters[activeTab]
   const [modalOpened, setModalOpened] = useState(false)
   const [recordsToDelete, setRecordsToDelete] = useState<CourseDocument[]>([])
   const [page, setPage] = useState(1)
@@ -244,31 +256,36 @@ export function ProjectFilesTable({
   const isBetweenSmallAndMediumScreen = useMediaQuery('(max-width: 878px)')
   const [showMultiSelect, setShowMultiSelect] = useState(false)
   const [isDeletingDocuments, setIsDeletingDocuments] = useState(false)
-  const [exportModalOpened, setExportModalOpened] = useState(false)
   const [showDeleteButton, setShowDeleteButton] = useState(false)
   const [selectedCount, setSelectedCount] = useState(0)
   const [copiedError, setCopiedError] = useState(false)
-  const router = useRouter()
-
-  const getCurrentPageName = () => {
-    return router.asPath.slice(1).split('/')[0] as string
-  }
   const openModel = (open: boolean, error = '') => {
     setErrorModalOpened(open)
     setCurrentError(error)
   }
 
-  const handleFilterChange = (key: string, value: string) => {
-    setFilterKey(key)
-    setFilterValue(value)
+  const handleFilterChange = (key: ProjectFilesFilterKey, value: string) => {
+    setTabFilters((prev) => ({
+      ...prev,
+      [activeTab]: compactFilters({ ...prev[activeTab], [key]: value }),
+    }))
+    setPage(1)
+  }
+  const clearFilters = () => {
+    setTabFilters((prev) => ({ ...prev, [activeTab]: {} }))
+    setPage(1)
+  }
+  const handleTabChange = (value: string) => {
+    setPage(1)
+    onTabChange(value)
+  }
+  const handleSortChange = (next: SortStatus) => {
+    setSortStatus(next)
+    setPage(1)
   }
 
-  const appendToDocGroup = useAppendToDocGroup(course_name, queryClient, page)
-  const removeFromDocGroup = useDeleteFromDocGroup(
-    course_name,
-    queryClient,
-    page,
-  )
+  const appendToDocGroup = useAppendToDocGroup(course_name, queryClient)
+  const removeFromDocGroup = useDeleteFromDocGroup(course_name, queryClient)
 
   // State to track overflow status of error column in each row of failed documents
   const [overflowStates, setOverflowStates] = useState<{
@@ -288,62 +305,45 @@ export function ProjectFilesTable({
     isLoading: isLoadingDocuments,
     isError: isErrorDocuments,
     refetch: refetchDocuments,
-  } = useQuery({
-    refetchInterval: TABLE_REFRESH_INTERVAL_MS,
-    queryKey: [
-      'documents',
-      course_name,
-      page,
-      filterKey,
-      filterValue,
-      sortStatus.columnAccessor,
-      sortStatus.direction,
-    ],
-    queryFn: async () => {
-      const from = (page - 1) * PAGE_SIZE
-      const to = from + PAGE_SIZE - 1
-
-      const response = await fetch(
-        `/api/materialsTable/fetchProjectMaterials?from=${from}&to=${to}&course_name=${course_name}&filter_key=${filterKey}&filter_value=${filterValue}&sort_column=${sortStatus.columnAccessor}&sort_direction=${sortStatus.direction}`,
-      )
-      if (!response.ok) {
-        throw new Error('Failed to fetch document groups')
-      }
-
-      const data = await response.json()
-      return data
-    },
+  } = useFetchProjectMaterials({
+    course_name,
+    page: tabValue === 'failed' ? 1 : page,
+    filters: tabFilters.success,
+    sortColumn: sortStatus.columnAccessor,
+    sortDirection: sortStatus.direction,
   })
 
   const {
     data: failedDocuments,
     isLoading: isLoadingFailedDocuments,
     refetch: refetchFailedDocuments,
-  } = useQuery({
-    refetchInterval: TABLE_REFRESH_INTERVAL_MS,
-    queryKey: [
-      'failedDocuments',
-      course_name,
-      page,
-      filterKey,
-      filterValue,
-      sortStatus.columnAccessor,
-      sortStatus.direction,
-    ],
-    queryFn: async () => {
-      const from = (page - 1) * PAGE_SIZE
-      const to = from + PAGE_SIZE - 1
-      const response = await fetch(
-        `/api/materialsTable/fetchFailedDocuments?from=${from}&to=${to}&course_name=${course_name}&filter_key=${filterKey}&filter_value=${filterValue}&sort_column=${sortStatus.columnAccessor}&sort_direction=${sortStatus.direction}`,
-      )
-      if (!response.ok) {
-        throw new Error('Failed to fetch failed documents')
-      }
-      const failedDocumentsResponse = await response.json()
-      setFailedCount(failedDocumentsResponse.recent_fail_count)
-      return failedDocumentsResponse
-    },
+  } = useFetchFailedDocuments({
+    course_name,
+    page: tabValue === 'failed' ? page : 1,
+    filters: tabFilters.failed,
+    sortColumn: sortStatus.columnAccessor,
+    sortDirection: sortStatus.direction,
   })
+
+  const recentFailCount = failedDocuments?.recent_fail_count
+  useEffect(() => {
+    if (recentFailCount !== undefined) setFailedCount(recentFailCount)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recentFailCount])
+
+  // The inactive tab's list stays on page 1 (its badge/count still loads), so
+  // paging one tab never fires requests at an offset the other tab lacks.
+
+  // When the active tab's total shrinks (a delete empties the last page, or the
+  // data refreshes), pull the real page back so the rows, the caption and the
+  // badge cannot disagree. Skipped until the tab's data has arrived.
+  const activeTotal = (tabValue === 'failed' ? failedDocuments : documents)
+    ?.total_count
+  useEffect(() => {
+    if (activeTotal === undefined) return
+    const lastPage = Math.max(1, Math.ceil(activeTotal / PAGE_SIZE))
+    setPage((current) => (current > lastPage ? lastPage : current))
+  }, [activeTotal, tabValue])
 
   const {
     data: documentGroups,
@@ -459,20 +459,20 @@ export function ProjectFilesTable({
       console.debug('in onMutate')
       await queryClient.cancelQueries({ queryKey: ['documents', course_name] })
 
-      const previousDocuments = queryClient.getQueryData<CourseDocument[]>([
-        'documents',
-        course_name,
-      ])
+      const previousDocuments = queryClient.getQueriesData<DocumentsPage>({
+        queryKey: ['documents', course_name],
+      })
 
       const previousDocumentGroups = queryClient.getQueryData([
         'documentGroups',
         course_name,
       ])
 
-      queryClient.setQueryData<CourseDocument[]>(
-        ['documents', course_name],
-        (old = []) => {
-          return old.filter(
+      queryClient.setQueriesData<DocumentsPage>(
+        { queryKey: ['documents', course_name] },
+        (old) => {
+          if (!old?.final_docs) return old
+          const final_docs = old.final_docs.filter(
             (doc) =>
               !recordsToDelete.find(
                 (record) =>
@@ -480,6 +480,14 @@ export function ProjectFilesTable({
                   (record.url && record.url === doc.url),
               ),
           )
+          return {
+            ...old,
+            final_docs,
+            total_count: Math.max(
+              0,
+              old.total_count - (old.final_docs.length - final_docs.length),
+            ),
+          }
         },
       )
 
@@ -506,11 +514,8 @@ export function ProjectFilesTable({
     },
     onError: (err, variables, context) => {
       console.debug('Error deleting documents:', err)
-      if (context?.previousDocuments) {
-        queryClient.setQueryData(
-          ['documents', course_name],
-          context.previousDocuments,
-        )
+      for (const [key, data] of context?.previousDocuments ?? []) {
+        queryClient.setQueryData(key, data)
       }
 
       if (context?.previousDocumentGroups) {
@@ -622,44 +627,40 @@ export function ProjectFilesTable({
       }))
     : []
 
-  const fileNameWidth = isSmallScreen ? '35%' : '20%'
-  const urlWidth = isBetweenSmallAndMediumScreen ? '12%' : '14%'
-  const startingUrlWidth = isBetweenSmallAndMediumScreen ? '11%' : '14%'
+  const fileNameWidth = '20%'
+  const urlWidth = '16%'
+  const startingUrlWidth = '18%'
 
   return (
-    <div className="flex h-[80vh] flex-col">
-      {/* Fixed Header Section */}
+    <div className="flex flex-col gap-4">
       <div className="flex-none">
-        <div className="flex items-center justify-between px-4 pt-4 sm:px-6 md:px-8">
-          <div className="flex items-center md:space-x-4">
-            <button
-              onClick={() => onTabChange('success')}
-              className={`rounded-t-lg px-4 py-3 font-medium transition-colors duration-200 ${
-                tabValue === 'success'
-                  ? 'border border-(--table-border) bg-(--background) text-(--dashboard-foreground)'
-                  : 'border border-transparent bg-(--dashboard-background) text-(--foreground) hover:bg-(--dashboard-background-faded) hover:text-(--foreground)'
-              } ${montserrat_heading.variable} font-montserratHeading`}
-            >
-              Success
-            </button>
-
-            <div className="relative inline-flex">
+        <div className="flex items-center justify-end">
+          <div
+            role="group"
+            aria-label="Project files status"
+            className="mr-auto flex items-center gap-1"
+          >
+            {(['success', 'failed'] as const).map((value) => (
               <button
-                onClick={() => onTabChange('failed')}
-                className={`rounded-t-lg px-4 py-3 font-medium duration-200 ${
-                  tabValue === 'failed'
-                    ? 'border border-(--table-border) bg-(--background) text-(--dashboard-foreground)'
-                    : 'border border-transparent bg-(--dashboard-background) text-(--foreground) hover:bg-(--dashboard-background-faded) hover:text-(--foreground)'
-                } ${montserrat_heading.variable} font-montserratHeading`}
+                key={value}
+                type="button"
+                aria-pressed={tabValue === value}
+                onClick={() => handleTabChange(value)}
+                className={toggleVariants({
+                  active: tabValue === value,
+                })}
               >
-                Failed
+                {value === 'success' ? 'Success' : 'Failed'}
+                {value === 'failed' && failedCount > 0 && (
+                  <Badge
+                    variant="destructive"
+                    className="h-4 min-w-4 justify-center rounded-full px-1 text-[10px]"
+                  >
+                    {failedCount}
+                  </Badge>
+                )}
               </button>
-              {failedCount > 0 && (
-                <Badge className="absolute -top-1.5 -right-1.5 h-4 min-w-4 justify-center rounded-full bg-(--dashboard-button) px-1 text-[10px] text-(--dashboard-button-foreground)">
-                  {failedCount}
-                </Badge>
-              )}
-            </div>
+            ))}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -688,16 +689,7 @@ export function ProjectFilesTable({
                 this tab). Click to refresh now.
               </TooltipContent>
             </Tooltip>
-            {tabValue !== 'failed' && (
-              <Button
-                type="button"
-                variant="dashboard"
-                onClick={() => setExportModalOpened(true)}
-                className={`w-full border-0 bg-(--dashboard-button) px-4 py-2 text-xs text-(--dashboard-button-foreground) transition-colors duration-300 hover:bg-(--dashboard-button-hover) sm:w-auto sm:px-6 sm:py-3 ${montserrat_paragraph.variable} font-montserratParagraph focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dashboard-button)`}
-              >
-                Export
-              </Button>
-            )}
+            {/* Export is hidden on purpose; it needs a follow-up issue. */}
             {tabValue !== 'failed' && selectedRecords.length > 0 && (
               <div className="w-full bg-transparent sm:w-auto">
                 <div className="relative mb-2 flex w-full flex-col items-start gap-4 sm:flex-row sm:items-center">
@@ -740,36 +732,28 @@ export function ProjectFilesTable({
                         }
                         disabled={isLoadingDocumentGroups}
                         onChange={async (newSelectedGroupsFromDropdown) => {
-                          const currentDocumentsQueryKey = [
-                            'documents',
-                            course_name,
-                            page,
-                            filterKey,
-                            filterValue,
-                            sortStatus.columnAccessor,
-                            sortStatus.direction,
-                          ]
+                          const documentsQueryKey = ['documents', course_name]
                           const documentGroupsQueryKey = [
                             'documentGroups',
                             course_name,
                           ]
 
                           await queryClient.cancelQueries({
-                            queryKey: currentDocumentsQueryKey,
+                            queryKey: documentsQueryKey,
                           })
                           await queryClient.cancelQueries({
                             queryKey: documentGroupsQueryKey,
                           })
 
-                          const previousDocuments = queryClient.getQueryData(
-                            currentDocumentsQueryKey,
-                          )
+                          const previousDocuments = queryClient.getQueriesData({
+                            queryKey: documentsQueryKey,
+                          })
                           const previousDocGroups = queryClient.getQueryData(
                             documentGroupsQueryKey,
                           )
 
-                          queryClient.setQueryData(
-                            currentDocumentsQueryKey,
+                          queryClient.setQueriesData(
+                            { queryKey: documentsQueryKey },
                             (oldData: any) => {
                               if (!oldData || !oldData.final_docs)
                                 return oldData
@@ -879,11 +863,9 @@ export function ProjectFilesTable({
                               'Error updating document groups:',
                               error,
                             )
-                            if (previousDocuments)
-                              queryClient.setQueryData(
-                                currentDocumentsQueryKey,
-                                previousDocuments,
-                              )
+                            for (const [key, data] of previousDocuments) {
+                              queryClient.setQueryData(key, data)
+                            }
                             if (previousDocGroups)
                               queryClient.setQueryData(
                                 documentGroupsQueryKey,
@@ -891,7 +873,7 @@ export function ProjectFilesTable({
                               )
                           } finally {
                             queryClient.invalidateQueries({
-                              queryKey: currentDocumentsQueryKey,
+                              queryKey: documentsQueryKey,
                             })
                             queryClient.invalidateQueries({
                               queryKey: documentGroupsQueryKey,
@@ -953,14 +935,27 @@ export function ProjectFilesTable({
         </div>
       </div>
 
+      {Object.keys(filters).length > 0 && (
+        <div>
+          <ProjectFilesFilterChips
+            filters={filters}
+            onRemove={(key) => handleFilterChange(key, '')}
+            onClearAll={clearFilters}
+          />
+        </div>
+      )}
+
       {/* Main Table Container */}
-      <div className="project_files_table mt-2 flex h-[90%] flex-1 flex-col overflow-hidden pb-4">
-        <div className="flex-1 overflow-auto rounded-md border border-(--table-border)">
-          <Table aria-label="Project documents" className={TABLE_GRID_CLASSES}>
-            <TableHeader className="sticky top-0 z-10 bg-(--table-header-background)">
-              <TableRow>
+      <div className="project_files_table flex flex-col gap-3">
+        <div className="overflow-hidden">
+          <Table
+            aria-label="Project documents"
+            className={`table-fixed ${TABLE_GRID_CLASSES}`}
+          >
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
                 {tabValue !== 'failed' && (
-                  <TableHead className="w-10">
+                  <TableHead className="w-10 px-2">
                     <Checkbox
                       aria-label="Select all documents on this page"
                       checked={allSelectableChecked}
@@ -971,82 +966,95 @@ export function ProjectFilesTable({
                     />
                   </TableHead>
                 )}
-                <TableHead style={{ width: fileNameWidth }}>
-                  <div className="flex items-center justify-between gap-2">
+                <TableHead
+                  className="text-muted-foreground font-medium whitespace-normal"
+                  style={{ width: fileNameWidth }}
+                >
+                  <div className="flex items-center gap-1">
                     <SortableColumnHeader
                       label="File Name"
                       accessor="readable_filename"
                       sortStatus={sortStatus}
-                      onSortStatusChange={setSortStatus}
+                      onSortStatusChange={handleSortChange}
                     />
                     <FilterPopover
                       label="File Name"
                       placeholder="Search files..."
                       columnKey="readable_filename"
-                      filterKey={filterKey}
-                      filterValue={filterValue}
-                      onFilterChange={handleFilterChange}
-                    />
-                  </div>
-                </TableHead>
-                <TableHead style={{ width: urlWidth }}>
-                  <div className="flex items-center justify-between gap-2">
-                    <SortableColumnHeader
-                      label="URL"
-                      accessor="url"
-                      sortStatus={sortStatus}
-                      onSortStatusChange={setSortStatus}
-                    />
-                    <FilterPopover
-                      label="URL"
-                      placeholder="Search urls..."
-                      columnKey="url"
-                      filterKey={filterKey}
-                      filterValue={filterValue}
-                      onFilterChange={handleFilterChange}
-                    />
-                  </div>
-                </TableHead>
-                <TableHead style={{ width: startingUrlWidth }}>
-                  <div className="flex items-center justify-between gap-2">
-                    <SortableColumnHeader
-                      label="The Starting URL of Web Scraping"
-                      accessor="base_url"
-                      sortStatus={sortStatus}
-                      onSortStatusChange={setSortStatus}
-                    />
-                    <FilterPopover
-                      label="The Starting URL of Web Scraping"
-                      placeholder="Search urls..."
-                      columnKey="base_url"
-                      filterKey={filterKey}
-                      filterValue={filterValue}
+                      filters={filters}
                       onFilterChange={handleFilterChange}
                     />
                   </div>
                 </TableHead>
                 <TableHead
-                  style={{
-                    width: isBetweenSmallAndMediumScreen
-                      ? 80
-                      : isSmallScreen
-                        ? 60
-                        : 130,
-                  }}
+                  className="text-muted-foreground font-medium whitespace-normal"
+                  style={{ width: urlWidth }}
+                >
+                  <div className="flex items-center gap-1">
+                    <SortableColumnHeader
+                      label="URL"
+                      accessor="url"
+                      sortStatus={sortStatus}
+                      onSortStatusChange={handleSortChange}
+                    />
+                    <FilterPopover
+                      label="URL"
+                      placeholder="Search urls..."
+                      columnKey="url"
+                      filters={filters}
+                      onFilterChange={handleFilterChange}
+                    />
+                  </div>
+                </TableHead>
+                <TableHead
+                  className="text-muted-foreground font-medium whitespace-normal"
+                  style={{ width: startingUrlWidth }}
+                >
+                  <div className="flex items-center gap-1">
+                    <SortableColumnHeader
+                      label="Starting URL of Web Scraping"
+                      accessor="base_url"
+                      sortStatus={sortStatus}
+                      onSortStatusChange={handleSortChange}
+                    />
+                    <FilterPopover
+                      label="Starting URL"
+                      placeholder="Search urls..."
+                      columnKey="base_url"
+                      filters={filters}
+                      onFilterChange={handleFilterChange}
+                    />
+                  </div>
+                </TableHead>
+                <TableHead
+                  className="text-muted-foreground font-medium whitespace-normal"
+                  style={{ width: 120 }}
                 >
                   <SortableColumnHeader
-                    label="Date created"
+                    label="Date Created"
                     accessor="created_at"
                     sortStatus={sortStatus}
-                    onSortStatusChange={setSortStatus}
+                    onSortStatusChange={handleSortChange}
                   />
                 </TableHead>
                 {tabValue === 'failed' ? (
-                  <TableHead style={{ width: 200 }}>Error</TableHead>
+                  <TableHead
+                    className="text-muted-foreground font-medium whitespace-normal"
+                    style={{ width: 200 }}
+                  >
+                    Error
+                  </TableHead>
                 ) : (
                   <>
-                    <TableHead>Document Groups</TableHead>
-                    <TableHead style={{ width: 75 }}>Actions</TableHead>
+                    <TableHead className="text-muted-foreground w-[22%] font-medium whitespace-normal">
+                      Document Groups
+                    </TableHead>
+                    <TableHead
+                      className="text-muted-foreground font-medium whitespace-normal"
+                      style={{ width: 90 }}
+                    >
+                      Actions
+                    </TableHead>
                   </>
                 )}
               </TableRow>
@@ -1078,13 +1086,7 @@ export function ProjectFilesTable({
                   return (
                     <TableRow
                       key={record.id ?? record.s3_path ?? record.url ?? index}
-                      className={
-                        isSelected
-                          ? 'bg-(--dashboard-table-selected)'
-                          : index % 2 === 0
-                            ? 'bg-(--background)'
-                            : 'bg-(--background-faded)'
-                      }
+                      className={isSelected ? 'bg-muted' : undefined}
                     >
                       {tabValue !== 'failed' && (
                         <TableCell>
@@ -1111,7 +1113,9 @@ export function ProjectFilesTable({
                       </TableCell>
                       <TableCell className="break-words whitespace-normal">
                         {record.created_at
-                          ? new Date(record.created_at).toLocaleString()
+                          ? new Date(record.created_at).toLocaleDateString(
+                              'en-CA',
+                            )
                           : ''}
                       </TableCell>
                       {tabValue === 'failed' ? (
@@ -1171,7 +1175,7 @@ export function ProjectFilesTable({
                                 variant="ghost"
                                 size="icon-sm"
                                 aria-label="View document"
-                                className="text-green-600 hover:text-green-700"
+                                className="text-muted-foreground hover:text-foreground"
                                 onClick={async () => {
                                   let urlToOpen: string | null | undefined =
                                     record.url
@@ -1195,7 +1199,7 @@ export function ProjectFilesTable({
                                 variant="ghost"
                                 size="icon-sm"
                                 aria-label="Delete document"
-                                className="text-red-600 hover:text-red-700"
+                                className="text-muted-foreground hover:text-destructive"
                                 onClick={() => {
                                   setRecordsToDelete([record])
                                   setModalOpened(true)
@@ -1219,6 +1223,7 @@ export function ProjectFilesTable({
           totalRecords={totalRecords}
           recordsPerPage={PAGE_SIZE}
           onPageChange={setPage}
+          filtered={Object.keys(filters).length > 0}
         />
 
         <Dialog open={modalOpened} onOpenChange={setModalOpened}>
@@ -1319,42 +1324,6 @@ export function ProjectFilesTable({
             </div>
           </DialogContent>
         </Dialog>
-
-        <Dialog open={exportModalOpened} onOpenChange={setExportModalOpened}>
-          <DialogContent className="bg-(--modal) text-(--modal-text)">
-            <DialogHeader>
-              <DialogTitle className="text-(--modal-text)">
-                Please confirm your action
-              </DialogTitle>
-            </DialogHeader>
-            <p className="text-sm text-(--modal-text)">
-              Are you sure you want to export all the documents and embeddings?
-            </p>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                className="bg-transparent text-(--dashboard-button-foreground) hover:bg-(--dashboard-button-hover)"
-                onClick={() => setExportModalOpened(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                variant="dashboard"
-                onClick={async () => {
-                  setExportModalOpened(false)
-                  const result = await handleExport(getCurrentPageName())
-                  if (result && result.message) {
-                    showToastOnUpdate(false, false, result.message)
-                  }
-                }}
-              >
-                Export
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
       </div>
     </div>
   )
@@ -1368,8 +1337,10 @@ function ErrorStateForProjectFilesTable() {
           <TableRow>
             <TableHead>Name</TableHead>
             <TableHead>URL</TableHead>
-            <TableHead>The Starting URL of Web Scraping</TableHead>
-            <TableHead>Document Groups</TableHead>
+            <TableHead>Starting URL of Web Scraping</TableHead>
+            <TableHead className="text-muted-foreground w-[22%] font-medium whitespace-normal">
+              Document Groups
+            </TableHead>
             <TableHead>Actions</TableHead>
           </TableRow>
         </TableHeader>
