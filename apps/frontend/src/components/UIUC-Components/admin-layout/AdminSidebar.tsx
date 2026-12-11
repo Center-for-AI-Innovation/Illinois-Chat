@@ -12,6 +12,14 @@ import {
   CollapsibleTrigger,
 } from '@/components/shadcn/ui/collapsible'
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/shadcn/ui/dropdown-menu'
+import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -27,6 +35,11 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from '@/components/shadcn/ui/sidebar'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/shadcn/ui/tooltip'
 import {
   ToggleGroup,
   ToggleGroupItem,
@@ -67,13 +80,16 @@ function PageItem({
   courseName,
   activePath,
   hash,
+  collapsed,
 }: {
   page: AdminPage
   courseName: string
   activePath: string
   hash: string
+  collapsed: boolean
 }) {
   const router = useRouter()
+  const [menuOpen, setMenuOpen] = useState(false)
   const { isMobile, setOpenMobile } = useSidebar()
   const href = `/${courseName}/${page.path}`
   const isCurrent = activePath === page.path
@@ -95,6 +111,7 @@ function PageItem({
     return (
       <SidebarMenuItem>
         <SidebarMenuButton
+          tooltip={page.title}
           isActive={isCurrent}
           onClick={onClick}
           render={
@@ -104,6 +121,40 @@ function PageItem({
           <Icon aria-hidden="true" />
           <span>{page.title}</span>
         </SidebarMenuButton>
+      </SidebarMenuItem>
+    )
+  }
+
+  // In the rail there is no room for the section list: a click opens a
+  // flyout with the sections instead of navigating. Hover only shows the
+  // page-name tooltip, which is hidden while the flyout is open.
+  if (collapsed) {
+    return (
+      <SidebarMenuItem>
+        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+          <SidebarMenuButton
+            tooltip={{ children: page.title, hidden: menuOpen }}
+            isActive={isCurrent}
+            aria-current={isCurrent ? 'page' : undefined}
+            render={<DropdownMenuTrigger />}
+          >
+            <Icon aria-hidden="true" />
+            <span>{page.title}</span>
+          </SidebarMenuButton>
+          <DropdownMenuContent side="right" align="start">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{page.title}</DropdownMenuLabel>
+              {page.sections.map((section) => (
+                <DropdownMenuItem
+                  key={section.id}
+                  render={<Link href={`${href}#${section.id}`} />}
+                >
+                  {section.title}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </SidebarMenuItem>
     )
   }
@@ -165,8 +216,34 @@ const THEME_OPTIONS = [
   { value: 'system', label: 'Default', icon: Monitor },
 ] as const
 
-function ThemeSwitcher() {
+function ThemeSwitcher({ collapsed }: { collapsed: boolean }) {
   const { theme, setTheme } = useTheme()
+
+  if (collapsed) {
+    // The rail has room for one icon: show the current theme, and cycle to
+    // the next one on each click.
+    const index = Math.max(
+      THEME_OPTIONS.findIndex((option) => option.value === theme),
+      0,
+    )
+    const current = THEME_OPTIONS[index]!
+    const next = THEME_OPTIONS[(index + 1) % THEME_OPTIONS.length]!
+    const label = `Theme: ${current.label}. Switch to ${next.label}`
+    return (
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            tooltip={label}
+            aria-label={label}
+            onClick={() => setTheme(next.value)}
+          >
+            <current.icon aria-hidden="true" />
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      </SidebarMenu>
+    )
+  }
+
   return (
     <ToggleGroup
       value={[theme]}
@@ -195,6 +272,10 @@ function ThemeSwitcher() {
 function SidebarBody({ courseName }: { courseName: string }) {
   const router = useRouter()
   const hash = useLocationHash()
+  const { open, isMobile } = useSidebar()
+  // The icon rail is desktop-only. The mobile Sheet shares this body, and
+  // `open` there still carries the desktop state, so it must not apply.
+  const collapsed = !open && !isMobile
   // "/[course_name]/ai-models" -> "ai-models"
   const activePath = router.pathname.split('/').pop() ?? ''
 
@@ -205,22 +286,50 @@ function SidebarBody({ courseName }: { courseName: string }) {
           <Avatar shape="square" className="bg-(--illinois-blue) p-1">
             <AvatarImage src="/media/logo_illinois.png" alt="" />
           </Avatar>
-          <span className="text-sidebar-foreground truncate text-sm leading-none font-semibold">
-            {courseName}
-          </span>
+          {!collapsed && (
+            <span className="text-sidebar-foreground truncate text-sm leading-none font-semibold">
+              {courseName}
+            </span>
+          )}
         </div>
       </SidebarHeader>
       <div className="px-2">
-        <Link
-          href={`/${courseName}/chat`}
-          className={cn(
-            buttonVariants({ variant: 'outline', size: 'lg' }),
-            'w-full',
-          )}
-        >
-          <Undo2 aria-hidden="true" />
-          Go to Chat
-        </Link>
+        {collapsed ? (
+          <>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Link
+                    href={`/${courseName}/chat`}
+                    aria-label="Go to Chat"
+                    className={buttonVariants({
+                      variant: 'ghost',
+                      size: 'icon-sm',
+                    })}
+                  />
+                }
+              >
+                <Undo2 aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent side="right">Go to Chat</TooltipContent>
+            </Tooltip>
+            <div
+              role="separator"
+              className="bg-sidebar-border mx-auto mt-2 h-px w-8"
+            />
+          </>
+        ) : (
+          <Link
+            href={`/${courseName}/chat`}
+            className={cn(
+              buttonVariants({ variant: 'outline', size: 'lg' }),
+              'w-full',
+            )}
+          >
+            <Undo2 aria-hidden="true" />
+            Go to Chat
+          </Link>
+        )}
       </div>
       <SidebarContent>
         <SidebarGroup>
@@ -230,6 +339,7 @@ function SidebarBody({ courseName }: { courseName: string }) {
               courseName={courseName}
               activePath={activePath}
               hash={hash}
+              collapsed={collapsed}
             />
           </SidebarMenu>
           <SidebarGroupLabel>Project Settings</SidebarGroupLabel>
@@ -241,13 +351,14 @@ function SidebarBody({ courseName }: { courseName: string }) {
                 courseName={courseName}
                 activePath={activePath}
                 hash={hash}
+                collapsed={collapsed}
               />
             ))}
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="border-sidebar-border border-t">
-        <ThemeSwitcher />
+        <ThemeSwitcher collapsed={collapsed} />
       </SidebarFooter>
     </>
   )
@@ -256,11 +367,12 @@ function SidebarBody({ courseName }: { courseName: string }) {
 const desktopSidebarVariants = cva(
   'overflow-hidden transition-[width] duration-200 ease-linear',
   {
-    variants: { open: { true: '', false: 'w-0 border-r-0' } },
+    variants: { open: { true: '', false: 'w-(--sidebar-width-icon)' } },
   },
 )
 
-// Desktop: an in-panel column that the header trigger shows/hides.
+// Desktop: an in-panel column that the header trigger expands/collapses to a
+// 48 px icon rail.
 // Mobile: the shadcn Sidebar's built-in Sheet.
 export function AdminSidebar({ courseName }: { courseName: string }) {
   const { isMobile, open } = useSidebar()
@@ -272,15 +384,16 @@ export function AdminSidebar({ courseName }: { courseName: string }) {
       </Sidebar>
     )
   }
-  // Stay mounted when closed and collapse the width, so the header trigger
-  // animates the panel instead of snapping it between one and two columns.
-  // `inert` takes the hidden links out of the tab order.
+  // Collapsing narrows the width, so the header trigger animates the panel
+  // between the full sidebar and the rail. `collapsible="none"` keeps the
+  // sidebar in the panel's flow; `group` + `data-collapsible="icon"` switch on
+  // the primitives' rail styles (icon-only buttons, hidden sub-menus).
   return (
     <Sidebar
       collapsible="none"
       aria-label="Project settings"
-      inert={!open}
-      className={desktopSidebarVariants({ open })}
+      data-collapsible={open ? '' : 'icon'}
+      className={cn('group', desktopSidebarVariants({ open }))}
     >
       <SidebarBody courseName={courseName} />
     </Sidebar>

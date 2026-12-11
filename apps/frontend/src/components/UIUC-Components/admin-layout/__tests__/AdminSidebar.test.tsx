@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { SidebarProvider } from '@/components/shadcn/ui/sidebar'
+import { SidebarProvider, useSidebar } from '@/components/shadcn/ui/sidebar'
 import { ThemeProvider } from '~/contexts/ThemeContext'
 import { AdminSidebar } from '../AdminSidebar'
 import { ADMIN_SETTINGS_PAGES } from '../admin-pages'
@@ -186,15 +186,137 @@ describe('AdminSidebar', () => {
     )
   })
 
-  it('hides the desktop sidebar from the tab order when closed, without unmounting', () => {
-    globalThis.__TEST_ROUTER__ = { pathname: '/[course_name]/ai-models' }
-    render(
-      <ThemeProvider>
-        <SidebarProvider defaultOpen={false}>
-          <AdminSidebar courseName="CS101" />
-        </SidebarProvider>
-      </ThemeProvider>,
-    )
-    expect(screen.getByLabelText('Project settings')).toHaveAttribute('inert')
+  describe('collapsed to a rail', () => {
+    function renderRail(pathname = '/[course_name]/tools') {
+      globalThis.__TEST_ROUTER__ = { pathname }
+      return render(
+        <ThemeProvider>
+          <SidebarProvider defaultOpen={false}>
+            <AdminSidebar courseName="CS101" />
+          </SidebarProvider>
+        </ThemeProvider>,
+      )
+    }
+
+    it('stays reachable instead of hiding', () => {
+      renderRail()
+
+      const sidebar = screen.getByLabelText('Project settings')
+      expect(sidebar).not.toHaveAttribute('inert')
+      expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
+      expect(screen.getByRole('link', { name: 'Go to Chat' })).toHaveAttribute(
+        'href',
+        '/CS101/chat',
+      )
+      expect(screen.getByRole('link', { name: 'Tools' })).toHaveAttribute(
+        'href',
+        '/CS101/tools',
+      )
+      expect(
+        screen.getByRole('button', { name: 'AI Models (LLMs)' }),
+      ).toBeInTheDocument()
+    })
+
+    it('shows a tooltip with the page name on hover', async () => {
+      const user = userEvent.setup()
+      renderRail()
+
+      await user.hover(screen.getByRole('link', { name: 'Tools' }))
+
+      expect(
+        await screen.findByText('Tools', {
+          selector: '[data-slot="tooltip-content"]',
+        }),
+      ).toBeInTheDocument()
+    })
+
+    it('keeps the current page active', () => {
+      renderRail('/[course_name]/tools')
+
+      const tools = screen.getByRole('link', { name: 'Tools' })
+      expect(tools).toHaveAttribute('data-active')
+      expect(tools).toHaveAttribute('aria-current', 'page')
+    })
+
+    it('opens a section flyout on click, not on hover', async () => {
+      const user = userEvent.setup()
+      renderRail()
+      const trigger = screen.getByRole('button', { name: 'AI Models (LLMs)' })
+
+      await user.hover(trigger)
+      expect(
+        await screen.findByText('AI Models (LLMs)', {
+          selector: '[data-slot="tooltip-content"]',
+        }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+
+      await user.click(trigger)
+      const item = await screen.findByRole('menuitem', {
+        name: 'Set the Default Model',
+      })
+      expect(item).toHaveAttribute('href', '/CS101/ai-models#default-model')
+      await waitFor(() =>
+        expect(
+          document.querySelector('[data-slot="tooltip-content"]'),
+        ).toBeNull(),
+      )
+
+      await user.keyboard('{Escape}')
+      await waitFor(() =>
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+      )
+    })
+
+    it('cycles the theme on each click of the footer icon', async () => {
+      localStorage.setItem('theme', 'light')
+      const user = userEvent.setup()
+      renderRail()
+
+      await user.click(
+        screen.getByRole('button', { name: 'Theme: Light. Switch to Dark' }),
+      )
+      expect(document.documentElement).toHaveClass('dark')
+      await user.click(
+        screen.getByRole('button', { name: 'Theme: Dark. Switch to Default' }),
+      )
+      await user.click(
+        screen.getByRole('button', { name: 'Theme: Default. Switch to Light' }),
+      )
+      expect(
+        screen.getByRole('button', { name: 'Theme: Light. Switch to Dark' }),
+      ).toBeInTheDocument()
+    })
+
+    it('ignores the collapsed state in the mobile sheet', async () => {
+      vi.stubGlobal('innerWidth', 500)
+      globalThis.__TEST_ROUTER__ = { pathname: '/[course_name]/ai-models' }
+      function OpenSheet() {
+        const { setOpenMobile } = useSidebar()
+        return <button onClick={() => setOpenMobile(true)}>open sheet</button>
+      }
+      const user = userEvent.setup()
+      render(
+        <ThemeProvider>
+          <SidebarProvider defaultOpen={false}>
+            <OpenSheet />
+            <AdminSidebar courseName="CS101" />
+          </SidebarProvider>
+        </ThemeProvider>,
+      )
+
+      await user.click(screen.getByRole('button', { name: 'open sheet' }))
+
+      expect(await screen.findByText('CS101')).toBeInTheDocument()
+      expect(
+        screen.getByRole('link', { name: 'Go to Chat' }),
+      ).toHaveTextContent('Go to Chat')
+      expect(screen.getByText('Project Settings')).toBeInTheDocument()
+      expect(
+        screen.getByRole('link', { name: 'Set the Default Model' }),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Dark' })).toBeInTheDocument()
+      expect(document.querySelector('[data-collapsible="icon"]')).toBeNull()
+    })
   })
 })
