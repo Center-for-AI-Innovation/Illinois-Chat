@@ -7,6 +7,7 @@ import {
   SIDEBAR_COOKIE_NAME,
   SidebarProvider,
 } from '@/components/shadcn/ui/sidebar'
+import { TooltipProvider } from '@/components/shadcn/ui/tooltip'
 import { PermissionGate } from '~/components/UIUC-Components/PermissionGate'
 import Navbar from '~/components/UIUC-Components/navbars/Navbar'
 import { useFetchCourseMetadata } from '~/hooks/queries/useFetchCourseMetadata'
@@ -32,7 +33,9 @@ function AdminShell({
           defaultOpen={Cookies.get(SIDEBAR_COOKIE_NAME) !== 'false'}
           className="bg-background border-border min-h-0 overflow-hidden rounded-xl border shadow-sm"
         >
-          <AdminSidebar courseName={courseName} />
+          <TooltipProvider>
+            <AdminSidebar courseName={courseName} />
+          </TooltipProvider>
           <div className="flex min-w-0 flex-1 flex-col">
             <SubPageHeader courseName={courseName} />
             <main
