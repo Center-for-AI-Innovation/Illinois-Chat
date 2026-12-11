@@ -86,14 +86,14 @@ export function DocGroupsTable({ course_name }: { course_name: string }) {
                 <TableHead className="text-muted-foreground w-1/3 px-4 font-medium">
                   Document Group
                 </TableHead>
-                <TableHead className="text-muted-foreground w-1/3 font-medium">
+                <TableHead className="text-muted-foreground w-1/3 text-center font-medium">
                   Number of Docs
                 </TableHead>
-                <TableHead className="text-muted-foreground w-1/3 font-medium">
+                <TableHead className="text-muted-foreground w-1/3 px-4 text-right font-medium">
                   <Tooltip>
                     <TooltipTrigger
                       render={
-                        <span className="flex items-center whitespace-nowrap" />
+                        <span className="inline-flex items-center whitespace-nowrap" />
                       }
                     >
                       <span>Enabled</span>
@@ -114,11 +114,11 @@ export function DocGroupsTable({ course_name }: { course_name: string }) {
                   <TableCell className="px-4 break-words whitespace-normal">
                     {doc_group_obj.name}
                   </TableCell>
-                  <TableCell className="px-2">
+                  <TableCell className="px-2 text-center">
                     {doc_group_obj.doc_count}
                   </TableCell>
-                  <TableCell>
-                    <div className="flex justify-start">
+                  <TableCell className="px-4">
+                    <div className="flex justify-end">
                       <Switch
                         aria-label={`${doc_group_obj.name} enabled`}
                         checked={doc_group_obj.enabled}
