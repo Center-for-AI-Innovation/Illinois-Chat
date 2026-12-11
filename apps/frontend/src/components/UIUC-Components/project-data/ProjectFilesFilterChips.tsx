@@ -47,7 +47,10 @@ export function ProjectFilesFilterChips({
               AND
             </span>
           )}
-          <Badge variant="secondary" className="h-6 gap-1 pr-1">
+          <Badge
+            variant="outline"
+            className="bg-muted/50 h-7 gap-1.5 rounded-md pr-1.5 pl-2.5 text-xs font-normal"
+          >
             <span>
               {FILTER_LABELS[key]} contains “{filters[key]}”
             </span>
@@ -62,7 +65,13 @@ export function ProjectFilesFilterChips({
           </Badge>
         </Fragment>
       ))}
-      <Button type="button" variant="ghost" size="sm" onClick={onClearAll}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="h-7 px-2 text-xs"
+        onClick={onClearAll}
+      >
         Clear all
       </Button>
     </div>

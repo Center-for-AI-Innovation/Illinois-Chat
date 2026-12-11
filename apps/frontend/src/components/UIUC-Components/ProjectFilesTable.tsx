@@ -13,6 +13,7 @@ import {
   IconX,
 } from '@tabler/icons-react'
 import axios from 'axios'
+import { cva } from 'class-variance-authority'
 import { createRef, useEffect, useRef, useState } from 'react'
 
 import { Badge } from '@/components/shadcn/ui/badge'
@@ -98,19 +99,20 @@ interface SortStatus {
   direction: SortDirection
 }
 
-/*
- * This table is drawn as a full grid. The shared shadcn <Table> only draws row
- * separators, so the vertical dividers and the `--table-border` color are
- * applied here rather than in `table.tsx`, which every other table in the app
- * also renders.
- */
-const TABLE_GRID_CLASSES = [
-  '[&_tr]:border-(--table-border)',
-  '[&_th]:border-(--table-border)',
-  '[&_td]:border-(--table-border)',
-  '[&_th:not(:last-child)]:border-r',
-  '[&_td:not(:last-child)]:border-r',
-].join(' ')
+const toggleVariants = cva(
+  'inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dashboard-button)',
+  {
+    variants: {
+      active: {
+        true: 'bg-secondary text-secondary-foreground ring-1 ring-border',
+        false: 'text-foreground hover:bg-muted',
+      },
+    },
+  },
+)
+
+// Row separators only, like the Document Groups table above it.
+const TABLE_GRID_CLASSES = '[&_tr]:border-border'
 
 function SortableColumnHeader({
   label,
@@ -127,7 +129,7 @@ function SortableColumnHeader({
   return (
     <button
       type="button"
-      className="flex items-center gap-1 font-medium"
+      className="flex items-center gap-1 text-left font-medium"
       onClick={() =>
         onSortStatusChange({
           columnAccessor: accessor,
@@ -180,10 +182,10 @@ function FilterPopover({
           <button
             type="button"
             aria-label={`Filter by ${label}`}
-            className={`rounded border p-1 transition-colors ${
+            className={`rounded p-0.5 transition-colors ${
               hasValue
-                ? 'border-(--dashboard-button) text-(--dashboard-button)'
-                : 'border-(--table-border) text-(--foreground-faded) hover:text-(--foreground)'
+                ? 'text-(--dashboard-button)'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           />
         }
@@ -191,9 +193,7 @@ function FilterPopover({
         <IconFilter size={14} aria-hidden="true" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 gap-2 p-2">
-        <p className="text-muted-foreground text-xs">
-          Shows rows whose {label} contains this text.
-        </p>
+        <p className="text-sm font-medium">Filter by {label}</p>
         <div className="relative">
           <Input
             aria-label={label}
@@ -213,6 +213,9 @@ function FilterPopover({
             </button>
           )}
         </div>
+        <p className="text-muted-foreground text-xs">
+          Shows rows whose {label} contains this text.
+        </p>
       </PopoverContent>
     </Popover>
   )
@@ -624,44 +627,40 @@ export function ProjectFilesTable({
       }))
     : []
 
-  const fileNameWidth = isSmallScreen ? '35%' : '20%'
-  const urlWidth = isBetweenSmallAndMediumScreen ? '12%' : '14%'
-  const startingUrlWidth = isBetweenSmallAndMediumScreen ? '11%' : '14%'
+  const fileNameWidth = '20%'
+  const urlWidth = '16%'
+  const startingUrlWidth = '18%'
 
   return (
-    <div className="flex h-[80vh] flex-col">
-      {/* Fixed Header Section */}
+    <div className="flex flex-col gap-4">
       <div className="flex-none">
-        <div className="flex items-center justify-between px-4 pt-4 sm:px-6 md:px-8">
-          <div className="flex items-center md:space-x-4">
-            <button
-              onClick={() => handleTabChange('success')}
-              className={`rounded-t-lg px-4 py-3 font-medium transition-colors duration-200 ${
-                tabValue === 'success'
-                  ? 'border border-(--table-border) bg-(--background) text-(--dashboard-foreground)'
-                  : 'border border-transparent bg-(--dashboard-background) text-(--foreground) hover:bg-(--dashboard-background-faded) hover:text-(--foreground)'
-              } ${montserrat_heading.variable} font-montserratHeading`}
-            >
-              Success
-            </button>
-
-            <div className="relative inline-flex">
+        <div className="flex items-center justify-end">
+          <div
+            role="group"
+            aria-label="Project files status"
+            className="mr-auto flex items-center gap-1"
+          >
+            {(['success', 'failed'] as const).map((value) => (
               <button
-                onClick={() => handleTabChange('failed')}
-                className={`rounded-t-lg px-4 py-3 font-medium duration-200 ${
-                  tabValue === 'failed'
-                    ? 'border border-(--table-border) bg-(--background) text-(--dashboard-foreground)'
-                    : 'border border-transparent bg-(--dashboard-background) text-(--foreground) hover:bg-(--dashboard-background-faded) hover:text-(--foreground)'
-                } ${montserrat_heading.variable} font-montserratHeading`}
+                key={value}
+                type="button"
+                aria-pressed={tabValue === value}
+                onClick={() => handleTabChange(value)}
+                className={toggleVariants({
+                  active: tabValue === value,
+                })}
               >
-                Failed
+                {value === 'success' ? 'Success' : 'Failed'}
+                {value === 'failed' && failedCount > 0 && (
+                  <Badge
+                    variant="destructive"
+                    className="h-4 min-w-4 justify-center rounded-full px-1 text-[10px]"
+                  >
+                    {failedCount}
+                  </Badge>
+                )}
               </button>
-              {failedCount > 0 && (
-                <Badge className="absolute -top-1.5 -right-1.5 h-4 min-w-4 justify-center rounded-full bg-(--dashboard-button) px-1 text-[10px] text-(--dashboard-button-foreground)">
-                  {failedCount}
-                </Badge>
-              )}
-            </div>
+            ))}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -937,7 +936,7 @@ export function ProjectFilesTable({
       </div>
 
       {Object.keys(filters).length > 0 && (
-        <div className="px-4 pt-3 sm:px-6 md:px-8">
+        <div>
           <ProjectFilesFilterChips
             filters={filters}
             onRemove={(key) => handleFilterChange(key, '')}
@@ -947,13 +946,16 @@ export function ProjectFilesTable({
       )}
 
       {/* Main Table Container */}
-      <div className="project_files_table mt-2 flex h-[90%] flex-1 flex-col overflow-hidden pb-4">
-        <div className="flex-1 overflow-auto rounded-md border border-(--table-border)">
-          <Table aria-label="Project documents" className={TABLE_GRID_CLASSES}>
-            <TableHeader className="sticky top-0 z-10 bg-(--table-header-background)">
-              <TableRow>
+      <div className="project_files_table flex flex-col gap-3">
+        <div className="overflow-hidden">
+          <Table
+            aria-label="Project documents"
+            className={`table-fixed ${TABLE_GRID_CLASSES}`}
+          >
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
                 {tabValue !== 'failed' && (
-                  <TableHead className="w-10">
+                  <TableHead className="w-10 px-2">
                     <Checkbox
                       aria-label="Select all documents on this page"
                       checked={allSelectableChecked}
@@ -964,8 +966,11 @@ export function ProjectFilesTable({
                     />
                   </TableHead>
                 )}
-                <TableHead style={{ width: fileNameWidth }}>
-                  <div className="flex items-center justify-between gap-2">
+                <TableHead
+                  className="text-muted-foreground font-medium whitespace-normal"
+                  style={{ width: fileNameWidth }}
+                >
+                  <div className="flex items-center gap-1">
                     <SortableColumnHeader
                       label="File Name"
                       accessor="readable_filename"
@@ -981,8 +986,11 @@ export function ProjectFilesTable({
                     />
                   </div>
                 </TableHead>
-                <TableHead style={{ width: urlWidth }}>
-                  <div className="flex items-center justify-between gap-2">
+                <TableHead
+                  className="text-muted-foreground font-medium whitespace-normal"
+                  style={{ width: urlWidth }}
+                >
+                  <div className="flex items-center gap-1">
                     <SortableColumnHeader
                       label="URL"
                       accessor="url"
@@ -998,16 +1006,19 @@ export function ProjectFilesTable({
                     />
                   </div>
                 </TableHead>
-                <TableHead style={{ width: startingUrlWidth }}>
-                  <div className="flex items-center justify-between gap-2">
+                <TableHead
+                  className="text-muted-foreground font-medium whitespace-normal"
+                  style={{ width: startingUrlWidth }}
+                >
+                  <div className="flex items-center gap-1">
                     <SortableColumnHeader
-                      label="The Starting URL of Web Scraping"
+                      label="Starting URL of Web Scraping"
                       accessor="base_url"
                       sortStatus={sortStatus}
                       onSortStatusChange={handleSortChange}
                     />
                     <FilterPopover
-                      label="The Starting URL of Web Scraping"
+                      label="Starting URL"
                       placeholder="Search urls..."
                       columnKey="base_url"
                       filters={filters}
@@ -1016,27 +1027,34 @@ export function ProjectFilesTable({
                   </div>
                 </TableHead>
                 <TableHead
-                  style={{
-                    width: isBetweenSmallAndMediumScreen
-                      ? 80
-                      : isSmallScreen
-                        ? 60
-                        : 130,
-                  }}
+                  className="text-muted-foreground font-medium whitespace-normal"
+                  style={{ width: 120 }}
                 >
                   <SortableColumnHeader
-                    label="Date created"
+                    label="Date Created"
                     accessor="created_at"
                     sortStatus={sortStatus}
                     onSortStatusChange={handleSortChange}
                   />
                 </TableHead>
                 {tabValue === 'failed' ? (
-                  <TableHead style={{ width: 200 }}>Error</TableHead>
+                  <TableHead
+                    className="text-muted-foreground font-medium whitespace-normal"
+                    style={{ width: 200 }}
+                  >
+                    Error
+                  </TableHead>
                 ) : (
                   <>
-                    <TableHead>Document Groups</TableHead>
-                    <TableHead style={{ width: 75 }}>Actions</TableHead>
+                    <TableHead className="text-muted-foreground w-[22%] font-medium whitespace-normal">
+                      Document Groups
+                    </TableHead>
+                    <TableHead
+                      className="text-muted-foreground font-medium whitespace-normal"
+                      style={{ width: 90 }}
+                    >
+                      Actions
+                    </TableHead>
                   </>
                 )}
               </TableRow>
@@ -1068,13 +1086,7 @@ export function ProjectFilesTable({
                   return (
                     <TableRow
                       key={record.id ?? record.s3_path ?? record.url ?? index}
-                      className={
-                        isSelected
-                          ? 'bg-(--dashboard-table-selected)'
-                          : index % 2 === 0
-                            ? 'bg-(--background)'
-                            : 'bg-(--background-faded)'
-                      }
+                      className={isSelected ? 'bg-muted' : undefined}
                     >
                       {tabValue !== 'failed' && (
                         <TableCell>
@@ -1101,7 +1113,9 @@ export function ProjectFilesTable({
                       </TableCell>
                       <TableCell className="break-words whitespace-normal">
                         {record.created_at
-                          ? new Date(record.created_at).toLocaleString()
+                          ? new Date(record.created_at).toLocaleDateString(
+                              'en-CA',
+                            )
                           : ''}
                       </TableCell>
                       {tabValue === 'failed' ? (
@@ -1161,7 +1175,7 @@ export function ProjectFilesTable({
                                 variant="ghost"
                                 size="icon-sm"
                                 aria-label="View document"
-                                className="text-green-600 hover:text-green-700"
+                                className="text-muted-foreground hover:text-foreground"
                                 onClick={async () => {
                                   let urlToOpen: string | null | undefined =
                                     record.url
@@ -1185,7 +1199,7 @@ export function ProjectFilesTable({
                                 variant="ghost"
                                 size="icon-sm"
                                 aria-label="Delete document"
-                                className="text-red-600 hover:text-red-700"
+                                className="text-muted-foreground hover:text-destructive"
                                 onClick={() => {
                                   setRecordsToDelete([record])
                                   setModalOpened(true)
@@ -1323,8 +1337,10 @@ function ErrorStateForProjectFilesTable() {
           <TableRow>
             <TableHead>Name</TableHead>
             <TableHead>URL</TableHead>
-            <TableHead>The Starting URL of Web Scraping</TableHead>
-            <TableHead>Document Groups</TableHead>
+            <TableHead>Starting URL of Web Scraping</TableHead>
+            <TableHead className="text-muted-foreground w-[22%] font-medium whitespace-normal">
+              Document Groups
+            </TableHead>
             <TableHead>Actions</TableHead>
           </TableRow>
         </TableHeader>

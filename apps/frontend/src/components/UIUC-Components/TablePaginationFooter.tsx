@@ -33,12 +33,12 @@ export function TablePaginationFooter({
 
   return (
     <div
-      className={`flex items-center justify-between gap-2 px-2 py-2 text-sm text-(--foreground-faded) ${className ?? ''}`}
+      className={`text-muted-foreground flex items-center justify-between gap-2 py-2 text-sm ${className ?? ''}`}
     >
       <span aria-live="polite">
         {totalRecords === 0
           ? 'No records'
-          : `Showing ${from}–${to} of ${totalRecords}${filtered ? ' (filtered)' : ''}`}
+          : `${from} - ${to} of ${totalRecords}${filtered ? ' (filtered)' : ''}`}
       </span>
       <div className="flex items-center gap-2">
         <Button

@@ -745,13 +745,11 @@ describe('ProjectFilesTable filters, tabs and paging', () => {
     renderWithProviders(<Harness />, { homeContext: { dispatch: vi.fn() } })
     await screen.findByText('ok.txt')
     await user.click(screen.getByRole('button', { name: 'Next' }))
-    expect(
-      await screen.findByText(/Showing 101–200 of 250/),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/101 - 200 of 250/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /^Failed/ }))
     expect(await screen.findByText('bad.pdf')).toBeInTheDocument()
-    expect(screen.getByText('Showing 1–1 of 1')).toBeInTheDocument()
+    expect(screen.getByText('1 - 1 of 1')).toBeInTheDocument()
     expect(failedFromValues.every((from) => from === '0')).toBe(true)
     expect(fetchSpy).toHaveBeenCalled()
   }, 20_000)
@@ -813,7 +811,7 @@ describe('ProjectFilesTable filters, tabs and paging', () => {
       screen.getByRole('button', { name: /refresh documents table/i }),
     )
     expect(await screen.findByText('row-0.txt')).toBeInTheDocument()
-    expect(screen.getByText('Showing 1–50 of 50')).toBeInTheDocument()
+    expect(screen.getByText('1 - 50 of 50')).toBeInTheDocument()
   }, 20_000)
 
   it('creates and assigns a new group when a new name is typed in the row', async () => {
@@ -836,14 +834,12 @@ describe('ProjectFilesTable filters, tabs and paging', () => {
     )
   }, 20_000)
 
-  it('shows the Showing x–y of n caption with Previous/Next', async () => {
+  it('shows the x - y of n caption with Previous/Next', async () => {
     const { user, fetchSpy } = await setup({ total: 250 })
-    expect(screen.getByText('Showing 1–100 of 250')).toBeInTheDocument()
+    expect(screen.getByText('1 - 100 of 250')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Next' }))
-    expect(
-      await screen.findByText('Showing 101–200 of 250'),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('101 - 200 of 250')).toBeInTheDocument()
     expect(
       fetchSpy.mock.calls.some(([u]) => /from=100&to=199/.test(String(u))),
     ).toBe(true)
