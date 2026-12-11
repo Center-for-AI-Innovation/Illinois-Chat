@@ -50,9 +50,12 @@ uv run pytest
 
 ```bash
 docker run -d --name ic-test-pg -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:55432:5432 pgvector/pgvector:pg17
+until docker exec ic-test-pg pg_isready -U postgres -h 127.0.0.1; do sleep 1; done
 docker exec -i ic-test-pg psql -U postgres -v ON_ERROR_STOP=1 -q < ../../infra/db/init-schema.sql
 TEST_POSTGRES_URI=postgresql://postgres@localhost:55432/postgres uv run pytest -rs
 ```
+
+The `until` line waits for the database before loading the schema. The image first runs a setup server that listens only on its Unix socket and then restarts, so the check goes over TCP (`-h 127.0.0.1`), which only the real server answers.
 
 Trunk does not lint `apps/backend` yet: most of the tree is not formatted to the repo's yapf and isort settings, so any PR touching one of those files would fail. That is tracked in [#132](https://github.com/Center-for-AI-Innovation/Illinois-Chat/issues/132).
 

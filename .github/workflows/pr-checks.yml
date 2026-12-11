@@ -148,8 +148,10 @@ jobs:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432:5432
+        # Over TCP: during first start-up the image runs a setup server on its Unix socket
+        # only, which a socket check would report as ready just before it restarts.
         options: >-
-          --health-cmd "pg_isready -U postgres"
+          --health-cmd "pg_isready -U postgres -h 127.0.0.1"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
