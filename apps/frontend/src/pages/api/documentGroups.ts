@@ -35,6 +35,18 @@ interface RequestBody {
   userId?: string
 }
 
+const requireOwnerOrAdmin = (
+  req: AuthenticatedRequest,
+  res: NextApiResponse,
+  courseName: string,
+) =>
+  requireCourseOwnerOrAdmin(
+    req,
+    res,
+    courseName,
+    'Only project owners and admins can change document groups',
+  )
+
 async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
   if (req.method === 'POST') {
     const { action, userId, courseName, doc, docGroup, enabled } =
@@ -42,7 +54,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
 
     try {
       if (action === 'addDocumentsToDocGroup' && doc) {
-        if (!(await requireCourseOwnerOrAdmin(req, res, courseName))) return
+        if (!(await requireOwnerOrAdmin(req, res, courseName))) return
         console.log('Adding documents to doc group:', doc)
 
         posthog.capture('add_doc_group', {
@@ -83,7 +95,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
           })
         }
       } else if (action === 'appendDocGroup' && doc && docGroup) {
-        if (!(await requireCourseOwnerOrAdmin(req, res, courseName))) return
+        if (!(await requireOwnerOrAdmin(req, res, courseName))) return
         console.log('Appending doc group:', docGroup, 'to doc:', doc)
 
         posthog.capture('append_doc_group', {
@@ -133,7 +145,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
           })
         }
       } else if (action === 'removeDocGroup' && doc && docGroup) {
-        if (!(await requireCourseOwnerOrAdmin(req, res, courseName))) return
+        if (!(await requireOwnerOrAdmin(req, res, courseName))) return
         console.log('Removing doc group: ', docGroup, 'from doc: ', doc)
 
         posthog.capture('remove_doc_group', {
@@ -170,7 +182,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
         docGroup &&
         enabled !== undefined
       ) {
-        if (!(await requireCourseOwnerOrAdmin(req, res, courseName))) return
+        if (!(await requireOwnerOrAdmin(req, res, courseName))) return
         console.log('Updating doc group status: ', docGroup, 'to: ', enabled)
         await updateDocGroupStatus(courseName, docGroup, enabled)
         res.status(200).json({ success: true })
@@ -182,7 +194,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
             .json({ success: false, error: 'Document group name is required' })
         }
 
-        if (!(await requireCourseOwnerOrAdmin(req, res, courseName))) return
+        if (!(await requireOwnerOrAdmin(req, res, courseName))) return
 
         try {
           const created = await createDocGroup(courseName, name)

@@ -24,7 +24,7 @@ describe('ProjectFilesFilterChips', () => {
         onClearAll={vi.fn()}
       />,
     )
-    expect(screen.getByText('URL: edu')).toBeInTheDocument()
+    expect(screen.getByText('URL contains “edu”')).toBeInTheDocument()
     expect(screen.queryByText('AND')).toBeNull()
 
     rerender(

@@ -133,11 +133,7 @@ describe('ChatbotDetailDialog admin settings', () => {
 describe('ChatbotDetailDialog role badge', () => {
   it('shows no role badge on a public bot the user has no role on', () => {
     renderDialog({
-      card: {
-        ...adminCard(undefined),
-        accessLevel: 'public',
-        isPrivate: false,
-      },
+      card: { ...adminCard(undefined), accessLevel: 'public', isPrivate: false },
     })
     for (const label of ['Owner', 'Admin', 'Member']) {
       expect(screen.queryByText(label)).not.toBeInTheDocument()

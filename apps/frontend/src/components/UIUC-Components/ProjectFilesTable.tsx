@@ -272,6 +272,10 @@ export function ProjectFilesTable({
     setTabFilters((prev) => ({ ...prev, [activeTab]: {} }))
     setPage(1)
   }
+  const handleTabChange = (value: string) => {
+    setPage(1)
+    onTabChange(value)
+  }
   const handleSortChange = (next: SortStatus) => {
     setSortStatus(next)
     setPage(1)
@@ -323,6 +327,17 @@ export function ProjectFilesTable({
     if (recentFailCount !== undefined) setFailedCount(recentFailCount)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recentFailCount])
+
+  // When the active tab's total shrinks (a delete empties the last page, or the
+  // data refreshes), pull the real page back so the rows, the caption and the
+  // badge cannot disagree. Skipped until the tab's data has arrived.
+  const activeTotal = (tabValue === 'failed' ? failedDocuments : documents)
+    ?.total_count
+  useEffect(() => {
+    if (activeTotal === undefined) return
+    const lastPage = Math.max(1, Math.ceil(activeTotal / PAGE_SIZE))
+    setPage((current) => (current > lastPage ? lastPage : current))
+  }, [activeTotal, tabValue])
 
   const {
     data: documentGroups,
@@ -617,7 +632,7 @@ export function ProjectFilesTable({
         <div className="flex items-center justify-between px-4 pt-4 sm:px-6 md:px-8">
           <div className="flex items-center md:space-x-4">
             <button
-              onClick={() => onTabChange('success')}
+              onClick={() => handleTabChange('success')}
               className={`rounded-t-lg px-4 py-3 font-medium transition-colors duration-200 ${
                 tabValue === 'success'
                   ? 'border border-(--table-border) bg-(--background) text-(--dashboard-foreground)'
@@ -629,7 +644,7 @@ export function ProjectFilesTable({
 
             <div className="relative inline-flex">
               <button
-                onClick={() => onTabChange('failed')}
+                onClick={() => handleTabChange('failed')}
                 className={`rounded-t-lg px-4 py-3 font-medium duration-200 ${
                   tabValue === 'failed'
                     ? 'border border-(--table-border) bg-(--background) text-(--dashboard-foreground)'

@@ -60,10 +60,6 @@ vi.mock('~/utils/apiUtils', async (importOriginal) => {
   }
 })
 
-vi.mock('~/utils/handleExport', () => ({
-  handleExport: vi.fn(async () => ({ message: 'export started' })),
-}))
-
 describe('ProjectFilesTable', () => {
   it('renders success tab, filters/sorts, assigns groups, views and deletes documents, and keeps Export hidden', async () => {
     const user = userEvent.setup()
@@ -656,8 +652,8 @@ describe('ProjectFilesTable filters, tabs and paging', () => {
       ).toBe(true),
     )
     const row = screen.getByTestId('filtering-by')
-    expect(row).toHaveTextContent('File Name: notes')
-    expect(row).toHaveTextContent('URL: edu')
+    expect(row).toHaveTextContent('File Name contains “notes”')
+    expect(row).toHaveTextContent('URL contains “edu”')
     expect(row).toHaveTextContent('AND')
 
     await user.click(screen.getByRole('button', { name: 'Remove URL filter' }))
@@ -675,7 +671,7 @@ describe('ProjectFilesTable filters, tabs and paging', () => {
     await waitFor(() => expect(screen.queryByTestId('filtering-by')).toBeNull())
     await user.click(screen.getByRole('button', { name: /^Success/ }))
     expect(await screen.findByTestId('filtering-by')).toHaveTextContent(
-      'File Name: notes',
+      'File Name contains “notes”',
     )
     // Only the Failed toggle carries the count badge.
     const badge = screen.getByText('3')
@@ -683,6 +679,141 @@ describe('ProjectFilesTable filters, tabs and paging', () => {
       screen.getByRole('button', { name: /^Failed/ }),
     )
     expect(screen.getAllByText('3')).toHaveLength(1)
+  }, 20_000)
+
+  it('returns to page 1 on tab switch so Failed never shows a stale page', async () => {
+    const user = userEvent.setup()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const failedFromValues: string[] = []
+    server.use(
+      http.get('*/api/materialsTable/fetchProjectMaterials*', async () =>
+        HttpResponse.json({
+          final_docs: [
+            {
+              id: 1,
+              readable_filename: 'ok.txt',
+              s3_path: 'a',
+              url: '',
+              base_url: '',
+              created_at: new Date().toISOString(),
+              doc_groups: [],
+            },
+          ],
+          total_count: 250,
+        }),
+      ),
+      http.get(
+        '*/api/materialsTable/fetchFailedDocuments*',
+        async ({ request }) => {
+          const from = new URL(request.url).searchParams.get('from') ?? ''
+          failedFromValues.push(from)
+          return HttpResponse.json({
+            final_docs:
+              from === '0'
+                ? [
+                    {
+                      id: 9,
+                      readable_filename: 'bad.pdf',
+                      s3_path: 'b',
+                      url: '',
+                      base_url: '',
+                      created_at: new Date().toISOString(),
+                      error: 'boom',
+                      doc_groups: [],
+                    },
+                  ]
+                : [],
+            total_count: 1,
+            recent_fail_count: 1,
+          })
+        },
+      ),
+    )
+    globalThis.__TEST_ROUTER__ = { asPath: '/CS101/project-data' }
+    const { ProjectFilesTable } = await import('../ProjectFilesTable')
+    const Harness = () => {
+      const [tab, setTab] = React.useState('success')
+      return (
+        <ProjectFilesTable
+          course_name="CS101"
+          tabValue={tab}
+          onTabChange={setTab}
+          failedCount={1}
+        />
+      )
+    }
+    renderWithProviders(<Harness />, { homeContext: { dispatch: vi.fn() } })
+    await screen.findByText('ok.txt')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(
+      await screen.findByText(/Showing 101–200 of 250/),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^Failed/ }))
+    expect(await screen.findByText('bad.pdf')).toBeInTheDocument()
+    expect(screen.getByText('Showing 1–1 of 1')).toBeInTheDocument()
+    expect(failedFromValues.every((from) => from === '0')).toBe(true)
+    expect(fetchSpy).toHaveBeenCalled()
+  }, 20_000)
+
+  it('pulls the real page back when the total shrinks below it', async () => {
+    const user = userEvent.setup()
+    let total = 250
+    server.use(
+      http.get(
+        '*/api/materialsTable/fetchProjectMaterials*',
+        async ({ request }) => {
+          const from = Number(new URL(request.url).searchParams.get('from'))
+          return HttpResponse.json({
+            final_docs:
+              from < total
+                ? [
+                    {
+                      id: from + 1,
+                      readable_filename: `row-${from}.txt`,
+                      s3_path: `p${from}`,
+                      url: '',
+                      base_url: '',
+                      created_at: new Date().toISOString(),
+                      doc_groups: [],
+                    },
+                  ]
+                : [],
+            total_count: total,
+          })
+        },
+      ),
+      http.get('*/api/materialsTable/fetchFailedDocuments*', async () =>
+        HttpResponse.json({
+          final_docs: [],
+          total_count: 0,
+          recent_fail_count: 0,
+        }),
+      ),
+    )
+    globalThis.__TEST_ROUTER__ = { asPath: '/CS101/project-data' }
+    const { ProjectFilesTable } = await import('../ProjectFilesTable')
+    renderWithProviders(
+      <ProjectFilesTable
+        course_name="CS101"
+        tabValue="success"
+        onTabChange={vi.fn()}
+        failedCount={0}
+      />,
+      { homeContext: { dispatch: vi.fn() } },
+    )
+    await screen.findByText('row-0.txt')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByText('row-200.txt')).toBeInTheDocument()
+
+    // Rows vanish (e.g. deleted elsewhere); the refresh button refetches.
+    total = 50
+    await user.click(
+      screen.getByRole('button', { name: /refresh documents table/i }),
+    )
+    expect(await screen.findByText('row-0.txt')).toBeInTheDocument()
+    expect(screen.getByText('Showing 1–50 of 50')).toBeInTheDocument()
   }, 20_000)
 
   it('shows the Showing x–y of n caption with Previous/Next', async () => {

@@ -49,7 +49,7 @@ export function ProjectFilesFilterChips({
           )}
           <Badge variant="secondary" className="h-6 gap-1 pr-1">
             <span>
-              {FILTER_LABELS[key]}: {filters[key]}
+              {FILTER_LABELS[key]} contains “{filters[key]}”
             </span>
             <button
               type="button"

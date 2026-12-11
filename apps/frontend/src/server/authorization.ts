@@ -102,6 +102,7 @@ export function isCourseRegularUser(
  * be missing even with a valid token; this resolves it the same way `withAuth`
  * does (which answers 401 itself when there is no valid token), then allows
  * only the project owner, a project admin or a platform super admin.
+ * `forbiddenMessage` is the 403 body text, so each caller words its own.
  *
  * Returns true only when the caller may go on. On false the response has
  * already been sent, so the handler must return immediately.
@@ -110,7 +111,7 @@ export async function requireCourseOwnerOrAdmin(
   req: AuthenticatedRequest,
   res: NextApiResponse,
   courseName: string,
-  forbiddenMessage = 'Only project owners and admins can change document groups',
+  forbiddenMessage: string,
 ): Promise<boolean> {
   if (!req.user) {
     let authenticated = false
