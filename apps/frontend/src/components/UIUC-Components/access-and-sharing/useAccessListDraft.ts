@@ -66,10 +66,7 @@ export function useAccessListDraft({
   const finalAdmins = useMemo(() => {
     const drop = toSet(removed.admins)
     return Array.from(
-      new Set([
-        ...savedAdmins.filter((e) => !drop.has(e)),
-        ...added.admins,
-      ]),
+      new Set([...savedAdmins.filter((e) => !drop.has(e)), ...added.admins]),
     )
   }, [savedAdmins, added.admins, removed.admins])
 
@@ -84,8 +81,7 @@ export function useAccessListDraft({
   }, [savedMembers, added.members, removed.members, promoted])
 
   const isAdmin = useCallback(
-    (e: string) =>
-      e === ownerKey || superSet.has(e) || finalAdmins.includes(e),
+    (e: string) => e === ownerKey || superSet.has(e) || finalAdmins.includes(e),
     [ownerKey, superSet, finalAdmins],
   )
 
@@ -210,24 +206,23 @@ export function useAccessListDraft({
   )
 
   /** Confirms a "Make admin" prompt: the person leaves members on save. */
-  const promote = useCallback(
-    (email: string) => {
-      const e = norm(email)
-      setPromoted((p) => (p.includes(e) ? p : [...p, e]))
-      setAdded((a) => ({
-        ...a,
-        admins: a.admins.includes(e) ? a.admins : [...a.admins, e],
-      }))
-    },
-    [],
-  )
+  const promote = useCallback((email: string) => {
+    const e = norm(email)
+    setPromoted((p) => (p.includes(e) ? p : [...p, e]))
+    setAdded((a) => ({
+      ...a,
+      admins: a.admins.includes(e) ? a.admins : [...a.admins, e],
+    }))
+  }, [])
 
   const remove = useCallback(
     (kind: ListKind, email: string) => {
       const e = norm(email)
       if (e === ownerKey) return
       // A person added this session is simply dropped.
-      const isSaved = (kind === 'admins' ? savedAdmins : savedMembers).includes(e)
+      const isSaved = (kind === 'admins' ? savedAdmins : savedMembers).includes(
+        e,
+      )
       if (!isSaved) {
         setAdded((a) => ({ ...a, [kind]: a[kind].filter((x) => x !== e) }))
         if (kind === 'admins') setPromoted((p) => p.filter((x) => x !== e))
@@ -254,8 +249,7 @@ export function useAccessListDraft({
 
   const changeCount = useCallback(
     (kind: ListKind) => {
-      if (kind === 'admins')
-        return added.admins.length + removed.admins.length
+      if (kind === 'admins') return added.admins.length + removed.admins.length
       // Promotions count on the admin side.
       return (
         added.members.filter((e) => !promoted.includes(e)).length +

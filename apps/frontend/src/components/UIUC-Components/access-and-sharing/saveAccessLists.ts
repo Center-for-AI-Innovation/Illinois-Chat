@@ -6,7 +6,10 @@ import { type CourseMetadataOptionalForUpsert } from '~/types/courseMetadata'
 type Fields = Partial<
   Pick<
     CourseMetadataOptionalForUpsert,
-    'approved_emails_list' | 'course_admins' | 'is_private' | 'allow_logged_in_users'
+    | 'approved_emails_list'
+    | 'course_admins'
+    | 'is_private'
+    | 'allow_logged_in_users'
   >
 >
 

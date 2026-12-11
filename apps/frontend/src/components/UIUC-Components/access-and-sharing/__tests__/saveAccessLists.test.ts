@@ -8,13 +8,14 @@ import { saveCourseFields } from '../saveAccessLists'
 
 describe('saveCourseFields', () => {
   let qc: QueryClient
-  let invalidate: ReturnType<typeof vi.spyOn>
+  let invalidate: ReturnType<typeof vi.fn>
   const refetch = vi.fn()
   beforeEach(() => {
     call.mockReset()
     refetch.mockReset()
     qc = new QueryClient()
-    invalidate = vi.spyOn(qc, 'invalidateQueries')
+    invalidate = vi.fn().mockResolvedValue(undefined)
+    qc.invalidateQueries = invalidate as unknown as typeof qc.invalidateQueries
   })
 
   it('sends only the given fields and refreshes the right queries', async () => {
@@ -28,7 +29,9 @@ describe('saveCourseFields', () => {
     expect(ok).toBe(true)
     expect(call).toHaveBeenCalledWith('CS101', { course_admins: ['a@x.edu'] })
     expect(refetch).toHaveBeenCalledTimes(1)
-    const keys = invalidate.mock.calls.map((c: any) => c[0].queryKey)
+    const keys = invalidate.mock.calls.map(
+      (c) => (c[0] as { queryKey: unknown }).queryKey,
+    )
     expect(keys).toEqual([
       ['allCourseMetadata'],
       ['pagedChatbots'],
