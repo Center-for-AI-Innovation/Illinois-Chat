@@ -252,7 +252,7 @@ describe('docGroupsQueries hooks', () => {
     })
 
     const { result } = renderHook(
-      () => useAppendToDocGroup(courseName, queryClient, page),
+      () => useAppendToDocGroup(courseName, queryClient),
       { wrapper: Wrapper },
     )
 
@@ -346,7 +346,7 @@ describe('docGroupsQueries hooks', () => {
     queryClient.setQueryData(['documents', courseName, page], docsState)
 
     const { result } = renderHook(
-      () => useDeleteFromDocGroup(courseName, queryClient, page),
+      () => useDeleteFromDocGroup(courseName, queryClient),
       { wrapper: Wrapper },
     )
 

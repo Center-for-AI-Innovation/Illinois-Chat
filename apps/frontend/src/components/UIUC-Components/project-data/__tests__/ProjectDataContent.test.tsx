@@ -20,6 +20,12 @@ vi.mock('../../DocGroupsTable', () => ({
   ),
 }))
 
+vi.mock('../../ProjectFilesTable', () => ({
+  ProjectFilesTable: ({ course_name }: { course_name: string }) => (
+    <div data-testid="project-files-table">{course_name}</div>
+  ),
+}))
+
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({}) }))
 
 vi.mock('../../UploadNotification', () => ({ default: () => null }))
@@ -62,6 +68,14 @@ describe('ProjectDataContent', () => {
       .closest('section')
     expect(section).toContainElement(screen.getByTestId('doc-groups-table'))
     expect(screen.getByTestId('doc-groups-table')).toHaveTextContent('CS101')
+  })
+
+  it('renders the project files table under the Project Files heading', () => {
+    render(<ProjectDataContent projectName="CS101" />)
+    const section = screen
+      .getByRole('heading', { level: 2, name: 'Project Files' })
+      .closest('section')
+    expect(section).toContainElement(screen.getByTestId('project-files-table'))
   })
 
   it('puts the layout toggle in the Integrations heading row', () => {

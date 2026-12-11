@@ -97,7 +97,9 @@ describe('SiteAnnouncementBanner', () => {
     unmount()
 
     renderAt('/chatbots')
-    expect(screen.queryByText(/rebranded to Illinois Chat/)).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/rebranded to Illinois Chat/),
+    ).not.toBeInTheDocument()
   })
 
   it('renders nothing until the first fetch lands', () => {

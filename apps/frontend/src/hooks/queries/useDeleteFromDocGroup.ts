@@ -5,10 +5,11 @@ import {
   type DocumentGroup,
 } from '~/types/courseMaterials'
 
+type DocumentsPage = { final_docs: CourseDocument[]; total_count: number }
+
 export function useDeleteFromDocGroup(
   course_name: string,
   queryClient: QueryClient,
-  page: number,
 ) {
   // USAGE:
   // removeFromDocGroup(course_name).mutate({
@@ -66,34 +67,28 @@ export function useDeleteFromDocGroup(
         },
       )
 
-      const previousDocuments = queryClient.getQueryData([
-        'documents',
-        course_name,
-        page,
-      ])
-      queryClient.setQueryData(
-        ['documents', course_name, page],
-        (
-          old:
-            | { final_docs: CourseDocument[]; total_count: number }
-            | undefined,
-        ) => {
-          if (!old) return
-          // Perform the optimistic update
-          const updatedDocuments = old?.final_docs.map((doc) => {
-            if (doc.url === record.url || doc.s3_path === record.s3_path) {
-              return {
-                ...doc,
-                doc_groups: (doc.doc_groups || []).filter(
-                  (group) => group !== removedGroup,
-                ),
-              }
-            }
-            return doc
-          })
+      // Every cached page/filter/sort variant of the documents query, so the
+      // chips change on the table the user is looking at right away.
+      const previousDocuments = queryClient.getQueriesData<DocumentsPage>({
+        queryKey: ['documents', course_name],
+      })
+      queryClient.setQueriesData<DocumentsPage>(
+        { queryKey: ['documents', course_name] },
+        (old) => {
+          if (!old?.final_docs) return old
           return {
             ...old,
-            final_docs: updatedDocuments,
+            final_docs: old.final_docs.map((doc) => {
+              if (doc.url === record.url || doc.s3_path === record.s3_path) {
+                return {
+                  ...doc,
+                  doc_groups: (doc.doc_groups || []).filter(
+                    (group) => group !== removedGroup,
+                  ),
+                }
+              }
+              return doc
+            }),
           }
         },
       )
@@ -105,10 +100,9 @@ export function useDeleteFromDocGroup(
         ['documentGroups', course_name],
         context?.previousDocumentGroups,
       )
-      queryClient.setQueryData(
-        ['documents', course_name, page],
-        context?.previousDocuments,
-      )
+      for (const [key, data] of context?.previousDocuments ?? []) {
+        queryClient.setQueryData(key, data)
+      }
     },
     onSettled: () => {
       // Refetch after mutation or error

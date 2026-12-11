@@ -113,7 +113,9 @@ describe('AnnouncementBanner', () => {
     )
 
     expect(container).toBeEmptyDOMElement()
-    expect(screen.queryByText(/rebranded to Illinois Chat/)).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/rebranded to Illinois Chat/),
+    ).not.toBeInTheDocument()
   })
 
   it('falls back to the legacy env banner when nothing is configured', () => {

@@ -186,9 +186,8 @@ describe('admin console accessibility', () => {
   })
 
   it('ProjectConnectionsTable has no violations', async () => {
-    const { ProjectConnectionsTable } = await import(
-      '../ProjectConnectionsTable'
-    )
+    const { ProjectConnectionsTable } =
+      await import('../ProjectConnectionsTable')
     const { container } = renderWithProviders(<ProjectConnectionsTable />)
 
     await screen.findByText('alpha')
@@ -199,9 +198,8 @@ describe('admin console accessibility', () => {
 
   it('ProjectConnectionsTable exposes sort state to assistive tech', async () => {
     const user = userEvent.setup()
-    const { ProjectConnectionsTable } = await import(
-      '../ProjectConnectionsTable'
-    )
+    const { ProjectConnectionsTable } =
+      await import('../ProjectConnectionsTable')
     renderWithProviders(<ProjectConnectionsTable />)
 
     await screen.findByText('alpha')
@@ -227,9 +225,8 @@ describe('admin console accessibility', () => {
       ),
     )
 
-    const { ProjectConnectionsTable } = await import(
-      '../ProjectConnectionsTable'
-    )
+    const { ProjectConnectionsTable } =
+      await import('../ProjectConnectionsTable')
     const { container } = renderWithProviders(<ProjectConnectionsTable />)
 
     await screen.findByText('No project connections')
@@ -265,12 +262,22 @@ describe('admin console accessibility', () => {
   })
 
   it('shows a retryable access-check error instead of denying a real admin', async () => {
-    server.use(http.get('*/api/admin/me', () => HttpResponse.json({ error: 'Unavailable' }, { status: 500 })))
+    server.use(
+      http.get('*/api/admin/me', () =>
+        HttpResponse.json({ error: 'Unavailable' }, { status: 500 }),
+      ),
+    )
     const AdminPage = (await import('~/pages/admin')).default
     renderWithProviders(<AdminPage />)
-    await screen.findByText("Couldn't check your admin access", undefined, { timeout: 5000 })
+    await screen.findByText("Couldn't check your admin access", undefined, {
+      timeout: 5000,
+    })
     expect(screen.queryByText('Not a super admin')).not.toBeInTheDocument()
-    server.use(http.get('*/api/admin/me', () => HttpResponse.json({ isSuperAdmin: true })))
+    server.use(
+      http.get('*/api/admin/me', () =>
+        HttpResponse.json({ isSuperAdmin: true }),
+      ),
+    )
     await userEvent.setup().click(screen.getByRole('button', { name: /Retry/ }))
     await screen.findByDisplayValue('Scheduled maintenance Saturday.')
   })

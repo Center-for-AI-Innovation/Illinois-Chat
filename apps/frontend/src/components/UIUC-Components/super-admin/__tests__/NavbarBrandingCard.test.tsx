@@ -105,7 +105,9 @@ describe('NavbarBrandingCard', () => {
         expect.stringMatching(/^data:image\/png;base64,/),
       ),
     )
-    expect(screen.getByRole('img', { name: 'Uploaded logo' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('img', { name: 'Uploaded logo' }),
+    ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Save changes/ }))
 
@@ -125,8 +127,12 @@ describe('NavbarBrandingCard', () => {
     })
     await user.upload(screen.getByLabelText('Upload navbar logo'), file)
 
-    expect(await screen.findByText('That file is over 256 KB.')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Default logo' })).toBeInTheDocument()
+    expect(
+      await screen.findByText('That file is over 256 KB.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('img', { name: 'Default logo' }),
+    ).toBeInTheDocument()
   })
 
   it('disables reset while everything is already default', async () => {
@@ -171,6 +177,8 @@ describe('NavbarBrandingCard', () => {
       'src',
       '/media/logo_illinois.png',
     )
-    expect(screen.getByRole('button', { name: /Reset to defaults/ })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: /Reset to defaults/ }),
+    ).toBeDisabled()
   })
 })

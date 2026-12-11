@@ -144,11 +144,18 @@ describe('platform settings saves', () => {
         writes.push(body)
         if (body.version !== latest.version) {
           return HttpResponse.json(
-            { error: 'Settings changed since you loaded this form.', current: latest },
+            {
+              error: 'Settings changed since you loaded this form.',
+              current: latest,
+            },
             { status: 409 },
           )
         }
-        return HttpResponse.json({ saved: true, revalidated: true, version: 'v3' })
+        return HttpResponse.json({
+          saved: true,
+          revalidated: true,
+          version: 'v3',
+        })
       }),
     )
     const user = userEvent.setup()
@@ -170,15 +177,25 @@ describe('platform settings saves', () => {
 
   it('keeps the original form version when a background refetch arrives during editing', async () => {
     let submitted: unknown
-    server.use(http.put('*/api/admin/settings', async ({ request }) => {
-      submitted = await request.json()
-      return HttpResponse.json({ saved: true, revalidated: true, version: 'saved' })
-    }))
+    server.use(
+      http.put('*/api/admin/settings', async ({ request }) => {
+        submitted = await request.json()
+        return HttpResponse.json({
+          saved: true,
+          revalidated: true,
+          version: 'saved',
+        })
+      }),
+    )
     const user = userEvent.setup()
     const { queryClient } = renderWithProviders(<PlatformSettingsForm />)
     const title = await screen.findByDisplayValue('Initial title')
     await user.type(title, ' edited')
-    server.use(http.get('*/api/admin/settings', () => HttpResponse.json({ ...initial, version: 'other-admin-save' })))
+    server.use(
+      http.get('*/api/admin/settings', () =>
+        HttpResponse.json({ ...initial, version: 'other-admin-save' }),
+      ),
+    )
     await queryClient.refetchQueries({ queryKey: ['platformSettings'] })
     expect(title).toHaveValue('Initial title edited')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))

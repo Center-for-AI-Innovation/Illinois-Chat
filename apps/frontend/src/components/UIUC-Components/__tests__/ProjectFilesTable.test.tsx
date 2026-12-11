@@ -65,7 +65,7 @@ vi.mock('~/utils/handleExport', () => ({
 }))
 
 describe('ProjectFilesTable', () => {
-  it('renders success tab, filters/sorts, assigns groups, views and deletes documents, and opens export modal', async () => {
+  it('renders success tab, filters/sorts, assigns groups, views and deletes documents, and keeps Export hidden', async () => {
     const user = userEvent.setup()
     vi.spyOn(console, 'debug').mockImplementation(() => {})
     vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -77,8 +77,10 @@ describe('ProjectFilesTable', () => {
         '*/api/materialsTable/fetchProjectMaterials*',
         async ({ request }) => {
           const url = new URL(request.url)
-          const filterKey = url.searchParams.get('filter_key') ?? ''
-          const filterValue = url.searchParams.get('filter_value') ?? ''
+          const filterKey = Object.keys(
+            JSON.parse(url.searchParams.get('filters') ?? '{}'),
+          ).join(',')
+          const filterValue = ''
           const sortDir = url.searchParams.get('sort_direction') ?? 'desc'
 
           return HttpResponse.json({
@@ -149,7 +151,9 @@ describe('ProjectFilesTable', () => {
     await waitFor(() =>
       expect(
         fetchSpy.mock.calls.some(([url]) =>
-          /filter_key=readable_filename/.test(String(url)),
+          /filters=%7B%22readable_filename%22%3A%22hello%22%7D/.test(
+            String(url),
+          ),
         ),
       ).toBe(true),
     )
@@ -198,11 +202,8 @@ describe('ProjectFilesTable', () => {
       expect((axiosMod as any).default.delete).toHaveBeenCalled(),
     )
 
-    // Export modal is wired and openable.
-    await user.click(screen.getByRole('button', { name: /^Export$/ }))
-    expect(
-      await screen.findByText(/export all the documents and embeddings/i),
-    ).toBeInTheDocument()
+    // Export is hidden on purpose (needs a follow-up issue).
+    expect(screen.queryByRole('button', { name: /export/i })).toBeNull()
   }, 20_000)
 
   it('shows a toast when attempting to delete more than 100 selected records', async () => {
@@ -586,4 +587,114 @@ describe('ProjectFilesTable', () => {
       ),
     ).toBeInTheDocument()
   })
+})
+
+describe('ProjectFilesTable filters, tabs and paging', () => {
+  async function setup(opts: { tabValue?: string; total?: number } = {}) {
+    const user = userEvent.setup()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const docs = [1, 2].map((id) => ({
+      id,
+      readable_filename: `doc${id}.txt`,
+      s3_path: `cs101/doc${id}.txt`,
+      url: '',
+      base_url: '',
+      created_at: new Date().toISOString(),
+      doc_groups: [],
+    }))
+    server.use(
+      http.get('*/api/materialsTable/fetchProjectMaterials*', async () =>
+        HttpResponse.json({ final_docs: docs, total_count: opts.total ?? 2 }),
+      ),
+      http.get('*/api/materialsTable/fetchFailedDocuments*', async () =>
+        HttpResponse.json({
+          final_docs: [],
+          total_count: 0,
+          recent_fail_count: 3,
+        }),
+      ),
+    )
+    globalThis.__TEST_ROUTER__ = { asPath: '/CS101/project-data' }
+    const { ProjectFilesTable } = await import('../ProjectFilesTable')
+    const Harness = () => {
+      const [tab, setTab] = React.useState(opts.tabValue ?? 'success')
+      return (
+        <ProjectFilesTable
+          course_name="CS101"
+          tabValue={tab}
+          onTabChange={setTab}
+          failedCount={3}
+        />
+      )
+    }
+    renderWithProviders(<Harness />, { homeContext: { dispatch: vi.fn() } })
+    await screen.findByText('doc1.txt')
+    return { user, fetchSpy }
+  }
+
+  async function filterBy(user: any, label: string, text: string) {
+    await user.click(screen.getByRole('button', { name: `Filter by ${label}` }))
+    await user.type(await screen.findByLabelText(label), text)
+    await user.keyboard('{Escape}')
+  }
+
+  it('sends name AND URL filters together and shows chips joined by AND', async () => {
+    const { user, fetchSpy } = await setup()
+    await filterBy(user, 'File Name', 'notes')
+    await filterBy(user, 'URL', 'edu')
+
+    await waitFor(() =>
+      expect(
+        fetchSpy.mock.calls.some(([u]) => {
+          const raw = new URL(String(u), 'http://x').searchParams.get('filters')
+          return (
+            raw !== null &&
+            JSON.stringify(JSON.parse(raw)) ===
+              JSON.stringify({ readable_filename: 'notes', url: 'edu' })
+          )
+        }),
+      ).toBe(true),
+    )
+    const row = screen.getByTestId('filtering-by')
+    expect(row).toHaveTextContent('File Name: notes')
+    expect(row).toHaveTextContent('URL: edu')
+    expect(row).toHaveTextContent('AND')
+
+    await user.click(screen.getByRole('button', { name: 'Remove URL filter' }))
+    expect(screen.getByTestId('filtering-by')).not.toHaveTextContent('AND')
+    await user.click(screen.getByRole('button', { name: 'Clear all' }))
+    expect(screen.queryByTestId('filtering-by')).toBeNull()
+  }, 20_000)
+
+  it("keeps each tab's filters separate and badges only Failed", async () => {
+    const { user } = await setup()
+    await filterBy(user, 'File Name', 'notes')
+    expect(screen.getByTestId('filtering-by')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^Failed/ }))
+    await waitFor(() => expect(screen.queryByTestId('filtering-by')).toBeNull())
+    await user.click(screen.getByRole('button', { name: /^Success/ }))
+    expect(await screen.findByTestId('filtering-by')).toHaveTextContent(
+      'File Name: notes',
+    )
+    // Only the Failed toggle carries the count badge.
+    const badge = screen.getByText('3')
+    expect(badge.parentElement).toContainElement(
+      screen.getByRole('button', { name: /^Failed/ }),
+    )
+    expect(screen.getAllByText('3')).toHaveLength(1)
+  }, 20_000)
+
+  it('shows the Showing x–y of n caption with Previous/Next', async () => {
+    const { user, fetchSpy } = await setup({ total: 250 })
+    expect(screen.getByText('Showing 1–100 of 250')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(
+      await screen.findByText('Showing 101–200 of 250'),
+    ).toBeInTheDocument()
+    expect(
+      fetchSpy.mock.calls.some(([u]) => /from=100&to=199/.test(String(u))),
+    ).toBe(true)
+  }, 20_000)
 })

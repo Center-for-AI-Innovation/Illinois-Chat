@@ -320,9 +320,9 @@ describe('MakeQueryAnalysisPage', () => {
     await user.click(screen.getByLabelText('View by hour or day'))
     await clickOption(await screen.findByText('By Day of Week'))
     await waitFor(() =>
-      expect(
-        screen.getByLabelText('View by hour or day'),
-      ).toHaveTextContent('By Day of Week'),
+      expect(screen.getByLabelText('View by hour or day')).toHaveTextContent(
+        'By Day of Week',
+      ),
     )
 
     // Switch date ranges to cover multiple cases.
@@ -358,9 +358,9 @@ describe('MakeQueryAnalysisPage', () => {
       'Custom date range picker',
     )
     await user.click(datePickerTrigger)
-    const dayButtons = (
-      await screen.findAllByRole('button')
-    ).filter((button) => button.hasAttribute('data-day'))
+    const dayButtons = (await screen.findAllByRole('button')).filter((button) =>
+      button.hasAttribute('data-day'),
+    )
     await user.click(dayButtons[0]!)
     await user.click(dayButtons[dayButtons.length - 1]!)
 

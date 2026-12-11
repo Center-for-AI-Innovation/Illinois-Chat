@@ -61,7 +61,11 @@ describe('Navbar', () => {
   })
 
   it('uses the built-in logo when none is uploaded', async () => {
-    brandingResponds({ primaryWord: 'OSC', secondaryWord: 'Chat', logoUrl: null })
+    brandingResponds({
+      primaryWord: 'OSC',
+      secondaryWord: 'Chat',
+      logoUrl: null,
+    })
 
     const { container } = await renderNavbar()
 
