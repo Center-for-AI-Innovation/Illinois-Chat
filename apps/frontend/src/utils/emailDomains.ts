@@ -23,5 +23,10 @@ export function isAllowedEmailDomain(
   if (domains.length === 0) return true
   const at = email.lastIndexOf('@')
   if (at < 0) return false
-  return domains.includes(email.slice(at + 1).trim().toLowerCase())
+  return domains.includes(
+    email
+      .slice(at + 1)
+      .trim()
+      .toLowerCase(),
+  )
 }

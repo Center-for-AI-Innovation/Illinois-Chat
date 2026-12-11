@@ -53,7 +53,11 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
           avatar_url: '',
         }
       } catch (err) {
-        log.warn('could not load a member profile from Keycloak', { email }, err)
+        log.warn(
+          'could not load a member profile from Keycloak',
+          { email },
+          err,
+        )
         return { email }
       }
     }

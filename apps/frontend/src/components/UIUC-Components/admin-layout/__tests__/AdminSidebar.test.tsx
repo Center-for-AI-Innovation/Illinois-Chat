@@ -41,6 +41,18 @@ describe('AdminSidebar', () => {
     window.location.hash = ''
   })
 
+  it('lists User Access and Sharing first, with its sections as sub-items', () => {
+    expect(ADMIN_SETTINGS_PAGES[0]).toMatchObject({
+      title: 'User Access and Sharing',
+      path: 'access-and-sharing',
+    })
+    expect(ADMIN_SETTINGS_PAGES[0]!.sections?.map((s) => s.id)).toEqual([
+      'access-settings',
+      'members',
+      'admins',
+    ])
+  })
+
   it('lists every registered page with a course-scoped link', () => {
     renderSidebar('/[course_name]/dashboard')
 

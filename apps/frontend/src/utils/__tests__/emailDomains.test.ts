@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 async function load(value?: string) {
   vi.resetModules()
-  if (value === undefined) vi.stubEnv('NEXT_PUBLIC_RESTRICTED_EMAIL_DOMAINS', '')
+  if (value === undefined)
+    vi.stubEnv('NEXT_PUBLIC_RESTRICTED_EMAIL_DOMAINS', '')
   else vi.stubEnv('NEXT_PUBLIC_RESTRICTED_EMAIL_DOMAINS', value)
   return import('../emailDomains')
 }
