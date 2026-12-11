@@ -304,7 +304,7 @@ export function ProjectFilesTable({
     refetch: refetchDocuments,
   } = useFetchProjectMaterials({
     course_name,
-    page,
+    page: tabValue === 'failed' ? 1 : page,
     filters: tabFilters.success,
     sortColumn: sortStatus.columnAccessor,
     sortDirection: sortStatus.direction,
@@ -316,7 +316,7 @@ export function ProjectFilesTable({
     refetch: refetchFailedDocuments,
   } = useFetchFailedDocuments({
     course_name,
-    page,
+    page: tabValue === 'failed' ? page : 1,
     filters: tabFilters.failed,
     sortColumn: sortStatus.columnAccessor,
     sortDirection: sortStatus.direction,
@@ -327,6 +327,9 @@ export function ProjectFilesTable({
     if (recentFailCount !== undefined) setFailedCount(recentFailCount)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recentFailCount])
+
+  // The inactive tab's list stays on page 1 (its badge/count still loads), so
+  // paging one tab never fires requests at an offset the other tab lacks.
 
   // When the active tab's total shrinks (a delete empties the last page, or the
   // data refreshes), pull the real page back so the rows, the caption and the
