@@ -38,6 +38,7 @@ dependencies = [
   "python-docx==0.8.11",
   "python-pptx==0.6.23",  # not via unstructured[pptx]: that extra requires >=1.0.1
   "openpyxl==3.1.2",
+  "pyxlsb==1.0.10",  # .xlsb: openpyxl cannot open it; pandas (under unstructured) reads it with this
   "pysrt==1.1.2",
   "pandas>=2.2,<3",
   "numpy>=1.26.4,<2",  # what the 3.10 images ran; numpy 2 is a change of its own

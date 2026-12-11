@@ -26,10 +26,12 @@ import json
 import logging
 import os
 import shutil
+import struct
 import sys
 import tempfile
 import traceback
 import warnings
+import zipfile
 from unittest import mock
 
 LIBRARIES_NOT_AVAILABLE = "libraries not available"
@@ -59,6 +61,77 @@ def _make_xlsx(path: str) -> str:
     sheet.append(["smoke cell text", 42])
     workbook.save(path)
     return "smoke cell text"
+
+
+def _biff12_record(record_id: int, payload: bytes = b"") -> bytes:
+    """One BIFF12 record: the type as pyxlsb's ids store it (little-endian), then a 7-bit varint length."""
+    out = bytearray(record_id.to_bytes(1 if record_id <= 0xFF else 2, "little"))
+    length = len(payload)
+    while True:
+        byte, length = length & 0x7F, length >> 7
+        out.append(byte | (0x80 if length else 0))
+        if not length:
+            return bytes(out) + payload
+
+
+def _biff12_string(text: str) -> bytes:
+    return struct.pack("<I", len(text)) + text.encode("utf-16-le")
+
+
+def _make_xlsb(path: str) -> str:
+    """A one-sheet XLSB. No library we ship writes the format, so the parts are built here.
+
+    The cell text goes through the shared-string table, the way Excel stores it. The
+    package carries [Content_Types].xml because unstructured checks it is OOXML first.
+    """
+    rows = [["name", "value"], ["smoke xlsb text", 42]]
+    strings: list[str] = []
+
+    sheet = _biff12_record(0x0181)  # WORKSHEET
+    sheet += _biff12_record(0x0194, struct.pack("<4I", 0, len(rows) - 1, 0, 1))  # DIMENSION
+    sheet += _biff12_record(0x0191)  # SHEETDATA
+    for row_index, row in enumerate(rows):
+        sheet += _biff12_record(0x0000, struct.pack("<I", row_index) + bytes(21))  # ROW
+        for col_index, value in enumerate(row):
+            cell = struct.pack("<II", col_index, 0)
+            if isinstance(value, str):
+                strings.append(value)
+                sheet += _biff12_record(0x0007, cell + struct.pack("<I", len(strings) - 1))  # STRING
+            else:
+                sheet += _biff12_record(0x0005, cell + struct.pack("<d", value))  # FLOAT
+    sheet += _biff12_record(0x0192) + _biff12_record(0x0182)  # /SHEETDATA, /WORKSHEET
+
+    shared = _biff12_record(0x019F, struct.pack("<II", len(strings), len(strings)))  # SST
+    for text in strings:
+        shared += _biff12_record(0x0013, b"\x00" + _biff12_string(text))  # SI
+    shared += _biff12_record(0x01A0)  # /SST
+
+    book = _biff12_record(0x0183) + _biff12_record(0x018F)  # WORKBOOK, SHEETS
+    book += _biff12_record(  # SHEET
+        0x019C, struct.pack("<II", 0, 1) + _biff12_string("rId1") + _biff12_string("Sheet1")
+    )
+    book += _biff12_record(0x0190) + _biff12_record(0x0184)  # /SHEETS, /WORKBOOK
+
+    with zipfile.ZipFile(path, "w") as package:
+        package.writestr(
+            "[Content_Types].xml",
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="bin" ContentType="application/vnd.ms-excel.sheet.binary.macroEnabled.main"/>'
+            "</Types>",
+        )
+        package.writestr(
+            "xl/_rels/workbook.bin.rels",
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Target="worksheets/sheet1.bin" Type='
+            '"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet"/>'
+            "</Relationships>",
+        )
+        package.writestr("xl/workbook.bin", book)
+        package.writestr("xl/worksheets/sheet1.bin", sheet)
+        package.writestr("xl/sharedStrings.bin", shared)
+    return "smoke xlsb text"
 
 
 def _make_pptx(path: str) -> str:
@@ -225,6 +298,13 @@ def check_api_chat_upload_fallbacks(tmp: str, lenient: bool) -> None:
     cell_text = _make_xlsx(xlsx_path)
     assert cell_text in _page_text(UnstructuredExcelLoader(xlsx_path, mode="elements").load())
 
+    # openpyxl cannot open .xlsb, so the text only comes from the fallback, which needs pyxlsb.
+    xlsb_path = os.path.join(tmp, "sheet.xlsb")
+    xlsb_text = _make_xlsb(xlsb_path)
+    extracted = RetrievalService._extract_excel_content(None, xlsb_path)
+    assert LIBRARIES_NOT_AVAILABLE not in extracted, extracted
+    assert xlsb_text in extracted, extracted
+
     pptx_path = os.path.join(tmp, "deck.pptx")
     title_text = _make_pptx(pptx_path)
     assert title_text in _page_text(UnstructuredPowerPointLoader(pptx_path).load())
@@ -262,6 +342,10 @@ def check_worker_document_loaders(tmp: str, lenient: bool) -> None:
     xlsx_path = os.path.join(tmp, "sheet.xlsx")
     cell_text = _make_xlsx(xlsx_path)
     assert cell_text in _page_text(ingest.UnstructuredExcelLoader(xlsx_path, mode="elements").load())
+
+    xlsb_path = os.path.join(tmp, "sheet.xlsb")
+    xlsb_text = _make_xlsb(xlsb_path)
+    assert xlsb_text in _page_text(ingest.UnstructuredExcelLoader(xlsb_path, mode="elements").load())
 
     pptx_path = os.path.join(tmp, "deck.pptx")
     title_text = _make_pptx(pptx_path)
