@@ -27,7 +27,7 @@ dependencies = [
   "posthog==3.13.0",
   "sentry-sdk==2.21.0",
   "canvasapi==3.2.0",
-  "yt-dlp==2024.7.16",
+  "yt-dlp==2026.11.23",
   "brotli>=1.2.1",  # CVE-2026-111497; yt-dlp pulls brotli in unpinned
   "beautifulsoup4==4.12.2",
   # File parsing used by retrieval_service (chat uploads) and ingest.py.
