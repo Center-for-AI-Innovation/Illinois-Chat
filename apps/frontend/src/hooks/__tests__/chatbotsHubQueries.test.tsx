@@ -5,6 +5,7 @@ import { renderHook, waitFor } from '@testing-library/react'
 
 import { useFetchUserLastAccess } from '../queries/useFetchUserLastAccess'
 import { useFetchMaintainerProfiles } from '../queries/useFetchMaintainerProfiles'
+import { useFetchMemberProfiles } from '../queries/useFetchMemberProfiles'
 import { useFetchDocumentSummary } from '../queries/useFetchDocumentSummary'
 import { useSearchChatbots } from '../queries/useSearchChatbots'
 
@@ -236,5 +237,44 @@ describe('useSearchChatbots', () => {
     })
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(String(result.current.error)).toMatch(/Search failed/)
+  })
+})
+
+describe('useFetchMemberProfiles', () => {
+  it('stays idle without a course name and returns the profiles', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        profiles: [{ email: 'a@example.com' }],
+      }),
+    }) as unknown as typeof fetch
+
+    const { Wrapper } = createWrapper()
+    const { result, rerender } = renderHook(
+      ({ name }) => useFetchMemberProfiles(name),
+      { wrapper: Wrapper, initialProps: { name: '' } },
+    )
+    expect(result.current.fetchStatus).toBe('idle')
+
+    rerender({ name: 'CS101' })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(result.current.data).toEqual([{ email: 'a@example.com' }])
+    expect((globalThis.fetch as any).mock.calls[0][0]).toBe(
+      '/api/UIUC-api/getMemberProfiles?course_name=CS101',
+    )
+  })
+
+  it('surfaces a 403 as an error', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+    }) as unknown as typeof fetch
+    const { Wrapper } = createWrapper()
+    const { result } = renderHook(() => useFetchMemberProfiles('CS101'), {
+      wrapper: Wrapper,
+    })
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(result.current.error?.message).toContain('403')
   })
 })

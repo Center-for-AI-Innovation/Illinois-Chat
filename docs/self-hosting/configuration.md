@@ -72,6 +72,7 @@ On the full stack the object-storage service (`minio`, running the Silo image) l
 | `NEXT_PUBLIC_SIGNING_KEY` | dev | empty | root |
 | `SUPER_ADMIN_EMAILS` | full, dev | empty; comma-separated | root |
 | `NEXT_PUBLIC_SUPER_ADMIN_EMAILS` | dev | empty; set to the same value as `SUPER_ADMIN_EMAILS` | root |
+| `NEXT_PUBLIC_RESTRICTED_EMAIL_DOMAINS` | dev | empty (any domain); comma-separated exact-match allowlist of domains that can be added on the admin Access and Sharing page | root |
 | `DEFAULT_COURSE_ADMINS` | full, dev | empty; comma-separated admins added to every new chatbot (backend) | root |
 
 `NEXT_PUBLIC_SIGNING_KEY` encrypts the provider API keys chatbots store on their LLMs page. Without it those keys are stored in plaintext.
@@ -208,10 +209,10 @@ The default vector store is pgvector in the application Postgres. Qdrant is star
 
 The frontend, backend and worker images are built with `COPY . .` and no `.dockerignore`, and the backend and worker call `load_dotenv()` on start:
 
-- **Frontend** (context `apps/frontend`): the runner stage copies no `.env`, so server-only variables not listed in Compose's frontend `environment:` block (for example `TOOL_ROUTER_MODEL_ID`) are unset in the container. `NEXT_PUBLIC_*` values are inlined by `next build`, so values not passed as build args (`NEXT_PUBLIC_SIGNING_KEY`, `NEXT_PUBLIC_SUPER_ADMIN_EMAILS`) are present only if an `apps/frontend/.env` existed on the build machine.
+- **Frontend** (context `apps/frontend`): the runner stage copies no `.env`, so server-only variables not listed in Compose's frontend `environment:` block (for example `TOOL_ROUTER_MODEL_ID`) are unset in the container. `NEXT_PUBLIC_*` values are inlined by `next build`, so values not passed as build args (`NEXT_PUBLIC_SIGNING_KEY`, `NEXT_PUBLIC_SUPER_ADMIN_EMAILS`, `NEXT_PUBLIC_RESTRICTED_EMAIL_DOMAINS`) are present only if an `apps/frontend/.env` existed on the build machine.
 - **Backend** (context `apps/backend`): an `apps/backend/.env` left behind by an earlier `start-dev.sh` run is baked into the image and read at runtime, secrets included.
 - **Worker** (context `apps/backend/ai_ta_backend/rabbitmq`): bakes only a `.env` created from the worker template in that directory.
 
 Statements on this site such as "`/canvas_ingest` returns 500" or "no export email is sent" describe a clean build; a baked `.env` changes them.
 
-Root-template variables that no Compose file passes on and that therefore have no effect on the full stack: `NEXT_PUBLIC_KEYCLOAK_URL`, `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID`, `NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG` (hardcoded build args), `NEXT_PUBLIC_SIGNING_KEY`, `NEXT_PUBLIC_SUPER_ADMIN_EMAILS`, `TOOL_ROUTER_MODEL_ID`, `VLADS_OPENAI_KEY`, `NEXT_PUBLIC_POSTHOG_*`, `NOMIC_API_KEY`, `SENTRY_DSN`, `MINIO_*`, `SIM_ALLOWED_SIM_ORIGINS`.
+Root-template variables that no Compose file passes on and that therefore have no effect on the full stack: `NEXT_PUBLIC_KEYCLOAK_URL`, `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID`, `NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG` (hardcoded build args), `NEXT_PUBLIC_SIGNING_KEY`, `NEXT_PUBLIC_SUPER_ADMIN_EMAILS`, `NEXT_PUBLIC_RESTRICTED_EMAIL_DOMAINS`, `TOOL_ROUTER_MODEL_ID`, `VLADS_OPENAI_KEY`, `NEXT_PUBLIC_POSTHOG_*`, `NOMIC_API_KEY`, `SENTRY_DSN`, `MINIO_*`, `SIM_ALLOWED_SIM_ORIGINS`.

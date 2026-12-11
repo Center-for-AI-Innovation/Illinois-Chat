@@ -30,7 +30,7 @@ function AdminShell({
       <div className="flex min-h-0 flex-1 p-4 md:p-8">
         <SidebarProvider
           defaultOpen={Cookies.get(SIDEBAR_COOKIE_NAME) !== 'false'}
-          className="bg-background border-border min-h-0 overflow-hidden rounded-xl border shadow-sm"
+          className="bg-background border-border relative min-h-0 overflow-hidden rounded-xl border shadow-sm"
         >
           <AdminSidebar courseName={courseName} />
           <div className="flex min-w-0 flex-1 flex-col">
@@ -38,7 +38,7 @@ function AdminShell({
             <main
               id={ADMIN_CONTENT_ID}
               tabIndex={-1}
-              className="min-h-0 flex-1 overflow-y-auto outline-none motion-safe:scroll-smooth"
+              className="relative min-h-0 flex-1 overflow-y-auto outline-none motion-safe:scroll-smooth"
             >
               {children}
             </main>
