@@ -120,7 +120,10 @@ function buildOrderBy(sortBy: ChatbotsSortBy, sortDir: ChatbotsSortDir): SQL[] {
   const dir = sortDir === 'asc' ? asc : desc
   const primary =
     sortBy === 'name'
-      ? dir(sql`LOWER(${courseMetadata.course_name})`)
+      ? // Sort by the name people see: display name, else project name.
+        dir(
+          sql`LOWER(COALESCE(NULLIF(${courseMetadata.raw_metadata}->>'display_name', ''), ${courseMetadata.course_name}))`,
+        )
       : // asc()/desc() can't add NULLS LAST.
         sql`${dir(createdAt())} NULLS LAST`
   // Tiebreaker keeps pages deterministic.

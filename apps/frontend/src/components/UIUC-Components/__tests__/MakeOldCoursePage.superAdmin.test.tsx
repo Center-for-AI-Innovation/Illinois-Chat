@@ -12,6 +12,9 @@ vi.mock('~/components/Layout/SettingsLayout', () => ({
   ),
   getInitialCollapsedState: () => false,
 }))
+vi.mock('~/hooks/queries/useChatbotDisplayName', () => ({
+  useChatbotDisplayName: (courseName: string) => courseName,
+}))
 vi.mock('../UploadCard', () => ({
   UploadCard: () => <div>Upload documents</div>,
 }))

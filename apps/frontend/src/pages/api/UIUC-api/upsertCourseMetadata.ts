@@ -12,6 +12,10 @@ import { writeCourseMetadata } from '~/utils/courseMetadataStore'
 import { upsertChatbotTags } from '~/utils/chatbotTagsRegistry'
 import { superAdmins } from '~/utils/superAdmins'
 import { withCourseOwnerOrAdminAccess } from '~/server/authorization'
+import {
+  getDisplayNameError,
+  normalizeDisplayName,
+} from '~/utils/chatbotDisplayName'
 import { getLogger } from '~/utils/server/log'
 
 const log = getLogger('api.upsertCourseMetadata')
@@ -26,6 +30,21 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
   if (!courseName) {
     log.warn('missing courseName')
     return res.status(400).json({ success: false, error: 'Missing courseName' })
+  }
+
+  // Display name: free text, capped; an empty value clears it.
+  if (courseMetadata && 'display_name' in courseMetadata) {
+    const raw = courseMetadata.display_name
+    if (raw != null && typeof raw !== 'string') {
+      return res
+        .status(400)
+        .json({ success: false, error: 'display_name must be a string' })
+    }
+    const displayNameError = getDisplayNameError(raw ?? '')
+    if (displayNameError) {
+      return res.status(400).json({ success: false, error: displayNameError })
+    }
+    courseMetadata.display_name = normalizeDisplayName(raw)
   }
 
   // Read outside the try: a failed read must stop the request with a 503 from

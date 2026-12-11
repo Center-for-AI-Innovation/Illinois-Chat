@@ -8,6 +8,7 @@ import SettingsLayout, {
 import GlobalFooter from './GlobalFooter'
 
 import { type CourseMetadata } from '~/types/courseMetadata'
+import { useChatbotDisplayName } from '~/hooks/queries/useChatbotDisplayName'
 import { CannotEditCourse } from './CannotEditCourse'
 import DocumentGroupsCard from './DocumentGroupsCard'
 import DocumentsCard from './DocumentsCard'
@@ -28,6 +29,8 @@ const MakeOldCoursePage = ({
     getInitialCollapsedState,
   )
   const router = useRouter()
+  // Hook rather than metadata prop: it follows display-name edits on this page.
+  const displayName = useChatbotDisplayName(course_name)
 
   if (
     metadata &&
@@ -47,7 +50,7 @@ const MakeOldCoursePage = ({
       setSidebarCollapsed={setSidebarCollapsed}
     >
       <Head>
-        <title>{course_name} — Dashboard — Illinois Chat</title>
+        <title>{`${displayName} — Dashboard — Illinois Chat`}</title>
         <meta
           name="description"
           content="The AI teaching assistant built for students at UIUC."
@@ -59,7 +62,7 @@ const MakeOldCoursePage = ({
         tabIndex={-1}
         className="course-page-main flex min-h-(--page-viewport-height) w-full flex-col items-center"
       >
-        <h1 className="sr-only">{course_name} Dashboard</h1>
+        <h1 className="sr-only">{displayName} Dashboard</h1>
         <div className="items-left flex w-full flex-col justify-center py-0">
           <div className="flex w-full flex-col items-center">
             {/* Upload Card Section */}
