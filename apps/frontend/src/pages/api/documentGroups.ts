@@ -15,13 +15,9 @@ import {
 
 import { updateDocGroupsInVectorStore } from '~/utils/vectorUtils'
 import {
-  getCourseMetadata,
-  isCourseAdmin,
-  isCourseOwner,
+  requireCourseOwnerOrAdmin,
   withCourseAccessFromRequest,
 } from '~/server/authorization'
-import { withAuth } from '~/utils/authMiddleware'
-import { isSuperAdminAsync } from '~/utils/superAdmins.server'
 
 interface RequestBody {
   action:
@@ -46,6 +42,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
 
     try {
       if (action === 'addDocumentsToDocGroup' && doc) {
+        if (!(await requireCourseOwnerOrAdmin(req, res, courseName))) return
         console.log('Adding documents to doc group:', doc)
 
         posthog.capture('add_doc_group', {
@@ -86,6 +83,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
           })
         }
       } else if (action === 'appendDocGroup' && doc && docGroup) {
+        if (!(await requireCourseOwnerOrAdmin(req, res, courseName))) return
         console.log('Appending doc group:', docGroup, 'to doc:', doc)
 
         posthog.capture('append_doc_group', {
@@ -135,6 +133,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
           })
         }
       } else if (action === 'removeDocGroup' && doc && docGroup) {
+        if (!(await requireCourseOwnerOrAdmin(req, res, courseName))) return
         console.log('Removing doc group: ', docGroup, 'from doc: ', doc)
 
         posthog.capture('remove_doc_group', {
@@ -171,6 +170,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
         docGroup &&
         enabled !== undefined
       ) {
+        if (!(await requireCourseOwnerOrAdmin(req, res, courseName))) return
         console.log('Updating doc group status: ', docGroup, 'to: ', enabled)
         await updateDocGroupStatus(courseName, docGroup, enabled)
         res.status(200).json({ success: true })
@@ -182,39 +182,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
             .json({ success: false, error: 'Document group name is required' })
         }
 
-        // 'any' access skips withAuth on public courses, so req.user can be
-        // missing even with a valid token. Resolve it the same way withAuth
-        // does; withAuth answers 401 itself when there is no valid token.
-        if (!req.user) {
-          let authenticated = false
-          await withAuth(async () => {
-            authenticated = true
-          })(req, res)
-          if (!authenticated) return
-        }
-        if (!req.user?.email) {
-          return res
-            .status(401)
-            .json({ success: false, error: 'Authentication required' })
-        }
-        const meta = await getCourseMetadata(courseName)
-        // The wrapper already 404s a missing project; this only narrows the type
-        // and covers metadata disappearing between the two reads.
-        if (!meta) {
-          return res
-            .status(404)
-            .json({ success: false, error: 'Project not found' })
-        }
-        const allowed =
-          isCourseOwner(req.user, meta) ||
-          isCourseAdmin(req.user, meta) ||
-          (await isSuperAdminAsync(req.user.email))
-        if (!allowed) {
-          return res.status(403).json({
-            success: false,
-            error: 'Only project owners and admins can create document groups',
-          })
-        }
+        if (!(await requireCourseOwnerOrAdmin(req, res, courseName))) return
 
         try {
           const created = await createDocGroup(courseName, name)
