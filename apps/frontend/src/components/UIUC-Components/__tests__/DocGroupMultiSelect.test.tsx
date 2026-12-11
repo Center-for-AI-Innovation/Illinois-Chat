@@ -50,7 +50,7 @@ describe('DocGroupMultiSelect', () => {
     expect(onChange).toHaveBeenCalledWith(['Group B'])
   })
 
-  it('shows the empty state, not a create option, for an unknown name', async () => {
+  it('creates a new group when typing a name with no exact match', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
 
@@ -69,9 +69,13 @@ describe('DocGroupMultiSelect', () => {
     await user.click(input)
     await user.type(input, 'Brand New Group')
 
-    expect(await screen.findByText(/No matching groups/)).toBeInTheDocument()
-    expect(screen.queryByRole('option')).not.toBeInTheDocument()
-    expect(onChange).not.toHaveBeenCalled()
+    const createOption = await screen.findByRole('option', {
+      name: '+ Create "Brand New Group"',
+    })
+    await user.click(createOption)
+
+    // The plain created string round-trips out, never the internal sentinel object.
+    expect(onChange).toHaveBeenCalledWith(['Brand New Group'])
   })
 
   it('removes a selected chip via its remove button', async () => {

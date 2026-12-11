@@ -20,6 +20,11 @@ export interface DocGroupOption {
   label: string
 }
 
+interface DocGroupComboboxItem extends DocGroupOption {
+  /** Present only on the synthesized "Create …" sentinel item. */
+  creatable?: string
+}
+
 interface DocGroupMultiSelectProps {
   data: DocGroupOption[]
   value: string[]
@@ -32,21 +37,26 @@ interface DocGroupMultiSelectProps {
 }
 
 /**
- * A searchable, multi-select combobox for assigning existing document groups.
- * New groups are created from the New Group button in the Document Groups
- * table, so this never offers to create one.
+ * A searchable, multi-select, create-on-type combobox for assigning document
+ * groups. Base UI's combobox has no built-in `creatable` concept, so
+ * create-on-type is hand-built here: a synthesized sentinel item
+ * is appended to the filtered list whenever the query has no exact match,
+ * and selecting it creates (and immediately selects) a plain string entry
+ * instead of leaking the sentinel object out through `onChange`.
  */
 export function DocGroupMultiSelect({
   data,
   value,
   onChange,
   placeholder = 'Select Group',
-  nothingFoundText = 'No matching groups. Create one with New Group in Document Groups.',
+  nothingFoundText = 'No groups... Start typing to create a new one ✨',
   disabled = false,
   className,
   'aria-label': ariaLabel,
 }: DocGroupMultiSelectProps) {
-  const selectedItems: DocGroupOption[] = value.map(
+  const [query, setQuery] = React.useState('')
+
+  const selectedItems: DocGroupComboboxItem[] = value.map(
     (name) =>
       data.find((option) => option.value === name) ?? {
         value: name,
@@ -54,17 +64,50 @@ export function DocGroupMultiSelect({
       },
   )
 
+  const trimmed = query.trim()
+  const lowered = trimmed.toLocaleLowerCase()
+  const exactMatchExists = data.some(
+    (option) => option.label.trim().toLocaleLowerCase() === lowered,
+  )
+
+  const itemsForView: DocGroupComboboxItem[] =
+    trimmed !== '' && !exactMatchExists
+      ? [
+          ...data,
+          {
+            creatable: trimmed,
+            value: `create:${lowered}`,
+            label: `+ Create "${trimmed}"`,
+          },
+        ]
+      : data
+
   return (
     <Combobox
-      items={data}
+      items={itemsForView}
       multiple
       autoHighlight
       isItemEqualToValue={(item, val) =>
-        (item as DocGroupOption).value === (val as DocGroupOption).value
+        (item as DocGroupComboboxItem).value ===
+        (val as DocGroupComboboxItem).value
       }
       value={selectedItems}
+      inputValue={query}
+      onInputValueChange={setQuery}
       onValueChange={(next) => {
-        onChange((next as DocGroupOption[]).map((item) => item.value))
+        const nextItems = next as DocGroupComboboxItem[]
+        const creatableSelection = nextItems.find((item) => item.creatable)
+
+        const clean = nextItems.filter((item) => !item.creatable)
+        if (creatableSelection) {
+          const createdName = creatableSelection.creatable as string
+          if (!clean.some((item) => item.value === createdName)) {
+            clean.push({ value: createdName, label: createdName })
+          }
+        }
+
+        setQuery('')
+        onChange(clean.map((item) => item.value))
       }}
       disabled={disabled}
     >
@@ -75,7 +118,7 @@ export function DocGroupMultiSelect({
       >
         <ComboboxChips>
           <ComboboxValue>
-            {(items: DocGroupOption[]) => (
+            {(items: DocGroupComboboxItem[]) => (
               <>
                 {items.map((item) => (
                   <ComboboxChip key={item.value} aria-label={item.label}>
@@ -95,7 +138,7 @@ export function DocGroupMultiSelect({
       <ComboboxContent>
         <ComboboxEmpty>{nothingFoundText}</ComboboxEmpty>
         <ComboboxList>
-          {(item: DocGroupOption) => (
+          {(item: DocGroupComboboxItem) => (
             <ComboboxItem key={item.value} value={item}>
               {item.label}
             </ComboboxItem>

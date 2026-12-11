@@ -816,6 +816,26 @@ describe('ProjectFilesTable filters, tabs and paging', () => {
     expect(screen.getByText('Showing 1–50 of 50')).toBeInTheDocument()
   }, 20_000)
 
+  it('creates and assigns a new group when a new name is typed in the row', async () => {
+    const { user } = await setup()
+    appendToDocGroupMutate.mockClear()
+    const [rowCombobox] = screen.getAllByRole('combobox', {
+      name: 'Assign document groups',
+    })
+    await user.click(rowCombobox!)
+    await user.type(rowCombobox!, 'Brand New Group')
+    await user.click(
+      await screen.findByRole('option', {
+        name: '+ Create "Brand New Group"',
+      }),
+    )
+    await waitFor(() =>
+      expect(appendToDocGroupMutate).toHaveBeenCalledWith(
+        expect.objectContaining({ appendedGroup: 'Brand New Group' }),
+      ),
+    )
+  }, 20_000)
+
   it('shows the Showing x–y of n caption with Previous/Next', async () => {
     const { user, fetchSpy } = await setup({ total: 250 })
     expect(screen.getByText('Showing 1–100 of 250')).toBeInTheDocument()
