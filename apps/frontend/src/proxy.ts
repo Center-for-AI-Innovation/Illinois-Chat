@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
-import { getKeycloakBaseFromHost } from '~/utils/authHelpers'
 
 // // Private by default, public routes are defined below (regex)
 // const isPublicRoute = createRouteMatcher([
@@ -23,19 +22,6 @@ const PUBLIC_ROUTES = [
   '/:singleLevel([^/]+)/chat',
 ]
 
-// Helper to check if this is a preview deployment
-const isPreviewDeployment = () => {
-  return process.env.NEXT_PUBLIC_VERCEL_ENV === 'preview'
-}
-
-// Helper to check if this is an auth-related path
-const isAuthPath = (pathname: string, search: string) => {
-  // Check if this is the initial auth request (not the callback)
-  return (
-    pathname === '/' && !search.includes('code=') && !search.includes('state=')
-  )
-}
-
 // Create a middleware handler that runs before auth
 function materialsRedirectMiddleware(request: NextRequest) {
   const url = request.nextUrl
@@ -56,40 +42,7 @@ function materialsRedirectMiddleware(request: NextRequest) {
 
 // Combine the middlewares
 export default async function proxy(request: NextRequest) {
-  const { pathname, search, origin } = request.nextUrl
-
-  // Only redirect the initial auth request, not the callback
-  if (isPreviewDeployment() && isAuthPath(pathname, search)) {
-    const stateData = {
-      redirect: origin,
-      timestamp: Date.now(),
-    }
-    const encodedState = Buffer.from(JSON.stringify(stateData))
-      .toString('base64')
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '')
-
-    // Redirect to Keycloak auth URL directly
-    const hostname =
-      request.headers.get('x-forwarded-host') ??
-      request.headers.get('host') ??
-      'localhost'
-
-    const keycloakBaseUrl = getKeycloakBaseFromHost(hostname)
-    const keycloakUrl = `${keycloakBaseUrl}realms/${process.env.NEXT_PUBLIC_KEYCLOAK_REALM}/protocol/openid-connect/auth`
-    const authUrl = new URL(keycloakUrl)
-    authUrl.searchParams.set(
-      'client_id',
-      process.env.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID || 'uiucchat',
-    )
-    authUrl.searchParams.set('redirect_uri', origin)
-    authUrl.searchParams.set('state', encodedState)
-    authUrl.searchParams.set('response_type', 'code')
-    authUrl.searchParams.set('scope', 'openid profile email')
-
-    return NextResponse.redirect(authUrl)
-  }
+  const { pathname } = request.nextUrl
 
   // Allow auth callbacks to proceed without interference
   if (
