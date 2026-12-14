@@ -2,7 +2,14 @@ import { type MouseEvent, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { cva } from 'class-variance-authority'
-import { ChevronRight, Monitor, Moon, Sun, Undo2 } from 'lucide-react'
+import {
+  ChevronRight,
+  MessageSquareReply,
+  Monitor,
+  Moon,
+  Sun,
+  Undo2,
+} from 'lucide-react'
 
 import { Avatar, AvatarImage } from '@/components/shadcn/ui/avatar'
 import { buttonVariants } from '@/components/shadcn/ui/button'
@@ -241,8 +248,11 @@ function SidebarBody({ courseName }: { courseName: string }) {
 
   return (
     <>
-      <SidebarHeader>
-        <div className="flex items-center gap-2 p-2">
+      {/* Rail spacing follows the Figma rail: 12 px top / 8 px sides, 32 px
+          column centred in 48 px, 8 px between logo, Go to Chat, divider and
+          the list, 4 px between list items. */}
+      <SidebarHeader className={cn(collapsed && 'px-2 pt-3 pb-0')}>
+        <div className={cn('flex items-center gap-2', !collapsed && 'p-2')}>
           <Avatar shape="square" className="bg-(--illinois-blue) p-1">
             <AvatarImage src="/media/logo_illinois.png" alt="" />
           </Avatar>
@@ -253,7 +263,7 @@ function SidebarBody({ courseName }: { courseName: string }) {
           )}
         </div>
       </SidebarHeader>
-      <div className="px-2">
+      <div className={cn('px-2', collapsed && 'pt-2')}>
         {collapsed ? (
           <>
             <Tooltip>
@@ -269,7 +279,7 @@ function SidebarBody({ courseName }: { courseName: string }) {
                   />
                 }
               >
-                <Undo2 aria-hidden="true" />
+                <MessageSquareReply aria-hidden="true" />
               </TooltipTrigger>
               <TooltipContent side="right">Go to Chat</TooltipContent>
             </Tooltip>
@@ -292,8 +302,8 @@ function SidebarBody({ courseName }: { courseName: string }) {
         )}
       </div>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarMenu>
+        <SidebarGroup className={cn(collapsed && 'px-2 pt-2 pb-0')}>
+          <SidebarMenu className={cn(collapsed && 'gap-1')}>
             <PageItem
               page={ADMIN_HOME_PAGE}
               courseName={courseName}
@@ -305,7 +315,7 @@ function SidebarBody({ courseName }: { courseName: string }) {
           <SidebarGroupLabel className="group-data-[collapsible=icon]:pointer-events-none">
             Project Settings
           </SidebarGroupLabel>
-          <SidebarMenu>
+          <SidebarMenu className={cn(collapsed && 'mt-1 gap-1')}>
             {ADMIN_SETTINGS_PAGES.map((page) => (
               <PageItem
                 key={page.path}
@@ -319,7 +329,12 @@ function SidebarBody({ courseName }: { courseName: string }) {
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="border-sidebar-border border-t">
+      <SidebarFooter
+        className={cn(
+          'border-sidebar-border border-t',
+          collapsed && 'border-t-0 px-2 pt-2 pb-3',
+        )}
+      >
         <ThemeSwitcher collapsed={collapsed} />
       </SidebarFooter>
     </>
