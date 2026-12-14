@@ -4,7 +4,7 @@ A super admin is a platform operator. Chatbot admins manage the chatbots they be
 
 ## What a super admin can do
 
-- **See every chatbot.** The project list and chatbot search return all chatbots, not only the ones the account owns or administers.
+- **See every chatbot.** The project list, chatbot search and the home page chatbot sections return every chatbot that is not frozen, not only the ones the account owns or administers.
 - **Open and edit any chatbot.** A chatbot's admin pages and the project APIs treat a super admin as a chatbot admin, without the account being listed on the chatbot.
 - **Use the `/admin` console**, linked from the navbar for super admins only:
     - **Platform**: the announcement banner, maintenance mode and navbar branding.
