@@ -24,9 +24,6 @@ import {
   type ReactNode,
 } from 'react'
 
-// import { SpeedInsights } from '@vercel/speed-insights/next'
-import { Analytics } from '@vercel/analytics/next'
-
 import { ThemeProvider } from '~/contexts/ThemeContext'
 import {
   isMaintenanceBypassRoute,
@@ -203,8 +200,6 @@ const MyApp: AppType = ({ Component, pageProps: { ...pageProps } }) => {
       <KeycloakProvider>
         <QueryClientProvider client={queryClient}>
           <PostHogProvider client={posthog}>
-            {/* <SpeedInsights /> */}
-            <Analytics />
             <ReactQueryDevtools
               initialIsOpen={false}
               position="left"
