@@ -47,6 +47,8 @@ export type GetChatbotsOptions = Partial<PageParams> & {
   type?: ChatbotProjectType
   /** Drop bots whose first projectType tag is one of these; untagged bots stay. */
   excludeTypes?: ChatbotProjectType[]
+  /** Platform super admins see every unfrozen bot in 'others', not just accessible ones. */
+  isSuperAdmin?: boolean
 }
 // Check the user is owner/admin of the bot
 const ownedPredicate = (userEmail: string) =>
@@ -98,7 +100,9 @@ function buildWhere(opts: GetChatbotsOptions): SQL {
     eq(courseMetadata.is_frozen, false), // exclude frozen bots
     opts.user === 'owned' // filter by ownership (bots you own vs member) if requested
       ? owned
-      : and(accessiblePredicate(userEmail), not(owned)),
+      : opts.isSuperAdmin
+        ? not(owned)
+        : and(accessiblePredicate(userEmail), not(owned)),
     opts.visibility && visibilityPredicate(opts.visibility), // filter by access level if requested
     opts.type && eq(firstProjectType, opts.type), // filter by chatbot type
     opts.excludeTypes?.length // filter out specific chatbot types if requested
@@ -168,6 +172,7 @@ export async function getChatbots(
       row.course_name,
       row.raw_metadata as CourseMetadata,
       opts.userEmail,
+      opts.isSuperAdmin,
     ),
     created_at: row.created_at?.toISOString(),
   }))

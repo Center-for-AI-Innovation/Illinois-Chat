@@ -7,6 +7,7 @@ import {
   type PageParams,
 } from '~/utils/getChatbots'
 import { getLogger } from '~/utils/server/log'
+import { isSuperAdminAsync } from '~/utils/superAdmins.server'
 
 const log = getLogger('chatbotsSectionHandler')
 
@@ -30,10 +31,12 @@ export function chatbotsSectionHandler(options: SectionOptions, label: string) {
     }
 
     try {
+      const isSuperAdmin = await isSuperAdminAsync(userEmail)
       const data = await getChatbots({
         userEmail,
         ...options,
         ...parsed.params,
+        isSuperAdmin,
       })
       return res.status(200).json(data)
     } catch (error) {
