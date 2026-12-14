@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const getChatbots = vi.hoisted(() => vi.fn())
+const isSuperAdminAsync = vi.hoisted(() => vi.fn())
 
 vi.mock('~/utils/authMiddleware', () => ({
   withAuth: (handler: unknown) => handler,
@@ -10,6 +11,8 @@ vi.mock('~/utils/getChatbots', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getChatbots,
 }))
+
+vi.mock('~/utils/superAdmins.server', () => ({ isSuperAdminAsync }))
 
 import { chatbotsSectionHandler } from '../chatbotsSectionHandler'
 
@@ -48,6 +51,7 @@ const call = async (
 
 beforeEach(() => {
   getChatbots.mockReset()
+  isSuperAdminAsync.mockReset().mockResolvedValue(false)
 })
 
 describe('chatbotsSectionHandler', () => {
@@ -64,7 +68,19 @@ describe('chatbotsSectionHandler', () => {
       limit: 10,
       sortBy: 'created_at',
       sortDir: 'desc',
+      isSuperAdmin: false,
     })
+    expect(isSuperAdminAsync).toHaveBeenCalledWith('me@x.edu')
+  })
+
+  it('passes the super admin flag through to getChatbots', async () => {
+    isSuperAdminAsync.mockResolvedValue(true)
+    getChatbots.mockResolvedValue({ results: [], total: 0 })
+    const res = await call({})
+    expect(res.statusCode).toBe(200)
+    expect(getChatbots).toHaveBeenCalledWith(
+      expect.objectContaining({ isSuperAdmin: true }),
+    )
   })
 
   it.each([

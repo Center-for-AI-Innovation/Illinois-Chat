@@ -119,6 +119,20 @@ describe('getChatbots', () => {
     expect(sql).toMatch(/and not \(/i)
   })
 
+  it('others for a super admin: skips the access check, still excludes owned and frozen', async () => {
+    await getChatbots({
+      userEmail: 'me@x.edu',
+      user: 'others',
+      isSuperAdmin: true,
+    })
+    const { sql, params } = render(calls.where)
+    expect(sql).not.toContain('approved_emails_list')
+    expect(sql).not.toContain('allow_logged_in_users')
+    expect(sql).toContain('"course_metadata"."is_frozen" = $')
+    expect(params).toContain(false)
+    expect(sql).toMatch(/and not \(/i)
+  })
+
   it('applies visibility, type and excludeTypes', async () => {
     await getChatbots({
       userEmail: 'me@x.edu',
