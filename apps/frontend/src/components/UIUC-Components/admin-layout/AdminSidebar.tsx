@@ -12,14 +12,6 @@ import {
   CollapsibleTrigger,
 } from '@/components/shadcn/ui/collapsible'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from '@/components/shadcn/ui/dropdown-menu'
-import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -89,7 +81,6 @@ function PageItem({
   collapsed: boolean
 }) {
   const router = useRouter()
-  const [menuOpen, setMenuOpen] = useState(false)
   const { isMobile, setOpenMobile } = useSidebar()
   const href = `/${courseName}/${page.path}`
   const isCurrent = activePath === page.path
@@ -107,7 +98,9 @@ function PageItem({
     void router.replace(href, undefined, { shallow: true, scroll: false })
   }
 
-  if (!page.sections?.length) {
+  // In the rail every item, sectioned or not, is a plain link to its page with
+  // a name tooltip; the section list only shows in the expanded sidebar.
+  if (collapsed || !page.sections?.length) {
     return (
       <SidebarMenuItem>
         <SidebarMenuButton
@@ -125,42 +118,9 @@ function PageItem({
     )
   }
 
-  // In the rail there is no room for the section list: a click opens a
-  // flyout with the sections instead of navigating. Hover only shows the
-  // page-name tooltip, which is hidden while the flyout is open.
-  if (collapsed) {
-    return (
-      <SidebarMenuItem>
-        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-          <SidebarMenuButton
-            tooltip={{ children: page.title, hidden: menuOpen }}
-            isActive={isCurrent}
-            aria-current={isCurrent ? 'page' : undefined}
-            render={<DropdownMenuTrigger />}
-          >
-            <Icon aria-hidden="true" />
-            <span>{page.title}</span>
-          </SidebarMenuButton>
-          <DropdownMenuContent side="right" align="start">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>{page.title}</DropdownMenuLabel>
-              {page.sections.map((section) => (
-                <DropdownMenuItem
-                  key={section.id}
-                  render={<Link href={`${href}#${section.id}`} />}
-                >
-                  {section.title}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </SidebarMenuItem>
-    )
-  }
-
   // On the page itself, highlight the section in the hash (first by default).
-  const activeSection = isCurrent ? hash || page.sections[0]?.id : undefined
+  const sections = page.sections ?? []
+  const activeSection = isCurrent ? hash || sections[0]?.id : undefined
 
   return (
     <Collapsible defaultOpen={isCurrent} render={<SidebarMenuItem />}>
@@ -186,7 +146,7 @@ function PageItem({
       </CollapsibleTrigger>
       <CollapsibleContent>
         <SidebarMenuSub>
-          {page.sections.map((section) => (
+          {sections.map((section) => (
             <SidebarMenuSubItem key={section.id}>
               <SidebarMenuSubButton
                 isActive={activeSection === section.id}

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { SidebarProvider, useSidebar } from '@/components/shadcn/ui/sidebar'
@@ -213,8 +213,8 @@ describe('AdminSidebar', () => {
         '/CS101/tools',
       )
       expect(
-        screen.getByRole('button', { name: 'AI Models (LLMs)' }),
-      ).toBeInTheDocument()
+        screen.getByRole('link', { name: 'AI Models (LLMs)' }),
+      ).toHaveAttribute('href', '/CS101/ai-models')
     })
 
     it('shows a tooltip with the page name on hover', async () => {
@@ -238,34 +238,23 @@ describe('AdminSidebar', () => {
       expect(tools).toHaveAttribute('aria-current', 'page')
     })
 
-    it('opens a section flyout on click, not on hover', async () => {
+    it('shows a tooltip on hover and links straight to a page with sections', async () => {
       const user = userEvent.setup()
       renderRail()
-      const trigger = screen.getByRole('button', { name: 'AI Models (LLMs)' })
+      const link = screen.getByRole('link', { name: 'AI Models (LLMs)' })
 
-      await user.hover(trigger)
+      expect(link).toHaveAttribute('href', '/CS101/ai-models')
+      await user.hover(link)
+
       expect(
         await screen.findByText('AI Models (LLMs)', {
           selector: '[data-slot="tooltip-content"]',
         }),
       ).toBeInTheDocument()
       expect(screen.queryByRole('menu')).not.toBeInTheDocument()
-
-      await user.click(trigger)
-      const item = await screen.findByRole('menuitem', {
-        name: 'Set the Default Model',
-      })
-      expect(item).toHaveAttribute('href', '/CS101/ai-models#default-model')
-      await waitFor(() =>
-        expect(
-          document.querySelector('[data-slot="tooltip-content"]'),
-        ).toBeNull(),
-      )
-
-      await user.keyboard('{Escape}')
-      await waitFor(() =>
-        expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
-      )
+      expect(
+        screen.queryByRole('link', { name: 'Set the Default Model' }),
+      ).not.toBeInTheDocument()
     })
 
     it('cycles the theme on each click of the footer icon', async () => {
