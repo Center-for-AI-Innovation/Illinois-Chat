@@ -342,7 +342,9 @@ function SidebarBody({ courseName }: { courseName: string }) {
               collapsed={collapsed}
             />
           </SidebarMenu>
-          <SidebarGroupLabel>Project Settings</SidebarGroupLabel>
+          <SidebarGroupLabel className="group-data-[collapsible=icon]:pointer-events-none">
+            Project Settings
+          </SidebarGroupLabel>
           <SidebarMenu>
             {ADMIN_SETTINGS_PAGES.map((page) => (
               <PageItem
