@@ -100,7 +100,7 @@ They already hold the connection values for Postgres (app and Keycloak databases
 
 Left empty, both apps fall back to OpenAI's `text-embedding-ada-002` at `https://api.openai.com/v1`, whose 1536-dimensional vectors do not fit the column, so every ingest fails. Re-running the script later only appends keys that are missing, so your values survive.
 
-Optional but worth setting now: `NEXT_PUBLIC_SIGNING_KEY` in `apps/frontend/.env` (provider keys that chatbot owners paste on the LLMs page are stored in plaintext without it) and `SUPER_ADMIN_EMAILS` (your email, to see every chatbot). Chat models themselves are configured per chatbot on its LLMs page; `OLLAMA_SERVER_URL` and `NCSA_HOSTED_API_KEY` only make the Ollama and NCSA providers available there. The `apps/backend/.env.template` and `apps/frontend/.env.template` files are dev reference files that no script reads.
+Optional but worth setting now: `NEXT_PUBLIC_SIGNING_KEY` in `apps/frontend/.env` (provider keys that chatbot owners paste on the LLMs page are stored in plaintext without it) and `SUPER_ADMIN_EMAILS` plus `NEXT_PUBLIC_SUPER_ADMIN_EMAILS` (your email, to see every chatbot and open `/admin`; see [Super admins](../self-hosting/super-admins.md)). Chat models themselves are configured per chatbot on its LLMs page; `OLLAMA_SERVER_URL` and `NCSA_HOSTED_API_KEY` only make the Ollama and NCSA providers available there. The `apps/backend/.env.template` and `apps/frontend/.env.template` files are dev reference files that no script reads.
 
 For uploads and ingest, always use the object-storage **API** port, not the console port (the dev stack runs [Silo](https://github.com/pgsty/silo), a MinIO-compatible server, as the compose service `minio`):
 

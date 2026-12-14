@@ -72,9 +72,11 @@ On the full stack the object-storage service (`minio`, running the Silo image) l
 | `NEXT_PUBLIC_SIGNING_KEY` | dev | empty | root |
 | `SUPER_ADMIN_EMAILS` | full, dev | empty; comma-separated | root |
 | `NEXT_PUBLIC_SUPER_ADMIN_EMAILS` | dev | empty; set to the same value as `SUPER_ADMIN_EMAILS` | root |
-| `DEFAULT_COURSE_ADMINS` | full, dev | empty; comma-separated admins added to every new chatbot (backend) | root |
+| `DEFAULT_COURSE_ADMINS` | none | deprecated and ignored; new chatbots start with no admins | root |
 
 `NEXT_PUBLIC_SIGNING_KEY` encrypts the provider API keys chatbots store on their LLMs page. Without it those keys are stored in plaintext.
+
+What the two super-admin variables do and where to set them per deployment: [Super admins](super-admins.md).
 
 Illinois Chat uses [Keycloak](https://www.keycloak.org/) for authentication. The Docker stack bootstraps a ready-to-use realm from `infra/keycloak/realms/`:
 

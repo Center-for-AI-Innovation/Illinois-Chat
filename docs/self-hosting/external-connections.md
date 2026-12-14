@@ -33,7 +33,7 @@ Related pages:
   your environment (see the root `.env.template` for the generation
   one-liner).
 - **A super-admin account** on the frontend. Connection CRUD is restricted to
-  super admins (`SUPER_ADMIN_EMAILS` / `src/utils/superAdmins.ts`).
+  super admins; see [Super admins](super-admins.md).
 - The host database schema must include the external-connections tables.
   Fresh setups get them from `infra/db/init-schema.sql` (applied by the
   setup scripts when run with `--create-schema`, or as part of a
@@ -218,7 +218,7 @@ Contributors: the convention for adding to that directory — and the rule that
   usually means the target is not publicly reachable from the frontend.
 - `401` from the CLI: the `ACCESS_TOKEN` cookie value expired — grab a fresh
   one from the browser.
-- `403`: the account is not in the super-admin allowlist.
+- `403`: the account is not a super admin ([Super admins](super-admins.md#troubleshooting)).
 - Decryption warnings in backend/worker logs mean `ENCRYPTION_MASTER_KEY`
   differs between services; per-project overrides silently fall back to the
   shared defaults until the keys match.
