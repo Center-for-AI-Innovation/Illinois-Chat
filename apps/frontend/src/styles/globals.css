@@ -447,11 +447,11 @@ button:disabled {
   */
   --sidebar: var(--foreground);
   --sidebar-background: #f9fafc;
-  --sidebar-foreground: #1d2a44;
+  --sidebar-foreground: #081735;
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: #f1f5f9;
-  --sidebar-accent-foreground: #171717;
+  --sidebar-accent: #e3ebf5;
+  --sidebar-accent-foreground: #0b1d41;
   --sidebar-border: #dadfe7;
   --sidebar-ring: var(--ring);
   --sidebar-selected: var(--background-faded); /* var(--illinois-orange); */
