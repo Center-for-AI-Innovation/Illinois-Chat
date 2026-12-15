@@ -1,3 +1,4 @@
+import jwt from 'jsonwebtoken'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -53,6 +54,7 @@ function run(body: Record<string, unknown>, email?: string) {
   const res: any = {}
   res.status = vi.fn(() => res)
   res.json = vi.fn(() => res)
+  res.setHeader = vi.fn()
   return (handler as any)(req, res).then(() => res)
 }
 
@@ -62,7 +64,7 @@ describe('documentGroups createDocGroup', () => {
     mocks.hGet.mockResolvedValue(JSON.stringify(meta))
     mocks.isSuperAdminAsync.mockResolvedValue(false)
     mocks.verifyTokenAsync.mockImplementation(async (token: string) => {
-      if (token === 'bad') throw new Error('bad token')
+      if (token === 'bad') throw new jwt.JsonWebTokenError('bad token')
       return { email: token.replace('token-for-', '') }
     })
     mocks.createDocGroup.mockImplementation(
@@ -114,6 +116,7 @@ describe('documentGroups createDocGroup', () => {
     const res: any = {}
     res.status = vi.fn(() => res)
     res.json = vi.fn(() => res)
+    res.setHeader = vi.fn()
     await (handler as any)(req, res)
     expect(res.status).toHaveBeenCalledWith(401)
     expect(mocks.createDocGroup).not.toHaveBeenCalled()

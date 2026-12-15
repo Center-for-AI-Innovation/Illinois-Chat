@@ -1,6 +1,13 @@
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 
 import type { FileUpload } from '../UploadNotification'
 
@@ -162,7 +169,21 @@ describe('LargeDropzone', () => {
 
     expect(screen.getByText('Upload Materials')).toBeInTheDocument()
     expect(
-      screen.getByText(/Drag.*drop files or a whole folder here/i),
+      screen.getByText(/click to open your file browser/i),
+    ).toBeInTheDocument()
+  })
+
+  it('lists the supported file types as icons', async () => {
+    const { default: LargeDropzone } = await import('../LargeDropzone')
+    mockTimers()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(buildFetchMock({}))
+
+    render(<LargeDropzone {...defaultProps()} />)
+
+    const list = screen.getByRole('list', { name: 'Supported file types' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(7)
+    expect(
+      within(list).getByRole('img', { name: 'PDF files supported' }),
     ).toBeInTheDocument()
   })
 
@@ -174,7 +195,7 @@ describe('LargeDropzone', () => {
     render(<LargeDropzone {...defaultProps({ isDisabled: true })} />)
 
     expect(
-      screen.queryByText(/Drag.*drop files or a whole folder here/i),
+      screen.queryByText(/click to open your file browser/i),
     ).not.toBeInTheDocument()
   })
 
@@ -213,7 +234,7 @@ describe('LargeDropzone', () => {
     render(<LargeDropzone {...defaultProps()} />)
 
     const dropzone = screen.getByTestId('dropzone')
-    const child = screen.getByText(/Drag.*drop files or a whole folder here/i)
+    const child = screen.getByText(/click to open your file browser/i)
 
     // Enter the dropzone, then cross onto a child element (enter fires on
     // the child too), then leave the child (dragleave fires on the child,
@@ -468,6 +489,53 @@ describe('LargeDropzone', () => {
     })
 
     expect(consoleSpy).toHaveBeenCalled()
+  }, 10000)
+
+  it('sends X-Request-ID to our API routes only and shows the ingest error with its ref', async () => {
+    const { default: LargeDropzone } = await import('../LargeDropzone')
+    mockTimers()
+
+    let uploads: FileUpload[] = []
+    const setUploadFiles = vi.fn((updater: any) => {
+      uploads = typeof updater === 'function' ? updater(uploads) : updater
+    })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      buildFetchMock({
+        ingest: () =>
+          new Response(JSON.stringify({ error: 'Ingest queue unavailable' }), {
+            status: 502,
+            headers: {
+              'content-type': 'application/json',
+              'x-request-id': 'uuid1',
+            },
+          }),
+      }),
+    )
+
+    render(<LargeDropzone {...defaultProps({ setUploadFiles })} />)
+
+    await dropDefaultFile()
+
+    await waitFor(() => {
+      expect(uploads).toContainEqual(
+        expect.objectContaining({
+          name: 'My-File.pdf',
+          status: 'error',
+          error: 'Ingest queue unavailable (ref: uuid1)',
+        }),
+      )
+    })
+
+    const headersFor = (match: string) =>
+      fetchSpy.mock.calls.find(([input]) => String(input).includes(match))?.[1]
+        ?.headers as Record<string, string> | undefined
+    expect(headersFor('/api/UIUC-api/uploadToS3')?.['X-Request-ID']).toBe(
+      'uuid1',
+    )
+    expect(headersFor('/api/UIUC-api/ingest')?.['X-Request-ID']).toBe('uuid1')
+    expect(headersFor('http://localhost/upload')).toBeUndefined()
   }, 10000)
 
   // -----------------------------------------------------------------------

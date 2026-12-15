@@ -1,8 +1,12 @@
 import { type ReactNode, useEffect } from 'react'
 import { useRouter } from 'next/router'
 import { useAuth } from 'react-oidc-context'
+import Cookies from 'js-cookie'
 
-import { SidebarProvider } from '@/components/shadcn/ui/sidebar'
+import {
+  SIDEBAR_COOKIE_NAME,
+  SidebarProvider,
+} from '@/components/shadcn/ui/sidebar'
 import { LoadingPlaceholderForAdminPages } from '~/components/UIUC-Components/MainPageBackground'
 import { PermissionGate } from '~/components/UIUC-Components/PermissionGate'
 import Navbar from '~/components/UIUC-Components/navbars/Navbar'
@@ -21,8 +25,7 @@ function AdminShell({
   courseName: string
   children: ReactNode
 }) {
-  // Hides the app-level skip link (its #main-content target is not on admin
-  // pages); this layout renders its own.
+  // Hides the app-level skip link; this layout renders its own.
   useEffect(() => {
     document.documentElement.setAttribute('data-admin-layout', '')
     return () => document.documentElement.removeAttribute('data-admin-layout')
@@ -30,8 +33,6 @@ function AdminShell({
 
   return (
     <div className="bg-background flex h-(--viewport-height) flex-col pt-(--navbar-height)">
-      {/* The app-level skip link in _app.tsx targets #main-content, which
-          does not exist here; this one targets the scrolling panel. */}
       <a
         href={`#${ADMIN_CONTENT_ID}`}
         className="skip-nav-link"
@@ -44,14 +45,17 @@ function AdminShell({
       </a>
       <Navbar />
       <div className="flex min-h-0 flex-1 p-4 md:p-8">
-        <SidebarProvider className="bg-background border-border min-h-0 overflow-hidden rounded-xl border shadow-sm">
+        <SidebarProvider
+          defaultOpen={Cookies.get(SIDEBAR_COOKIE_NAME) !== 'false'}
+          className="bg-background border-border relative min-h-0 overflow-hidden rounded-xl border shadow-sm"
+        >
           <AdminSidebar courseName={courseName} />
           <div className="flex min-w-0 flex-1 flex-col">
             <SubPageHeader courseName={courseName} />
             <main
               id={ADMIN_CONTENT_ID}
               tabIndex={-1}
-              className="min-h-0 flex-1 overflow-y-auto outline-none motion-safe:scroll-smooth"
+              className="relative min-h-0 flex-1 overflow-y-auto outline-none motion-safe:scroll-smooth"
             >
               {children}
             </main>
@@ -83,7 +87,6 @@ export function AdminLayout({
   const {
     data: metadata,
     isLoading,
-    isError,
     error,
   } = useFetchCourseMetadata({
     courseName,
@@ -107,10 +110,7 @@ export function AdminLayout({
   }
 
   if (!auth.isAuthenticated) {
-    // After signing in, come back to the admin page that was asked for.
-    return (
-      <PermissionGate course_name={courseName} signInRedirect={router.asPath} />
-    )
+    return <PermissionGate course_name={courseName} />
   }
 
   // Treat the chatbot the way the server does: a missing one is a 404, and a
@@ -123,10 +123,8 @@ export function AdminLayout({
     return <PermissionGate course_name={courseName} errorType={403} />
   }
 
-  // Fail closed: if the metadata cannot be read, only a super admin gets in,
-  // and a failed super-admin lookup counts as "not a super admin".
+  // Cached metadata survives a failed refetch; with none, fail closed.
   const isOwnerOrAdmin =
-    !isError &&
     !!metadata &&
     !!email &&
     (metadata.course_owner === email ||
