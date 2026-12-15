@@ -35,23 +35,19 @@ import { cn } from '@/components/shadcn/lib/utils'
 import { useTheme } from '~/contexts/ThemeContext'
 import { ADMIN_HOME_PAGE, ADMIN_SETTINGS_PAGES } from './admin-pages'
 import { type AdminPage } from './admin-pages.types'
-import { scrollContentToTop } from './adminScroll'
+import { readLocationHash, scrollContentToTop } from './adminScroll'
 import {
   type ActiveSectionTracker,
   trackActiveSection,
 } from './trackActiveSection'
 
-/**
- * Current URL hash, read after mount (SSR has none) and kept in sync.
- * Only tracks the hash for highlighting; following a hash to its heading on
- * arrival is owned by AdminLayout (its layout effect is mount-only).
- */
+/** Current URL hash, read after mount (SSR has none) and kept in sync. */
 function useLocationHash() {
   const router = useRouter()
   const [hash, setHash] = useState('')
 
   useEffect(() => {
-    const update = () => setHash(window.location.hash.slice(1))
+    const update = () => setHash(readLocationHash())
     update()
     router.events.on('hashChangeComplete', update)
     router.events.on('routeChangeComplete', update)
@@ -70,9 +66,7 @@ function useLocationHash() {
 const isPlainClick = (e: MouseEvent) =>
   e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
 
-// The shared sidebar uses leading-none, which together with the label's
-// truncate (overflow hidden) clips descenders ("g" in "Prompting"). A real line
-// height on the label span fixes it without changing the item height.
+// leading-none plus truncate clips descenders; a real line height fixes it.
 const LABEL_LINE_HEIGHT = '[&>span:last-child]:leading-5'
 
 function PageItem({
@@ -182,8 +176,7 @@ function PageItem({
   )
 }
 
-// Deliberately not ThemeToggle.tsx: the admin sidebar footer needs a labelled
-// three-way radiogroup (Light / Dark / Default), not the icon-only toggle.
+// Not ThemeToggle: the footer needs a labelled three-way radiogroup.
 const THEME_OPTIONS = [
   { value: 'light', label: 'Light', icon: Sun },
   { value: 'dark', label: 'Dark', icon: Moon },
@@ -223,9 +216,7 @@ function SidebarBody({ courseName }: { courseName: string }) {
   // "/[course_name]/ai-models" -> "ai-models"
   const activePath = router.pathname.split('/').pop() ?? ''
 
-  // Scroll following, for every admin page that lists sections: the highlight
-  // moves with the section the reader has reached. State only; the URL is left
-  // alone. Clicks pause it while their smooth scroll runs (see holdTracking).
+  // Highlight follows the section scrolled to; clicks pause it (holdTracking).
   const sections = ADMIN_SETTINGS_PAGES.find(
     (page) => page.path === activePath,
   )?.sections
@@ -322,8 +313,7 @@ export function AdminSidebar({ courseName }: { courseName: string }) {
   }
   // Stay mounted when closed and collapse the width, so the header trigger
   // animates the panel instead of snapping it between one and two columns.
-  // `inert` takes the hidden links out of the tab order. `min-w-0` lets the
-  // shadcn Sidebar's width collapse past its content's min-content width.
+  // `inert` takes the hidden links out of the tab order.
   return (
     <Sidebar
       collapsible="none"
@@ -331,8 +321,7 @@ export function AdminSidebar({ courseName }: { courseName: string }) {
       inert={!open}
       className={desktopSidebarVariants({ open })}
     >
-      {/* Fixed-width inner column: while the outer width animates to 0 the
-          content is clipped instead of reflowing (and truncating) mid-way. */}
+      {/* Fixed width so content clips instead of reflowing while collapsing. */}
       <div className="flex h-full min-h-0 w-(--sidebar-width) shrink-0 flex-col">
         <SidebarBody courseName={courseName} />
       </div>

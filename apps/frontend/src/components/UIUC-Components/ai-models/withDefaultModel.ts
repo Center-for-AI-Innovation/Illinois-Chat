@@ -5,11 +5,7 @@ import {
   type ProviderNames,
 } from '~/utils/modelProviders/LLMProvider'
 
-/**
- * Returns a copy of `providers` where exactly one model — `model.id` under
- * `model.provider` — is flagged `default`. Never mutates its input, so it is
- * safe to call on React Query cache data.
- */
+/** Copy of `providers` with only `model` flagged default; never mutates input. */
 export function withDefaultModel(
   providers: AllLLMProviders,
   model: { id: string; provider: ProviderNames },
