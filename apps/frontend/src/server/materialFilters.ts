@@ -10,6 +10,11 @@ export const MATERIAL_FILTER_COLUMNS = [
 
 export class FilterValidationError extends Error {}
 
+// Backslash is Postgres's default LIKE escape, so user text matches literally.
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&')
+}
+
 /**
  * Parses the `filters` query parameter (a JSON object of column -> text) into
  * ILIKE conditions combined with AND. Empty values are ignored. Throws
@@ -44,7 +49,7 @@ export function buildMaterialFilterConditions(
     }
     if (value === '') continue
     const column = columns[key as (typeof MATERIAL_FILTER_COLUMNS)[number]]
-    conditions.push(sql`${column} ILIKE ${`%${value}%`}`)
+    conditions.push(sql`${column} ILIKE ${`%${escapeLikePattern(value)}%`}`)
   }
   return conditions
 }
