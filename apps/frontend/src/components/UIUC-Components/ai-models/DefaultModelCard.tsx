@@ -88,9 +88,7 @@ export function DefaultModelCard({
               provider: provider as ProviderNames,
               id: rest.join('::'),
             }
-            // Same rule as the legacy /llms page: a flagged model needs a
-            // one-time acknowledgement per chatbot before it can be the
-            // default, even if it was enabled elsewhere.
+            // Flagged models need a per-chatbot acknowledgement, as on /llms.
             if (
               getCountryOfConcern(model.id) &&
               !isChatbotCocAcknowledged(projectName)

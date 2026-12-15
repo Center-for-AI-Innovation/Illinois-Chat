@@ -8,6 +8,9 @@ import {
   buildMaterialFilterConditions,
   FilterValidationError,
 } from '~/server/materialFilters'
+import { getLogger } from '~/utils/server/log'
+
+const log = getLogger('api.materialsTable.fetchFailedDocuments')
 
 // export const runtime = 'edge'
 
@@ -37,7 +40,10 @@ async function fetchFailedDocuments(
   let sort_column = url.searchParams.get('sort_column') as string
   let sort_direction = url.searchParams.get('sort_direction') === 'asc'
   if (fromStr === null || toStr === null) {
-    throw new Error('Missing required query parameters: from and to')
+    log.warn('missing required query parameters: from and to')
+    return res
+      .status(400)
+      .json({ error: 'Missing required query parameters: from and to' })
   }
   if (sort_column == null || sort_direction == null) {
     sort_column = 'created_at'
@@ -162,6 +168,7 @@ async function fetchFailedDocuments(
       recent_fail_count: recentFailCount,
     })
   } catch (error) {
+    log.error('failed to fetch failed documents', undefined, error)
     return res.status(500).json({ error: (error as Error).message })
   }
 }
