@@ -242,7 +242,7 @@ describe('AdminLayout', () => {
       expect(screen.queryByText('admin page content')).not.toBeInTheDocument()
     })
 
-    it('sends signed-out users back to the admin page they asked for', async () => {
+    it('sends signed-out users to the chatbot dashboard after signing in', async () => {
       globalThis.__TEST_AUTH__ = { isAuthenticated: false, user: null }
       globalThis.__TEST_ROUTER__ = {
         pathname: '/[course_name]/ai-models',
@@ -254,10 +254,7 @@ describe('AdminLayout', () => {
         .setup()
         .click(screen.getByRole('button', { name: /sign in/i }))
 
-      expect(signIn).toHaveBeenCalledWith(
-        expect.anything(),
-        '/CS101/ai-models#commercial',
-      )
+      expect(signIn).toHaveBeenCalledWith(expect.anything(), '/CS101/dashboard')
     })
 
     it('shows nothing of the page while the access check is loading', () => {
@@ -291,6 +288,18 @@ describe('AdminLayout', () => {
       expect(screen.queryByText('admin page content')).not.toBeInTheDocument()
     })
 
+    it('keeps the owner on the page when a background refetch fails', () => {
+      metadataState.value = {
+        data: { course_owner: OWNER, course_admins: [] },
+        isLoading: false,
+        isError: true,
+        error: Object.assign(new Error('Bad Gateway'), { status: 502 }),
+      }
+      renderLayout()
+
+      expect(screen.getByText('admin page content')).toBeInTheDocument()
+    })
+
     it('denies access when the chatbot metadata cannot be read', () => {
       metadataState.value = { data: undefined, isLoading: false, isError: true }
       renderLayout()
@@ -301,6 +310,38 @@ describe('AdminLayout', () => {
         }),
       ).toBeInTheDocument()
       expect(screen.queryByText('admin page content')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('sidebar state', () => {
+    beforeEach(() => {
+      globalThis.__TEST_ROUTER__ = { pathname: '/[course_name]/tools' }
+    })
+    afterEach(() => {
+      document.cookie = 'sidebar_state=; path=/; max-age=0'
+    })
+
+    const renderPage = () =>
+      render(
+        <ThemeProvider>
+          <AdminLayout courseName="CS101">
+            <p>admin page content</p>
+          </AdminLayout>
+        </ThemeProvider>,
+      )
+
+    it('keeps a collapsed sidebar collapsed on the next admin page', async () => {
+      const user = userEvent.setup()
+      const first = renderPage()
+      expect(screen.getByLabelText('Project settings')).not.toHaveAttribute(
+        'inert',
+      )
+
+      await user.click(screen.getByRole('button', { name: 'Toggle Sidebar' }))
+      first.unmount()
+      renderPage()
+
+      expect(screen.getByLabelText('Project settings')).toHaveAttribute('inert')
     })
   })
 })

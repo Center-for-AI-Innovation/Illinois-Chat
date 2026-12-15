@@ -12,6 +12,7 @@ import {
 } from '@/components/shadcn/ui/card'
 import { Switch } from '@/components/shadcn/ui/switch'
 import { type LLMProvider } from '~/utils/modelProviders/LLMProvider'
+import { REDACTED_SECRET } from '~/utils/modelProviders/providerSecrets'
 import { type ProviderConfig } from './ai-models.providers'
 import { ModelList } from './ModelList'
 import { ProviderField } from './ProviderField'
@@ -39,16 +40,18 @@ export function AIModelsProviderCard({
   projectName,
   actions,
 }: AIModelsProviderCardProps) {
-  // Only fields the user has edited are drafts; everything else shows the
-  // server value, so a refetch updates untouched fields automatically.
+  // Only edited fields are drafts, so refetches update untouched ones.
   const [drafts, setDrafts] = useState<Drafts>({})
   const [saving, setSaving] = useState(false)
 
   const fields = config.fields ?? []
   const serverValue = (name: keyof ProviderFieldValues) =>
     (provider as ProviderFieldValues)[name] ?? ''
+  // The server sends a placeholder for saved secrets; never show or edit it.
+  const isSaved = (name: keyof ProviderFieldValues) =>
+    serverValue(name) === REDACTED_SECRET
   const valueOf = (name: keyof ProviderFieldValues) =>
-    drafts[name] ?? serverValue(name)
+    drafts[name] ?? (isSaved(name) ? '' : serverValue(name))
   const errors = Object.fromEntries(
     fields.map((f) => [f.name, f.validate?.(valueOf(f.name))]),
   )
@@ -124,10 +127,18 @@ export function AIModelsProviderCard({
                     label={field.label}
                     placeholder={field.placeholder}
                     secret={field.secret}
+                    saved={isSaved(field.name)}
+                    disabled={saving}
                     value={valueOf(field.name)}
                     error={errors[field.name]}
                     onChange={(value) =>
-                      setDrafts((d) => ({ ...d, [field.name]: value }))
+                      setDrafts((d) => {
+                        const next = { ...d, [field.name]: value }
+                        // Emptying a saved key's box keeps the saved key.
+                        if (value === '' && isSaved(field.name))
+                          delete next[field.name]
+                        return next
+                      })
                     }
                   />
                 ))}

@@ -86,6 +86,7 @@ function run(action: string, body: Record<string, unknown>, email?: string) {
   const res: any = {}
   res.status = vi.fn(() => res)
   res.json = vi.fn(() => res)
+  res.setHeader = vi.fn()
   return (handler as any)(req, res).then(() => res)
 }
 

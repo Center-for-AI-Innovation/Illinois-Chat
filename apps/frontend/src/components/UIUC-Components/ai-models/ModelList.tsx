@@ -25,9 +25,7 @@ interface PendingModel {
   name: string
 }
 
-// Figma "Provider Card / Model List Item": a left-side switch per model.
-// Enabling a model from a country of concern asks for a one-time
-// acknowledgement per chatbot first (same rule as the legacy /llms page).
+// Flagged models need a per-chatbot acknowledgement first, as on /llms.
 export function ModelList({
   projectName,
   provider,

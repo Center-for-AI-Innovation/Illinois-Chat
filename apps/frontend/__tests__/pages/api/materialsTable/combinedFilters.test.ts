@@ -41,8 +41,8 @@ vi.mock('~/db/dbClient', async () => {
   return { documentsFailed: schema.documentsFailed }
 })
 
-import fetchProjectMaterials from '../fetchProjectMaterials'
-import fetchFailedDocuments from '../fetchFailedDocuments'
+import fetchProjectMaterials from '~/pages/api/materialsTable/fetchProjectMaterials'
+import fetchFailedDocuments from '~/pages/api/materialsTable/fetchFailedDocuments'
 
 const dialect = new PgDialect()
 const render = (w: any) => dialect.sqlToQuery(w)
@@ -98,6 +98,18 @@ describe.each([
     // count query uses the identical conditions
     const count = render(wheres[1])
     expect(count).toEqual(list)
+  })
+
+  it('escapes LIKE wildcards in filter values', async () => {
+    const res = mockRes()
+    await handler(
+      q({ filters: JSON.stringify({ readable_filename: 'hw_1%' }) }),
+      res,
+    )
+    expect(res.statusCode).toBe(200)
+    const list = render(wheres[0])
+    expect(list.params).toEqual(['c1', '%hw\\_1\\%%'])
+    expect(render(wheres[1])).toEqual(list)
   })
 
   it('rejects columns outside the allowlist with 400', async () => {
