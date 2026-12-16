@@ -7,7 +7,6 @@ import { buttonVariants } from '~/components/shadcn/ui/button'
 import { cn } from '~/components/shadcn/lib/utils'
 import { LoadingSpinner } from '~/components/UIUC-Components/LoadingSpinner'
 import { MainPageBackground } from '~/components/UIUC-Components/MainPageBackground'
-import Navbar from '~/components/UIUC-Components/navbars/Navbar'
 import { ChatbotsHeroSection } from '~/components/UIUC-Components/chatbots-hub/ChatbotsHeroSection'
 import { ChatbotsSearchBar } from '~/components/UIUC-Components/chatbots-hub/ChatbotsSearchBar'
 import { ChatbotsFilterPanel } from '~/components/UIUC-Components/chatbots-hub/ChatbotsFilterPanel'
@@ -112,12 +111,15 @@ const ChatbotsHubPage = () => {
   }, [])
 
   // Public Bots stays on the featured sample; Course and Department bots have their own sections.
+  // Bots you own or admin are in Your Bots, so they are left out here. That is
+  // stored membership, which is when the card carries raw metadata. `userRole`
+  // is not a membership signal: super admins get 'admin' on every card.
   const publicBots = useMemo(
     () =>
       (featuredChatbots ?? [])
         .filter(
           (bot) =>
-            !bot.userRole &&
+            !bot.metadata &&
             bot.accessLevel === 'public' &&
             (PROJECT_TYPE_TO_SECTION[bot.projectType as ChatbotProjectType] ??
               DEFAULT_ACCESSIBLE_SECTION) === DEFAULT_ACCESSIBLE_SECTION,
@@ -145,10 +147,9 @@ const ChatbotsHubPage = () => {
   }
 
   return (
-    <main className="min-h-(--viewport-height) bg-white dark:bg-[#081735]">
-      <Navbar hideBorder />
-      <div className="mx-auto w-full pt-(--navbar-height)">
-        {/* Search & Filter Bar — sticky just below the global nav */}
+    <main className="min-h-(--page-viewport-height) bg-white dark:bg-[#081735]">
+      <div className="mx-auto w-full">
+        {/* Search & Filter Bar — sticky just below the site header */}
         <div className="border-border sticky top-[calc(var(--navbar-height)+var(--announcement-banner-height))] z-30 space-y-4 border-b bg-white px-4 py-6 sm:px-8 dark:border-[#32517a] dark:bg-[#081735]">
           <ChatbotsSearchBar
             params={searchParams}
