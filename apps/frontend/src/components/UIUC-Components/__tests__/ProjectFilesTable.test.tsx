@@ -678,6 +678,27 @@ describe('ProjectFilesTable filters, tabs and paging', () => {
     )
   }, 20_000)
 
+  it('keeps a deleted row hidden while the backend is still deleting it', async () => {
+    // setup's server keeps returning doc1, like a delete still running in the background.
+    const { user, fetchSpy } = await setup()
+    const materialsCalls = () =>
+      fetchSpy.mock.calls.filter(([u]) =>
+        String(u).includes('fetchProjectMaterials'),
+      ).length
+    const callsBefore = materialsCalls()
+
+    await user.click(
+      screen.getAllByRole('button', { name: 'Delete document' })[0]!,
+    )
+    await user.click(await screen.findByRole('button', { name: /^Delete$/ }))
+    await waitFor(() => expect(screen.queryByText('doc1.txt')).toBeNull())
+
+    // Longer than the 500 ms delayed refetch that used to bring the row back.
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    expect(screen.queryByText('doc1.txt')).toBeNull()
+    expect(materialsCalls()).toBe(callsBefore)
+  }, 20_000)
+
   it("keeps each tab's filters separate and badges only Failed", async () => {
     const { user } = await setup()
     await filterBy(user, 'File Name', 'notes')

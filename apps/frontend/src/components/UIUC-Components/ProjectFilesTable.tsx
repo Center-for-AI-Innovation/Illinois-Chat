@@ -544,22 +544,18 @@ export function ProjectFilesTable({
       }
 
       showToastOnFileDeleted(true)
-    },
-    onSuccess: () => {
-      showToastOnFileDeleted()
-    },
-    onSettled: async () => {
-      setShowDeleteButton(false)
-      setSelectedCount(0)
-      const sleep = (ms: number) =>
-        new Promise((resolve) => setTimeout(resolve, ms))
-      console.debug('sleeping for 500ms')
-      await sleep(500)
-      console.debug('Invalidating queries')
       queryClient.invalidateQueries({ queryKey: ['documents', course_name] })
       queryClient.invalidateQueries({
         queryKey: ['documentGroups', course_name],
       })
+    },
+    // No refetch: the backend deletes in the background, so it would return the rows.
+    onSuccess: () => {
+      showToastOnFileDeleted()
+    },
+    onSettled: () => {
+      setShowDeleteButton(false)
+      setSelectedCount(0)
     },
   })
 
