@@ -38,7 +38,7 @@ export const OPEN_SOURCE_PROVIDERS: ProviderConfig[] = [
     name: 'NCSA Hosted LLMs',
     externalUrl: 'https://ai.ncsa.illinois.edu/',
     description:
-      "These models are hosted by the Center for AI Innovation at the National Center for Supercomputing Applications. They're free.",
+      'These models are hosted by the Center for AI Innovation at the National Center for Supercomputing Applications and are free to use.',
   },
   {
     key: ProviderNames.NCSAHostedVLM,
@@ -54,10 +54,9 @@ export const OPEN_SOURCE_PROVIDERS: ProviderConfig[] = [
     description: (
       <>
         Ollama allows you to easily self-host LLMs. Set up Ollama on your
-        machine and provide the base URL. Note that only the following models
-        are supported, email us if you&apos;d like any others:{' '}
-        <code>llama3.1:8b</code>, <code>llama3.1:70b</code>,{' '}
-        <code>llama3.1:405b</code>.
+        machine and provide the base URL. Only the following models are
+        supported; contact support to request others: <code>llama3.1:8b</code>,{' '}
+        <code>llama3.1:70b</code>, <code>llama3.1:405b</code>.
       </>
     ),
     fields: [
@@ -149,3 +148,12 @@ export const CLOSED_SOURCE_PROVIDERS: ProviderConfig[] = [
     fields: [apiKey('SambaNova API Key')],
   },
 ]
+
+/** Display name for each provider key, e.g. NCSAHostedVLM → NCSA Hosted VLMs. */
+export const PROVIDER_DISPLAY_NAMES: Partial<Record<ProviderNames, string>> =
+  Object.fromEntries(
+    [...OPEN_SOURCE_PROVIDERS, ...CLOSED_SOURCE_PROVIDERS].map((c) => [
+      c.key,
+      c.name,
+    ]),
+  )
