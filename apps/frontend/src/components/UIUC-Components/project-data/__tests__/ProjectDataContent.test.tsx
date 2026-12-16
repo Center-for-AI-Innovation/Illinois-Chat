@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 
 vi.mock('../DocumentUploadSection', () => ({
   DocumentUploadSection: ({ courseMetadata }: { courseMetadata?: unknown }) => (
@@ -21,8 +21,18 @@ vi.mock('../../DocGroupsTable', () => ({
 }))
 
 vi.mock('../../ProjectFilesTable', () => ({
-  ProjectFilesTable: ({ course_name }: { course_name: string }) => (
-    <div data-testid="project-files-table">{course_name}</div>
+  ProjectFilesTable: (props: {
+    course_name: string
+    tabValue: string
+    showStatusToggle?: boolean
+  }) => (
+    <div
+      data-testid="project-files-table"
+      data-tab={props.tabValue}
+      data-own-toggle={String(props.showStatusToggle ?? true)}
+    >
+      {props.course_name}
+    </div>
   ),
 }))
 
@@ -85,5 +95,21 @@ describe('ProjectDataContent', () => {
       name: 'Integrations',
     }).parentElement
     expect(row).toContainElement(screen.getByTestId('integrations-toggle'))
+  })
+
+  it('puts the Success/Failed toggle in the Project Files heading row', () => {
+    render(<ProjectDataContent projectName="CS101" />)
+    const row = screen.getByRole('heading', {
+      level: 2,
+      name: 'Project Files',
+    }).parentElement
+    const table = screen.getByTestId('project-files-table')
+    expect(row).toContainElement(
+      screen.getByRole('group', { name: 'Project files status' }),
+    )
+    expect(table).toHaveAttribute('data-own-toggle', 'false')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Failed' }))
+    expect(table).toHaveAttribute('data-tab', 'failed')
   })
 })

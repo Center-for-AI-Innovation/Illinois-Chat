@@ -9,6 +9,7 @@ import { useUploadNotifications } from '~/hooks/useUploadNotifications'
 import { DocGroupsTable } from '../DocGroupsTable'
 import { ProjectFilesTable } from '../ProjectFilesTable'
 import { DocumentUploadSection } from './DocumentUploadSection'
+import { ProjectFilesStatusToggle } from './ProjectFilesStatusToggle'
 import {
   IntegrationsLayoutToggle,
   IntegrationsSection,
@@ -60,6 +61,7 @@ export function ProjectDataContent({
         onTabChange={setFilesTab}
         failedCount={failedCount}
         setFailedCount={setFailedCount}
+        showStatusToggle={false}
       />
     ),
   }
@@ -69,6 +71,13 @@ export function ProjectDataContent({
       <IntegrationsLayoutToggle
         layout={integrationsLayout}
         onLayoutChange={setIntegrationsLayout}
+      />
+    ),
+    'project-files': (
+      <ProjectFilesStatusToggle
+        value={filesTab}
+        onChange={setFilesTab}
+        failedCount={failedCount}
       />
     ),
   }

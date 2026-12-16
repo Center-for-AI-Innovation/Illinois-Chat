@@ -13,10 +13,8 @@ import {
   IconX,
 } from '@tabler/icons-react'
 import axios from 'axios'
-import { cva } from 'class-variance-authority'
 import { createRef, useEffect, useRef, useState } from 'react'
 
-import { Badge } from '@/components/shadcn/ui/badge'
 import { Button } from '@/components/shadcn/ui/button'
 import { Checkbox } from '@/components/shadcn/ui/checkbox'
 import {
@@ -66,6 +64,7 @@ import {
   type ProjectFilesFilters,
 } from '@/hooks/queries/projectFilesQuery'
 import { ProjectFilesFilterChips } from './project-data/ProjectFilesFilterChips'
+import { ProjectFilesStatusToggle } from './project-data/ProjectFilesStatusToggle'
 
 import { fetchPresignedUrl } from '~/utils/apiUtils'
 import { showErrorToast, showToast } from '~/utils/toastUtils'
@@ -99,18 +98,6 @@ interface SortStatus {
   columnAccessor: string
   direction: SortDirection
 }
-
-const toggleVariants = cva(
-  'inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dashboard-button)',
-  {
-    variants: {
-      active: {
-        true: 'bg-secondary text-secondary-foreground ring-1 ring-border',
-        false: 'text-foreground hover:bg-muted',
-      },
-    },
-  },
-)
 
 // Row separators only, like the Document Groups table above it.
 const TABLE_GRID_CLASSES = '[&_tr]:border-border'
@@ -228,12 +215,15 @@ export function ProjectFilesTable({
   tabValue,
   onTabChange,
   failedCount = 0,
+  showStatusToggle = true,
 }: {
   course_name: string
   setFailedCount?: (count: number) => void
   tabValue: string
   onTabChange: (value: string) => void
   failedCount?: number
+  /** Off when the page renders the toggle in the section heading instead. */
+  showStatusToggle?: boolean
 }) {
   const queryClient = useQueryClient()
   const [selectedRecords, setSelectedRecords] = useState<CourseDocument[]>([])
@@ -250,6 +240,12 @@ export function ProjectFilesTable({
   const [modalOpened, setModalOpened] = useState(false)
   const [recordsToDelete, setRecordsToDelete] = useState<CourseDocument[]>([])
   const [page, setPage] = useState(1)
+  // Reset during render, not in an effect, so no query fetches the old page.
+  const [pageTab, setPageTab] = useState(tabValue)
+  if (pageTab !== tabValue) {
+    setPageTab(tabValue)
+    setPage(1)
+  }
   const [sortStatus, setSortStatus] = useState<SortStatus>({
     columnAccessor: 'created_at',
     direction: 'desc',
@@ -292,10 +288,6 @@ export function ProjectFilesTable({
     setTabFilters(next)
     applyFiltersAfterTyping.cancel()
     applyFilters(next)
-  }
-  const handleTabChange = (value: string) => {
-    setPage(1)
-    onTabChange(value)
   }
   const handleSortChange = (next: SortStatus) => {
     setSortStatus(next)
@@ -648,34 +640,14 @@ export function ProjectFilesTable({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex-none">
-        <div className="flex items-center justify-end">
-          <div
-            role="group"
-            aria-label="Project files status"
-            className="mr-auto flex items-center gap-1"
-          >
-            {(['success', 'failed'] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={tabValue === value}
-                onClick={() => handleTabChange(value)}
-                className={toggleVariants({
-                  active: tabValue === value,
-                })}
-              >
-                {value === 'success' ? 'Success' : 'Failed'}
-                {value === 'failed' && failedCount > 0 && (
-                  <Badge
-                    variant="destructive"
-                    className="h-4 min-w-4 justify-center rounded-full px-1 text-[10px]"
-                  >
-                    {failedCount}
-                  </Badge>
-                )}
-              </button>
-            ))}
-          </div>
+        <div className="flex items-center justify-end gap-2">
+          {showStatusToggle && (
+            <ProjectFilesStatusToggle
+              value={tabValue}
+              onChange={onTabChange}
+              failedCount={failedCount}
+            />
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             <Tooltip>
