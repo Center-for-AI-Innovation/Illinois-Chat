@@ -86,8 +86,9 @@ describe('Landing page getStaticProps', () => {
       revalidate: 30,
     })
     const props = propsOf(result)
-    expect(props.announcementBannerReadAt).toBeGreaterThanOrEqual(before)
-    expect(props.navbarBrandingReadAt).toBe(props.announcementBannerReadAt)
+    expect(props.navbarBrandingReadAt).toBeGreaterThanOrEqual(before)
+    // The banner needs no read time: its seed is always refetched on mount.
+    expect(props).not.toHaveProperty('announcementBannerReadAt')
   })
 
   it.each([
