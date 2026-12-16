@@ -662,10 +662,26 @@ describe('ProjectFilesTable filters, tabs and paging', () => {
     expect(screen.queryByTestId('filtering-by')).toBeNull()
   }, 20_000)
 
+  it('sends one request after typing stops, not one per keystroke', async () => {
+    const { user, fetchSpy } = await setup()
+    const nameFilters = () =>
+      fetchSpy.mock.calls
+        .map(([u]) =>
+          new URL(String(u), 'http://x').searchParams.get('filters'),
+        )
+        .filter((raw) => raw?.includes('readable_filename'))
+    await filterBy(user, 'File Name', 'syllabus')
+
+    await waitFor(() => expect(nameFilters()).toHaveLength(1))
+    expect(nameFilters()[0]).toBe(
+      JSON.stringify({ readable_filename: 'syllabus' }),
+    )
+  }, 20_000)
+
   it("keeps each tab's filters separate and badges only Failed", async () => {
     const { user } = await setup()
     await filterBy(user, 'File Name', 'notes')
-    expect(screen.getByTestId('filtering-by')).toBeInTheDocument()
+    expect(await screen.findByTestId('filtering-by')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /^Failed/ }))
     await waitFor(() => expect(screen.queryByTestId('filtering-by')).toBeNull())

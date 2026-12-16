@@ -48,6 +48,7 @@ import {
 
 import { useMediaQuery } from '@/components/shadcn/hooks/use-media-query'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useDebouncedCallback } from 'use-debounce'
 import { montserrat_heading, montserrat_paragraph } from 'fonts'
 import {
   type CourseDocument,
@@ -241,8 +242,11 @@ export function ProjectFilesTable({
   const [tabFilters, setTabFilters] = useState<
     Record<'success' | 'failed', ProjectFilesFilters>
   >({ success: {}, failed: {} })
+  // What the queries, chips and caption use; typing reaches it after a pause.
+  const [appliedFilters, setAppliedFilters] = useState(tabFilters)
   const activeTab = tabValue === 'failed' ? 'failed' : 'success'
   const filters = tabFilters[activeTab]
+  const activeAppliedFilters = appliedFilters[activeTab]
   const [modalOpened, setModalOpened] = useState(false)
   const [recordsToDelete, setRecordsToDelete] = useState<CourseDocument[]>([])
   const [page, setPage] = useState(1)
@@ -264,16 +268,30 @@ export function ProjectFilesTable({
     setCurrentError(error)
   }
 
-  const handleFilterChange = (key: ProjectFilesFilterKey, value: string) => {
-    setTabFilters((prev) => ({
-      ...prev,
-      [activeTab]: compactFilters({ ...prev[activeTab], [key]: value }),
-    }))
+  const applyFilters = (next: typeof tabFilters) => {
+    setAppliedFilters(next)
     setPage(1)
   }
+  const applyFiltersAfterTyping = useDebouncedCallback(applyFilters, 300)
+  const handleFilterChange = (key: ProjectFilesFilterKey, value: string) => {
+    const next = {
+      ...tabFilters,
+      [activeTab]: compactFilters({ ...filters, [key]: value }),
+    }
+    setTabFilters(next)
+    if (value) {
+      applyFiltersAfterTyping(next)
+    } else {
+      // Removing a filter is a click, so it applies at once.
+      applyFiltersAfterTyping.cancel()
+      applyFilters(next)
+    }
+  }
   const clearFilters = () => {
-    setTabFilters((prev) => ({ ...prev, [activeTab]: {} }))
-    setPage(1)
+    const next = { ...tabFilters, [activeTab]: {} }
+    setTabFilters(next)
+    applyFiltersAfterTyping.cancel()
+    applyFilters(next)
   }
   const handleTabChange = (value: string) => {
     setPage(1)
@@ -308,7 +326,7 @@ export function ProjectFilesTable({
   } = useFetchProjectMaterials({
     course_name,
     page: tabValue === 'failed' ? 1 : page,
-    filters: tabFilters.success,
+    filters: appliedFilters.success,
     sortColumn: sortStatus.columnAccessor,
     sortDirection: sortStatus.direction,
   })
@@ -320,7 +338,7 @@ export function ProjectFilesTable({
   } = useFetchFailedDocuments({
     course_name,
     page: tabValue === 'failed' ? page : 1,
-    filters: tabFilters.failed,
+    filters: appliedFilters.failed,
     sortColumn: sortStatus.columnAccessor,
     sortDirection: sortStatus.direction,
   })
@@ -935,10 +953,10 @@ export function ProjectFilesTable({
         </div>
       </div>
 
-      {Object.keys(filters).length > 0 && (
+      {Object.keys(activeAppliedFilters).length > 0 && (
         <div>
           <ProjectFilesFilterChips
-            filters={filters}
+            filters={activeAppliedFilters}
             onRemove={(key) => handleFilterChange(key, '')}
             onClearAll={clearFilters}
           />
@@ -1223,7 +1241,7 @@ export function ProjectFilesTable({
           totalRecords={totalRecords}
           recordsPerPage={PAGE_SIZE}
           onPageChange={setPage}
-          filtered={Object.keys(filters).length > 0}
+          filtered={Object.keys(activeAppliedFilters).length > 0}
         />
 
         <Dialog open={modalOpened} onOpenChange={setModalOpened}>
