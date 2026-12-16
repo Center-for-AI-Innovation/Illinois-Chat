@@ -14,6 +14,12 @@ vi.mock('../IntegrationsSection', () => ({
   IntegrationsLayoutToggle: () => <div data-testid="integrations-toggle" />,
 }))
 
+vi.mock('../../DocGroupsTable', () => ({
+  DocGroupsTable: ({ course_name }: { course_name: string }) => (
+    <div data-testid="doc-groups-table">{course_name}</div>
+  ),
+}))
+
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({}) }))
 
 vi.mock('../../UploadNotification', () => ({ default: () => null }))
@@ -47,6 +53,15 @@ describe('ProjectDataContent', () => {
       .getByRole('heading', { level: 2, name: 'Integrations' })
       .closest('section')
     expect(section).toContainElement(screen.getByTestId('integrations-section'))
+  })
+
+  it('renders the document groups table under the Document Groups heading', () => {
+    render(<ProjectDataContent projectName="CS101" />)
+    const section = screen
+      .getByRole('heading', { level: 2, name: 'Document Groups' })
+      .closest('section')
+    expect(section).toContainElement(screen.getByTestId('doc-groups-table'))
+    expect(screen.getByTestId('doc-groups-table')).toHaveTextContent('CS101')
   })
 
   it('puts the layout toggle in the Integrations heading row', () => {

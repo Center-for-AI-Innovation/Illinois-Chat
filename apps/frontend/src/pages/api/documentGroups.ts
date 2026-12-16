@@ -1,10 +1,12 @@
 // src/pages/api/documentGroups.ts
 import { type NextApiResponse } from 'next'
-import { AuthenticatedRequest } from '~/utils/authMiddleware'
+import { type AuthenticatedRequest } from '~/utils/authMiddleware'
 import posthog from 'posthog-js'
 import { type CourseDocument } from '~/types/courseMaterials'
 import {
   addDocumentsToDocGroup,
+  createDocGroup,
+  DuplicateDocGroupError,
   fetchDocumentGroups,
   fetchEnabledDocGroups,
   removeDocGroup,
@@ -12,8 +14,15 @@ import {
 } from '~/db/dbHelpers'
 
 import { updateDocGroupsInVectorStore } from '~/utils/vectorUtils'
-import { withCourseAccessFromRequest } from '~/server/authorization'
+import {
+  getCourseMetadata,
+  isCourseAdmin,
+  isCourseOwner,
+  withCourseAccessFromRequest,
+} from '~/server/authorization'
+import { withAuth } from '~/utils/authMiddleware'
 import { getLogger } from '~/utils/server/log'
+import { isSuperAdminAsync } from '~/utils/superAdmins.server'
 
 const log = getLogger('api.documentGroups')
 
@@ -25,6 +34,7 @@ interface RequestBody {
     | 'getDocumentGroups'
     | 'updateDocGroupStatus'
     | 'fetchEnabledDocGroups'
+    | 'createDocGroup'
   courseName: string
   doc?: CourseDocument
   docGroup?: string
@@ -176,6 +186,61 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
         log.info('updating doc group status', { group: docGroup, enabled })
         await updateDocGroupStatus(courseName, docGroup, enabled)
         res.status(200).json({ success: true })
+      } else if (action === 'createDocGroup') {
+        const name = typeof docGroup === 'string' ? docGroup.trim() : ''
+        if (!name) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'Document group name is required' })
+        }
+
+        // 'any' access skips withAuth on public courses, so req.user can be
+        // missing even with a valid token. Resolve it the same way withAuth
+        // does; withAuth answers 401 itself when there is no valid token.
+        if (!req.user) {
+          let authenticated = false
+          await withAuth(async () => {
+            authenticated = true
+          })(req, res)
+          if (!authenticated) return
+        }
+        if (!req.user?.email) {
+          return res
+            .status(401)
+            .json({ success: false, error: 'Authentication required' })
+        }
+        const meta = await getCourseMetadata(courseName)
+        // The wrapper already 404s a missing project; this only narrows the type
+        // and covers metadata disappearing between the two reads.
+        if (!meta) {
+          return res
+            .status(404)
+            .json({ success: false, error: 'Project not found' })
+        }
+        const allowed =
+          isCourseOwner(req.user, meta) ||
+          isCourseAdmin(req.user, meta) ||
+          (await isSuperAdminAsync(req.user.email))
+        if (!allowed) {
+          return res.status(403).json({
+            success: false,
+            error: 'Only project owners and admins can create document groups',
+          })
+        }
+
+        try {
+          const created = await createDocGroup(courseName, name)
+          res.status(201).json({ success: true, docGroup: created })
+        } catch (error) {
+          if (error instanceof DuplicateDocGroupError) {
+            res.status(409).json({
+              success: false,
+              error: `A document group named '${name}' already exists`,
+            })
+          } else {
+            throw error
+          }
+        }
       } else if (action === 'fetchEnabledDocGroups') {
         const documents = await fetchEnabledDocGroups(courseName)
         res.status(200).json({ success: true, documents })

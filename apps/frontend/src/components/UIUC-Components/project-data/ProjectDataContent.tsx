@@ -6,6 +6,7 @@ import { Separator } from '@/components/shadcn/ui/separator'
 import { type CourseMetadata } from '~/types/courseMetadata'
 import UploadNotification from '../UploadNotification'
 import { useUploadNotifications } from '~/hooks/useUploadNotifications'
+import { DocGroupsTable } from '../DocGroupsTable'
 import { DocumentUploadSection } from './DocumentUploadSection'
 import {
   IntegrationsLayoutToggle,
@@ -14,7 +15,7 @@ import {
 } from './IntegrationsSection'
 import { PROJECT_DATA_SECTIONS } from './project-data.sections'
 
-// Document groups and project files bodies follow in the next pages of the stack.
+// Project files body follows in the next page of the stack.
 export function ProjectDataContent({
   projectName,
   courseMetadata,
@@ -48,6 +49,7 @@ export function ProjectDataContent({
         queryClient={queryClient}
       />
     ),
+    'document-groups': <DocGroupsTable course_name={projectName} />,
   }
 
   const sectionActions: Partial<Record<string, ReactNode>> = {
