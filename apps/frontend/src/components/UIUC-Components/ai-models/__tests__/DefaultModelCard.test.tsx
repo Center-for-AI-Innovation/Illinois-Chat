@@ -82,6 +82,28 @@ describe('DefaultModelCard', () => {
     })
   })
 
+  it('labels model groups with the provider display name', async () => {
+    const user = userEvent.setup()
+    const vlm = {
+      [ProviderNames.NCSAHostedVLM]: {
+        provider: ProviderNames.NCSAHostedVLM,
+        enabled: true,
+        models: [{ id: 'vlm-a', name: 'VLM A', enabled: true }],
+      },
+    } as unknown as AllLLMProviders
+    render(
+      <DefaultModelCard
+        projectName="CS101"
+        llmProviders={vlm}
+        onChange={vi.fn()}
+      />,
+    )
+
+    await user.click(screen.getByRole('combobox', { name: 'Default model' }))
+    expect(await screen.findByText('NCSA Hosted VLMs')).toBeInTheDocument()
+    expect(screen.queryByText(ProviderNames.NCSAHostedVLM)).toBeNull()
+  })
+
   describe('country of concern', () => {
     const flagged = {
       [ProviderNames.OpenAI]: {
