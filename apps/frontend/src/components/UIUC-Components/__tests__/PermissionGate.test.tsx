@@ -127,3 +127,36 @@ describe('PermissionGate unavailable state', () => {
     ).not.toBeInTheDocument()
   })
 })
+
+describe('PermissionGate button theming', () => {
+  it.each([
+    [403, 'My Chatbots'],
+    [404, 'Create New'],
+    ['unavailable', 'Try again'],
+    [401, 'Sign in'],
+  ] as const)('uses theme text colors on the %s button', (errorType, name) => {
+    renderWithProviders(
+      <PermissionGate course_name="CS101" errorType={errorType} />,
+    )
+    const button = screen.getByRole('button', { name: new RegExp(name) })
+    expect(button).toHaveClass(
+      'text-(--button-text-color)',
+      'hover:text-(--button-hover-text-color)',
+    )
+    expect(button).not.toHaveClass('text-white')
+  })
+
+  it('keeps login-btn only on the Sign in button', () => {
+    const { unmount } = renderWithProviders(
+      <PermissionGate course_name="CS101" errorType={401} />,
+    )
+    expect(screen.getByRole('button', { name: /Sign in/ })).toHaveClass(
+      'login-btn',
+    )
+    unmount()
+    renderWithProviders(<PermissionGate course_name="CS101" errorType={404} />)
+    expect(screen.getByRole('button', { name: /Create New/ })).not.toHaveClass(
+      'login-btn',
+    )
+  })
+})

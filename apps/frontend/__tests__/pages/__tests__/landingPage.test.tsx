@@ -7,7 +7,9 @@ vi.mock('~/components/UIUC-Components/GlobalFooter', () => ({
 }))
 
 vi.mock('~/components/UIUC-Components/navbars/Navbar', () => ({
-  default: () => <header data-testid="header" />,
+  default: ({ variant }: { variant?: string }) => (
+    <header data-testid="header" data-variant={variant ?? 'application'} />
+  ),
 }))
 
 import Home from '~/pages/index'
@@ -27,5 +29,13 @@ describe('Landing page (src/pages/index.tsx)', () => {
     renderPage()
 
     expect(screen.getByRole('main')).toBeTruthy()
+  })
+
+  it('leaves the navbar to the site header, so the splash bar and navbar share one block', () => {
+    // The page no longer mounts its own navbar. SiteHeader (in _app) renders the
+    // splash navbar for `/` together with the announcement bar; see SiteHeader.test.
+    renderPage()
+
+    expect(screen.queryByTestId('header')).not.toBeInTheDocument()
   })
 })

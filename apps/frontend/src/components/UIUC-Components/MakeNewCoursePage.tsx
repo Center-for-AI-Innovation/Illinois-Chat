@@ -15,7 +15,6 @@ import {
 import { showToast } from '~/utils/toastUtils'
 import { type CourseMetadata } from '~/types/courseMetadata'
 import { type ChatbotProjectType, type ChatbotTag } from '~/types/chatbotTags'
-import Navbar from './navbars/Navbar'
 import UploadNotification, { type FileUpload } from './UploadNotification'
 
 import StepCreate from './MakeNewCoursePageSteps/StepCreate'
@@ -260,7 +259,27 @@ const MakeNewCoursePage = ({
       // already updated above so the user sees them immediately.
       const tagsSaved =
         initialTags.length > 0
-          ? callSetCourseMetadata(project_name, { tags: initialTags } as never)
+          ? callSetCourseMetadata(project_name, { tags: initialTags }).then(
+              (ok) => {
+                if (!ok) {
+                  // Saves now send only their own fields, so nothing later
+                  // re-sends these tags. Take them back out of the cache so
+                  // the wizard doesn't show tags the server doesn't have.
+                  queryClient.setQueryData<CourseMetadata>(
+                    ['courseMetadata', project_name],
+                    (prev) => (prev ? { ...prev, tags: [] } : prev),
+                  )
+                  showToast({
+                    title: 'Tags could not be saved',
+                    message:
+                      'The project was created, but its project type and organization tags were not saved. You can add them again on the Branding step.',
+                    type: 'warning',
+                    autoClose: 8000,
+                  })
+                }
+                return ok
+              },
+            )
           : Promise.resolve(true)
 
       // Refetch Your Bots after the tag save so the new card isn't cached without tags.
@@ -375,7 +394,6 @@ const MakeNewCoursePage = ({
 
   return (
     <>
-      <Navbar />
       <Head>
         <title>{project_name || 'New Project'} — Illinois Chat</title>
         <meta name="description" content="Create a new project on UIUC.chat." />
@@ -384,7 +402,7 @@ const MakeNewCoursePage = ({
       <main
         id="main-content"
         tabIndex={-1}
-        className="course-page-main flex min-h-(--viewport-height) w-full flex-col items-center px-4 pt-(--navbar-height) pb-28 sm:px-6"
+        className="course-page-main flex min-h-(--page-viewport-height) w-full flex-col items-center px-4 pb-28 sm:px-6"
       >
         <h1 className="sr-only">Create New Project</h1>
         <div className="flex w-full flex-1 flex-col items-center py-6">

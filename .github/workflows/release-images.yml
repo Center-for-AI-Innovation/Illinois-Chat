@@ -36,57 +36,25 @@ jobs:
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ secrets.AWS_REGION }}
+          aws-region: ${{ vars.AWS_REGION }}
 
       - name: Login to Amazon ECR
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Build backend image
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: uiuc-chat-backend
-          IMAGE_TAG: ${{ github.event.release.tag_name }}
-        run: |
-          cd apps/backend
-          docker build -f Self-Hosted-Dockerfile -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
-
-      - name: Push backend image
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: uiuc-chat-backend
-          IMAGE_TAG: ${{ github.event.release.tag_name }}
-        run: |
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-
-      - name: Build worker image
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY_WORKER: uiuc-chat-worker
-          WORKER_IMAGE_TAG: ${{ github.event.release.tag_name }}
-        run: |
-          cd apps/backend
-          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY_WORKER:$WORKER_IMAGE_TAG ai_ta_backend/rabbitmq/
-
-      - name: Push worker image
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY_WORKER: uiuc-chat-worker
-          WORKER_IMAGE_TAG: ${{ github.event.release.tag_name }}
-        run: |
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY_WORKER:$WORKER_IMAGE_TAG
-
+      # Frontend first: its build validates the NEXT_PUBLIC_* variables, so a
+      # missing or malformed one fails the run before the other images build.
       - name: Build frontend image
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           ECR_REPOSITORY: uiuc-chat-frontend
           IMAGE_TAG: ${{ github.event.release.tag_name }}
           POSTHOG_API_KEY: ${{ secrets.PROD_POSTHOG_API_KEY }}
-          NEXT_PUBLIC_KEYCLOAK_URL: ${{ secrets.PROD_NEXT_PUBLIC_KEYCLOAK_URL }}
-          NEXT_PUBLIC_KEYCLOAK_REALM: ${{ secrets.NEXT_PUBLIC_KEYCLOAK_REALM }}
-          NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: ${{ secrets.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID }}
+          NEXT_PUBLIC_KEYCLOAK_URL: ${{ vars.PROD_NEXT_PUBLIC_KEYCLOAK_URL }}
+          NEXT_PUBLIC_KEYCLOAK_REALM: ${{ vars.NEXT_PUBLIC_KEYCLOAK_REALM }}
+          NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: ${{ vars.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID }}
           NEXT_PUBLIC_POSTHOG_KEY: ${{ secrets.PROD_POSTHOG_API_KEY }}
-          NEXT_PUBLIC_POSTHOG_HOST: ${{ secrets.PROD_NEXT_PUBLIC_POSTHOG_HOST }}
+          NEXT_PUBLIC_POSTHOG_HOST: ${{ vars.PROD_NEXT_PUBLIC_POSTHOG_HOST }}
           NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG: ${{ vars.NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG || 'True' }}
           NEXT_PUBLIC_ILLINOIS_CHAT_BANNER_CONTENT: ${{ vars.NEXT_PUBLIC_ILLINOIS_CHAT_BANNER_CONTENT }}
           NEXT_PUBLIC_SUPER_ADMIN_EMAILS: ${{ vars.NEXT_PUBLIC_SUPER_ADMIN_EMAILS }}
@@ -112,6 +80,14 @@ jobs:
               exit 1
               ;;
           esac
+          # The rest are repository variables; a deleted or renamed one would bake in empty.
+          # An empty PostHog host would also fall back to the dev PostHog instance in _app.tsx.
+          for name in NEXT_PUBLIC_KEYCLOAK_REALM NEXT_PUBLIC_KEYCLOAK_CLIENT_ID NEXT_PUBLIC_POSTHOG_HOST; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is empty; set the repository variable (PROD_ variant where one exists) before building."
+              exit 1
+            fi
+          done
 
           docker build \
             --build-arg NEXT_PUBLIC_KEYCLOAK_URL="$NEXT_PUBLIC_KEYCLOAK_URL" \
@@ -132,6 +108,40 @@ jobs:
           IMAGE_TAG: ${{ github.event.release.tag_name }}
         run: |
           docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+
+      - name: Build backend image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: uiuc-chat-backend
+          IMAGE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          cd apps/backend
+          docker build -f Self-Hosted-Dockerfile -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
+
+      - name: Push backend image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: uiuc-chat-backend
+          IMAGE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+
+      - name: Build worker image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY_WORKER: uiuc-chat-worker
+          WORKER_IMAGE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          cd apps/backend
+          docker build -f ai_ta_backend/rabbitmq/Dockerfile -t $ECR_REGISTRY/$ECR_REPOSITORY_WORKER:$WORKER_IMAGE_TAG .
+
+      - name: Push worker image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY_WORKER: uiuc-chat-worker
+          WORKER_IMAGE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY_WORKER:$WORKER_IMAGE_TAG
 
       - name: Build crawlee image
         env:
