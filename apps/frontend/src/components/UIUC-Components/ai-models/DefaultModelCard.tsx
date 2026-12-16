@@ -29,6 +29,7 @@ import {
 } from '~/utils/modelProviders/countriesOfConcern'
 import { CountryOfConcernIcon } from '~/components/UIUC-Components/CountryOfConcern'
 import { CountryOfConcernModal } from '~/components/UIUC-Components/api-inputs/CountryOfConcernModal'
+import { PROVIDER_DISPLAY_NAMES } from './ai-models.providers'
 
 interface DefaultModelCardProps {
   projectName: string
@@ -113,7 +114,9 @@ export function DefaultModelCard({
           <SelectContent>
             {groups.map((group) => (
               <SelectGroup key={group.provider}>
-                <SelectLabel>{group.provider}</SelectLabel>
+                <SelectLabel>
+                  {PROVIDER_DISPLAY_NAMES[group.provider] ?? group.provider}
+                </SelectLabel>
                 {group.models.map((model: AnySupportedModel) => (
                   <SelectItem
                     key={model.id}

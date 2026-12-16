@@ -19,9 +19,10 @@ import { type AIModelsSettings } from './useAIModelsSettings'
 const SECTION_DESCRIPTIONS: Partial<
   Record<(typeof AI_MODELS_SECTIONS)[number]['id'], string>
 > = {
-  'open-source': 'Your weights, your rules.',
+  'open-source':
+    'Open-weight models that run on NCSA servers, your own machine or the browser.',
   commercial:
-    'The best performers, but you gotta pay their prices and follow their rules.',
+    'The best performers, but you are responsible for paying for their services and following their rules.',
 }
 
 function Section({
