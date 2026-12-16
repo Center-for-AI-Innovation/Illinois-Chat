@@ -144,21 +144,20 @@ export default function ShareSettingsModal({
   )
 
   const handleAccessSelect = async (level: AccessLevel) => {
-    const updatedMetadata: CourseMetadata = {
-      ...metadata,
-      ...(level === 'public'
+    const accessFields =
+      level === 'public'
         ? { is_private: false, allow_logged_in_users: false }
         : level === 'logged_in'
           ? { is_private: true, allow_logged_in_users: true }
-          : { is_private: true, allow_logged_in_users: false }),
-    }
+          : { is_private: true, allow_logged_in_users: false }
+    const updatedMetadata: CourseMetadata = { ...metadata, ...accessFields }
 
     setMetadata(updatedMetadata)
     queryClient.setQueryData(['courseMetadata', projectName], updatedMetadata)
-    await callSetCourseMetadata(projectName, updatedMetadata)
+    // Send only the access fields; pagedChatbots holds the hub section and badge.
+    await callSetCourseMetadata(projectName, accessFields)
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['allCourseMetadata'] }),
-      // Access level decides the hub section and badge.
       queryClient.invalidateQueries({ queryKey: ['pagedChatbots'] }),
     ])
     showSuccessToast(
@@ -182,6 +181,8 @@ export default function ShareSettingsModal({
       new_course_metadata,
     )
     void queryClient.invalidateQueries({ queryKey: ['allCourseMetadata'] })
+    // The hub card passes its own copy into this modal, so refresh it too.
+    void queryClient.invalidateQueries({ queryKey: ['pagedChatbots'] })
   }
 
   // See handleAccessSelect for unified access updates
