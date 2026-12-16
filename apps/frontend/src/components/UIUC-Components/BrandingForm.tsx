@@ -50,6 +50,19 @@ const BrandingForm = ({
   >(cachedMetadata?.banner_image_s3 ? 'success' : 'idle')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  // Merge saved fields into the latest cached copy, not the copy this form
+  // captured earlier, so data fetched in the meantime isn't overwritten. The
+  // cache subscription below then updates this form's state.
+  const mergeIntoCache = (changes: Partial<CourseMetadata>) => {
+    queryClient.setQueryData<CourseMetadata>(
+      ['courseMetadata', project_name],
+      (latest) => {
+        const base = latest ?? metadata
+        return base ? { ...base, ...changes } : latest
+      },
+    )
+  }
+
   // Subscribe to future query cache changes — but only react to events for
   // this course's metadata key. Without this guard, *any* query observer
   // mounting elsewhere in the tree (e.g. the tag autocomplete) would fire
@@ -88,18 +101,16 @@ const BrandingForm = ({
     const banner_s3_image = await uploadToS3(logo, user_id, project_name)
 
     if (banner_s3_image && metadata) {
-      const updatedMetadata = {
-        ...metadata,
+      // Save the logo on its own. Other saves only send their own fields, so
+      // they no longer carry an unsaved banner along with them.
+      const saved = await callSetCourseMetadata(project_name, {
         banner_image_s3: banner_s3_image,
+      })
+      if (!saved) {
+        setLogoStatus('error')
+        return
       }
-      // Only update local state and cache — the S3 key will be
-      // persisted to the server on the next metadata save
-      // (greeting update, question save, etc.)
-      setMetadata(updatedMetadata)
-      queryClient.setQueryData(
-        ['courseMetadata', project_name],
-        updatedMetadata,
-      )
+      mergeIntoCache({ banner_image_s3: banner_s3_image })
       setLogoStatus('success')
     } else {
       setLogoStatus('error')
@@ -143,24 +154,16 @@ const BrandingForm = ({
                   setIsIntroMessageUpdated(false)
 
                   if (metadata) {
-                    const updatedMetadata = {
-                      ...metadata,
+                    const resp = await callSetCourseMetadata(project_name, {
                       course_intro_message: introMessage,
-                    }
-
-                    const resp = await callSetCourseMetadata(
-                      project_name,
-                      updatedMetadata,
-                    )
+                    })
 
                     if (resp) {
-                      setMetadata(updatedMetadata)
-                      queryClient.setQueryData(
-                        ['courseMetadata', project_name],
-                        updatedMetadata,
-                      )
+                      mergeIntoCache({ course_intro_message: introMessage })
                       setGreetingSaved(true)
                     } else {
+                      // Keep the typed text and let the user retry.
+                      setIsIntroMessageUpdated(true)
                       console.log(
                         'Error upserting course metadata for course: ',
                         project_name,
