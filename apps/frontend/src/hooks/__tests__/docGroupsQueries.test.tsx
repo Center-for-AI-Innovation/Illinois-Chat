@@ -276,6 +276,43 @@ describe('docGroupsQueries hooks', () => {
     await expect(promise).resolves.toBeTruthy()
   })
 
+  it('append and remove change only the targeted crawled page', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => new Response('{}', { status: 200 }),
+    )
+    const queryClient = new QueryClient()
+    // Crawled pages all have s3_path '', so only url tells them apart.
+    const target = makeDoc({ id: 'c1', url: 'https://example.com/a' })
+    const other = makeDoc({ id: 'c2', url: 'https://example.com/b' })
+    const key = ['documents', courseName, 0]
+    queryClient.setQueryData(key, {
+      final_docs: [target, { ...other, doc_groups: ['g1'] }],
+      total_count: 2,
+    })
+    const groups = () =>
+      (
+        queryClient.getQueryData(key) as { final_docs: CourseDocument[] }
+      ).final_docs.map((doc) => doc.doc_groups)
+    const { result } = renderHook(
+      () => ({
+        append: useAppendToDocGroup(courseName, queryClient),
+        remove: useDeleteFromDocGroup(courseName, queryClient),
+      }),
+      { wrapper: createWrapper(queryClient) },
+    )
+
+    await result.current.append.mutateAsync({
+      record: target,
+      appendedGroup: 'g2',
+    })
+    expect(groups()).toEqual([['g2'], ['g1']])
+    await result.current.remove.mutateAsync({
+      record: target,
+      removedGroup: 'g2',
+    })
+    expect(groups()).toEqual([[], ['g1']])
+  })
+
   it('useUpdateDocGroup toggles enabled optimistically and rolls back on error', async () => {
     const deferred = createDeferred<Response>()
     vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(deferred.promise as any)

@@ -79,7 +79,11 @@ export function useDeleteFromDocGroup(
           return {
             ...old,
             final_docs: old.final_docs.map((doc) => {
-              if (doc.url === record.url || doc.s3_path === record.s3_path) {
+              // Skip empty keys: crawled pages share s3_path '' and uploads share url null.
+              if (
+                (record.s3_path && doc.s3_path === record.s3_path) ||
+                (record.url && doc.url === record.url)
+              ) {
                 return {
                   ...doc,
                   doc_groups: (doc.doc_groups || []).filter(
