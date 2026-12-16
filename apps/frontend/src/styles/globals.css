@@ -80,6 +80,11 @@ button:disabled {
   cursor: default;
 }
 
+/* Admin pages ship their own skip link. */
+html[data-admin-layout] .app-skip-nav {
+  display: none;
+}
+
 /* Skip navigation link for keyboard/screen reader users */
 .skip-nav-link {
   position: absolute;
