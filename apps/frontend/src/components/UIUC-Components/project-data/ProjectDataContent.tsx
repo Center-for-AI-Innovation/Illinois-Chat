@@ -14,9 +14,7 @@ import {
 } from './IntegrationsSection'
 import { PROJECT_DATA_SECTIONS } from './project-data.sections'
 
-// Page shell: header plus the four section headings. Only the upload body
-// exists so far; integrations, document groups and project files follow in the
-// next pages of the stack.
+// Document groups and project files bodies follow in the next pages of the stack.
 export function ProjectDataContent({
   projectName,
   courseMetadata,
