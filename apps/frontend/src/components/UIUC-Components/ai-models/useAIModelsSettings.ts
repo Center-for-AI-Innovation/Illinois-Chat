@@ -95,8 +95,7 @@ export function useAIModelsSettings(projectName: string) {
             failure === null
               ? {
                   title: 'Updated LLM providers',
-                  message:
-                    "Now your project's users can use the supplied LLMs!",
+                  message: 'Your chatbot now uses the updated LLM settings.',
                   type: 'success',
                 }
               : {
