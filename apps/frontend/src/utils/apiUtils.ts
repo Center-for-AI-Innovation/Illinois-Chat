@@ -10,9 +10,7 @@ import {
 
 export const getBaseUrl = () => {
   if (typeof window !== 'undefined') return '' // browser should use relative url
-  if (process.env.VERCEL_ENV == 'production') return 'https://uiuc.chat'
-  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}` // SSR should use vercel url
-  return `http://localhost:${process.env.PORT ?? 3000}` // dev SSR should use localhost
+  return `http://localhost:${process.env.PORT ?? 3000}` // SSR calls this server's own API
 }
 
 /**
@@ -36,13 +34,17 @@ export const getBackendUrl = (): string => {
 
 /**
  * Calls the API to set or update course metadata.
+ *
+ * Send only the fields being changed. The server merges this over the stored
+ * metadata, so every field included here overwrites the stored value.
+ *
  * @param {string} courseName - The name of the course.
- * @param {CourseMetadata | CourseMetadataOptionalForUpsert} courseMetadata - The metadata of the course.
+ * @param {Partial<CourseMetadata | CourseMetadataOptionalForUpsert>} courseMetadata - The fields to change.
  * @returns {Promise<boolean>} - A promise that resolves to a boolean indicating success or failure.
  */
 export const callSetCourseMetadata = async (
   courseName: string,
-  courseMetadata: CourseMetadata | CourseMetadataOptionalForUpsert,
+  courseMetadata: Partial<CourseMetadata | CourseMetadataOptionalForUpsert>,
 ): Promise<boolean> => {
   try {
     const endpoint = '/api/UIUC-api/upsertCourseMetadata'
