@@ -258,14 +258,30 @@ describe('AdminLayout', () => {
       const user = userEvent.setup()
       const first = renderPage()
       expect(screen.getByLabelText('Project settings')).not.toHaveAttribute(
-        'inert',
+        'data-collapsible',
+        'icon',
       )
 
       await user.click(screen.getByRole('button', { name: 'Toggle Sidebar' }))
       first.unmount()
       renderPage()
 
-      expect(screen.getByLabelText('Project settings')).toHaveAttribute('inert')
+      expect(screen.getByLabelText('Project settings')).toHaveAttribute(
+        'data-collapsible',
+        'icon',
+      )
+    })
+
+    it('toggles the rail with the keyboard shortcut', async () => {
+      const user = userEvent.setup()
+      renderPage()
+      const sidebar = screen.getByLabelText('Project settings')
+
+      await user.keyboard('{Control>}b{/Control}')
+      expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
+
+      await user.keyboard('{Control>}b{/Control}')
+      expect(sidebar).not.toHaveAttribute('data-collapsible', 'icon')
     })
   })
 })
