@@ -51,10 +51,15 @@ export function listOptimizeModels(
     )
 }
 
-/** The model Optimize starts with: the project's default model. */
+/** The model Optimize starts with: the project's default, if it can run. */
 export const defaultOptimizeModelId = (
   providers: AllLLMProviders | undefined,
-): string => (providers ? (findDefaultModel(providers)?.id ?? '') : '')
+): string => {
+  if (!providers) return ''
+  const models = listOptimizeModels(providers)
+  const preferred = findDefaultModel(providers)?.id
+  return models.find((m) => m.id === preferred)?.id ?? models[0]?.id ?? ''
+}
 
 const API_KEY_PROVIDERS = [
   ProviderNames.OpenAI,
@@ -80,9 +85,19 @@ export function checkOptimizeReady(
         'The Optimize System Prompt feature requires provider configuration to be loaded. Please refresh the page and try again.',
     }
   }
-  const provider =
-    listOptimizeModels(providers).find((m) => m.id === modelId)?.provider ??
-    ProviderNames.OpenAI
+  // Find the model's provider among all providers, so a provider that is
+  // turned off gets its own message; a model that is not there at all fails.
+  const provider = (Object.keys(providers) as ProviderNames[]).find((key) =>
+    providers[key]?.models?.some((m: AnySupportedModel) => m.id === modelId),
+  )
+  if (!modelId || !provider) {
+    return {
+      ready: false,
+      title: 'Model Unavailable',
+      message:
+        'The selected model is not available. Please pick another model and try again.',
+    }
+  }
   if (!providers[provider]?.enabled) {
     return {
       ready: false,
@@ -189,12 +204,14 @@ export async function optimizePrompt({
   customInstructions,
   courseName,
   userEmail,
+  signal,
 }: {
   providers: AllLLMProviders
   model: OptimizeModelOption | undefined
   customInstructions: string
   courseName: string
   userEmail?: string
+  signal?: AbortSignal
 }): Promise<string> {
   const modelId = model?.id || 'gpt-5.4-mini'
   const chatBody: ChatBody = {
@@ -228,6 +245,7 @@ export async function optimizePrompt({
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(chatBody),
+    signal,
   })
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}))
@@ -243,6 +261,8 @@ export async function optimizePrompt({
     if (done) break
     text += decoder.decode(value, { stream: true })
   }
+  // Flush a character split across the last chunk.
+  text += decoder.decode()
   return ReasoningCapableModels.has(modelId as never)
     ? removeThinkSections(text)
     : text

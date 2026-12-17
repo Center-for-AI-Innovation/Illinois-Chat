@@ -40,98 +40,91 @@ export function InstructionModulesSection({
     <Card>
       <CardContent className="flex flex-col gap-4">
         <div
-          data-testid="modules"
+          data-testid="guided-row"
           className={cn(
-            'flex flex-col gap-4',
+            'flex items-start justify-between gap-4',
             bypass && 'pointer-events-none opacity-50',
           )}
           aria-disabled={bypass || undefined}
+          {...hover('guided-learning')}
         >
-          <div
-            className="flex items-start justify-between gap-4"
-            {...hover('guided-learning')}
-          >
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="guided-learning">Guided Learning</Label>
-              <p className="text-muted-foreground text-sm">
-                Guides students toward answers instead of giving them directly,
-                while still citing all course materials.
-              </p>
-            </div>
-            <Switch
-              id="guided-learning"
-              checked={s.guidedLearning}
-              disabled={bypass}
-              onCheckedChange={(on) => void settings.setGuidedLearning(on)}
-            />
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="guided-learning">Guided Learning</Label>
+            <p className="text-muted-foreground text-sm">
+              Guides students toward answers instead of giving them directly,
+              while still citing all course materials.
+            </p>
           </div>
+          <Switch
+            id="guided-learning"
+            checked={s.guidedLearning}
+            disabled={bypass}
+            onCheckedChange={(on) => void settings.setGuidedLearning(on)}
+          />
+        </div>
 
-          <Separator />
+        <Separator />
 
-          <div {...hover('citations')}>
-            <Accordion defaultValue={['citations']}>
-              <AccordionItem value="citations" className="border-b-0">
-                <AccordionTrigger className="py-0">
-                  <span className="text-sm font-medium">Citation Handling</span>
-                </AccordionTrigger>
-                <AccordionContent className="flex flex-col gap-3 pt-3">
-                  <p className="text-muted-foreground text-xs">
-                    Read-only — choose a mode below; the wording itself cannot
-                    be edited.
-                  </p>
-                  <RadioGroup
-                    aria-label="Citation handling"
-                    value={s.disableCitations ? 'never' : 'always'}
-                    onValueChange={(v) =>
-                      void settings.setDisableCitations(v === 'never')
-                    }
-                  >
-                    <div className="flex items-start gap-3">
-                      <RadioGroupItem
-                        id="cite-always"
-                        value="always"
-                        disabled={bypass}
-                      />
-                      <div className="flex flex-col gap-1">
-                        <Label htmlFor="cite-always">Always cite sources</Label>
-                        <p className="text-muted-foreground text-sm">
-                          Requires the assistant to cite all relevant course
-                          materials for every response.
-                        </p>
-                      </div>
+        {/* Stays usable under Bypass: the server still adds the citation block. */}
+        <div {...hover('citations')}>
+          <Accordion defaultValue={['citations']}>
+            <AccordionItem value="citations" className="border-b-0">
+              <AccordionTrigger className="py-0">
+                <span className="text-sm font-medium">Citation Handling</span>
+              </AccordionTrigger>
+              <AccordionContent className="flex flex-col gap-3 pt-3">
+                <p className="text-muted-foreground text-xs">
+                  Read-only — choose a mode below; the wording itself cannot be
+                  edited.
+                </p>
+                <RadioGroup
+                  aria-label="Citation handling"
+                  value={s.disableCitations ? 'never' : 'always'}
+                  onValueChange={(v) =>
+                    void settings.setDisableCitations(v === 'never')
+                  }
+                >
+                  <div className="flex items-start gap-3">
+                    <RadioGroupItem id="cite-always" value="always" />
+                    <div className="flex flex-col gap-1">
+                      <Label htmlFor="cite-always">Always cite sources</Label>
+                      <p className="text-muted-foreground text-sm">
+                        Requires the assistant to cite all relevant course
+                        materials for every response.
+                      </p>
                     </div>
-                    <div className="flex items-start gap-3">
-                      <RadioGroupItem
-                        id="cite-never"
-                        value="never"
-                        disabled={bypass}
-                      />
-                      <div className="flex flex-col gap-1">
-                        <Label htmlFor="cite-never">Never cite sources</Label>
-                        <p className="text-muted-foreground text-sm">
-                          Explicitly instructs the assistant to omit citations,
-                          even when using course materials.
-                        </p>
-                      </div>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <RadioGroupItem id="cite-never" value="never" />
+                    <div className="flex flex-col gap-1">
+                      <Label htmlFor="cite-never">Never cite sources</Label>
+                      <p className="text-muted-foreground text-sm">
+                        Explicitly instructs the assistant to omit citations,
+                        even when using course materials.
+                      </p>
                     </div>
-                  </RadioGroup>
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
-          </div>
+                  </div>
+                </RadioGroup>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+        </div>
 
-          <Separator />
+        <Separator />
 
-          <div
-            className="flex items-center justify-between gap-4"
-            {...hover('core')}
-          >
-            <span className="text-sm font-medium">Core Assistant Behavior</span>
-            <span className="text-muted-foreground flex items-center gap-1 text-xs font-medium">
-              <Lock aria-hidden="true" className="size-3.5" />
-              Always on
-            </span>
-          </div>
+        <div
+          data-testid="core-row"
+          className={cn(
+            'flex items-center justify-between gap-4',
+            bypass && 'opacity-50',
+          )}
+          {...hover('core')}
+        >
+          <span className="text-sm font-medium">Core Assistant Behavior</span>
+          <span className="text-muted-foreground flex items-center gap-1 text-xs font-medium">
+            <Lock aria-hidden="true" className="size-3.5" />
+            {bypass ? 'Off' : 'Always on'}
+          </span>
         </div>
 
         <Alert variant="destructive">
@@ -147,8 +140,10 @@ export function InstructionModulesSection({
             />
           </AlertTitle>
           <AlertDescription>
-            Turns off every module above, including the core baseline. Only your
-            Custom Instructions above will be sent to the model; use with care.
+            Turns off the core baseline and the other modules above. Only your
+            Custom Instructions are sent to the model, plus the citation
+            instructions and, when Agent Mode is on, the Agent Mode
+            instructions. Use with care.
           </AlertDescription>
         </Alert>
       </CardContent>

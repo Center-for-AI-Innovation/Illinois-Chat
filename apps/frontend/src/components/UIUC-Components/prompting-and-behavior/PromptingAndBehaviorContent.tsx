@@ -69,16 +69,10 @@ export function PromptingAndBehaviorContent({
   // Neither is saved: both are back to these values on every visit.
   const [splitView, setSplitView] = useState(true)
   const [highlight, setHighlight] = useState<PromptModuleId | null>(null)
-  // Unsaved text in the custom instructions box; null means "as saved".
-  const [draft, setDraft] = useState<string | null>(null)
-  const custom = draft ?? settings.customInstructions
+  // The text in the box: unsaved edits, or what is saved.
+  const custom = settings.customInstructions
 
-  useScrollToHashWhenReady(!isLoading)
-
-  const saveCustom = async (text: string) => {
-    const ok = await settings.saveCustomInstructions(text)
-    if (ok) setDraft(null)
-  }
+  useScrollToHashWhenReady(!isLoading && !isError)
 
   const body = (id: string) => {
     if (id === 'system-prompt')
@@ -87,8 +81,8 @@ export function PromptingAndBehaviorContent({
           courseName={courseName}
           settings={settings}
           value={custom}
-          onChange={setDraft}
-          onSave={saveCustom}
+          onChange={settings.setDraft}
+          onSave={(text) => void settings.saveCustomInstructions(text)}
           userEmail={userEmail}
         />
       )

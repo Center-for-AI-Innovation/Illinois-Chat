@@ -100,6 +100,14 @@ describe('checkOptimizeReady', () => {
     },
   )
 
+  it('fails closed for a model that is not in any provider', () => {
+    expect(checkOptimizeReady(providers(), 'nope')).toMatchObject({
+      ready: false,
+      title: 'Model Unavailable',
+    })
+    expect(checkOptimizeReady(providers(), '')).toMatchObject({ ready: false })
+  })
+
   it('is ready with credentials', () => {
     expect(checkOptimizeReady(providers(), 'claude-a')).toEqual({ ready: true })
     expect(checkOptimizeReady(providers(), 'bedrock-a')).toEqual({
@@ -115,6 +123,12 @@ describe('model helpers', () => {
     )
     expect(defaultOptimizeModelId(providers())).toBe('gpt-a')
     expect(defaultOptimizeModelId(undefined)).toBe('')
+  })
+
+  it('does not pick a default model of a disabled provider', () => {
+    const off = withField(ProviderNames.OpenAI, 'enabled', false)
+    expect(defaultOptimizeModelId(off)).not.toBe('gpt-a')
+    expect(defaultOptimizeModelId(off)).not.toBe('')
   })
 })
 
@@ -148,6 +162,30 @@ describe('optimizePrompt', () => {
     expect(body.course_name).toBe('CS101')
     expect(body.conversation.messages[1].content).toBe('Be brief')
     expect(body.conversation.model.id).toBe('gpt-a')
+  })
+
+  it('keeps a multi-byte character split across chunks and passes the abort signal', async () => {
+    const bytes = new TextEncoder().encode('é')
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(bytes.slice(0, 1))
+        c.enqueue(bytes.slice(1))
+        c.close()
+      },
+    })
+    const spy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(body))
+    const controller = new AbortController()
+    const out = await optimizePrompt({
+      providers: providers(),
+      model: undefined,
+      customInstructions: 'x',
+      courseName: 'CS101',
+      signal: controller.signal,
+    })
+    expect(out).toBe('é')
+    expect(spy.mock.calls[0]![1]!.signal).toBe(controller.signal)
   })
 
   it('throws when the response is not ok', async () => {

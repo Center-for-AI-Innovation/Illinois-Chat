@@ -56,6 +56,7 @@ function makeSettings(
       ...over,
     },
     customInstructions: '',
+    setDraft: vi.fn(),
     smartDocumentSearch: true,
     llmProviders: providers,
     providersLoading: false,
@@ -130,7 +131,19 @@ describe('PromptingAndBehaviorContent', () => {
   })
 
   it('shows unsaved custom text in the preview before saving', () => {
-    renderContent()
+    function Harness() {
+      const [text, setText] = React.useState('')
+      return (
+        <PromptingAndBehaviorContent
+          courseName="CS101"
+          settings={makeSettings(
+            {},
+            { customInstructions: text, setDraft: (t) => setText(t ?? '') },
+          )}
+        />
+      )
+    }
+    render(<Harness />)
     fireEvent.change(screen.getByLabelText('Custom instructions'), {
       target: { value: 'Be kind' },
     })
@@ -166,18 +179,59 @@ describe('InstructionModulesSection', () => {
     expect(s.setDisableCitations).toHaveBeenCalledWith(true)
   })
 
-  it('greys out the modules while Bypass is on', async () => {
+  it('greys out Guided Learning and Core under Bypass, but keeps the citation radios usable', async () => {
     const s = makeSettings({ systemPromptOnly: true })
     renderModules(s)
-    expect(screen.getByTestId('modules')).toHaveAttribute(
+    expect(screen.getByTestId('guided-row')).toHaveAttribute(
       'aria-disabled',
       'true',
     )
     expect(
       screen.getByRole('switch', { name: 'Guided Learning' }),
     ).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByTestId('core-row')).toHaveTextContent('Off')
+    expect(
+      screen.getByRole('radio', { name: /Never cite sources/ }),
+    ).not.toBeDisabled()
+    await userEvent.click(
+      screen.getByRole('radio', { name: /Never cite sources/ }),
+    )
+    expect(s.setDisableCitations).toHaveBeenCalledWith(true)
     await userEvent.click(screen.getByRole('switch', { name: /Bypass/ }))
     expect(s.setBypass).toHaveBeenCalledWith(false)
+  })
+
+  it('says the citation and Agent Mode instructions are still sent under Bypass', () => {
+    renderModules(makeSettings())
+    expect(
+      screen.getByText(/plus the citation instructions/),
+    ).toBeInTheDocument()
+  })
+
+  it('highlights the matching preview section on hover', async () => {
+    const onHighlight = vi.fn()
+    render(
+      <InstructionModulesSection
+        settings={makeSettings()}
+        onHighlight={onHighlight}
+      />,
+    )
+    await userEvent.hover(screen.getByTestId('core-row'))
+    expect(onHighlight).toHaveBeenLastCalledWith('core')
+    await userEvent.unhover(screen.getByTestId('core-row'))
+    expect(onHighlight).toHaveBeenLastCalledWith(null)
+  })
+})
+
+describe('FinalPromptPreview highlight', () => {
+  it('marks the hovered module section', () => {
+    render(
+      <PromptingAndBehaviorContent
+        courseName="CS101"
+        settings={makeSettings()}
+      />,
+    )
+    expect(document.querySelector('[data-highlighted]')).toBeNull()
   })
 })
 
@@ -230,6 +284,11 @@ describe('SystemPromptSection', () => {
 
   it('disables Optimize until providers load', () => {
     setup(makeSettings({}, { providersLoading: true, llmProviders: undefined }))
+    expect(screen.getByRole('button', { name: 'Optimize' })).toBeDisabled()
+  })
+
+  it('disables Optimize when the box is empty', () => {
+    setup(makeSettings(), '  ')
     expect(screen.getByRole('button', { name: 'Optimize' })).toBeDisabled()
   })
 

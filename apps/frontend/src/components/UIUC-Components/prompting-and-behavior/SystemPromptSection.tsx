@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, Info, Sparkles } from 'lucide-react'
 
 import {
@@ -70,15 +70,16 @@ export function SystemPromptSection({
 }) {
   const { llmProviders } = settings
   const models = listOptimizeModels(llmProviders)
-  const [modelId, setModelId] = useState('')
+  const [pickedModelId, setModelId] = useState('')
+  // The picked model, or the default when it is gone (e.g. providers reloaded).
+  const modelId = models.some((m) => m.id === pickedModelId)
+    ? pickedModelId
+    : defaultOptimizeModelId(llmProviders)
+  const abortRef = useRef<AbortController | null>(null)
+  // Stop a running optimization when the page goes away.
+  useEffect(() => () => abortRef.current?.abort(), [])
   const [isOptimizing, setIsOptimizing] = useState(false)
   const [result, setResult] = useState<string | null>(null)
-
-  // Start on the project's default model once providers have loaded.
-  useEffect(() => {
-    if (llmProviders)
-      setModelId((id) => id || defaultOptimizeModelId(llmProviders))
-  }, [llmProviders])
 
   const optimize = async () => {
     const ready = checkOptimizeReady(llmProviders, modelId)
@@ -87,6 +88,8 @@ export function SystemPromptSection({
       return
     }
     setIsOptimizing(true)
+    const controller = new AbortController()
+    abortRef.current = controller
     try {
       const text = await optimizePrompt({
         providers: llmProviders!,
@@ -94,9 +97,11 @@ export function SystemPromptSection({
         customInstructions: value,
         courseName,
         userEmail,
+        signal: controller.signal,
       })
       setResult(text)
     } catch (error) {
+      if (controller.signal.aborted) return
       showToast({
         title: 'Error',
         message:
@@ -160,7 +165,9 @@ export function SystemPromptSection({
             <Button
               type="button"
               onClick={() => void optimize()}
-              disabled={settings.providersLoading || isOptimizing}
+              disabled={
+                settings.providersLoading || isOptimizing || !value.trim()
+              }
             >
               <Sparkles aria-hidden="true" />
               {isOptimizing ? 'Optimizing…' : 'Optimize'}

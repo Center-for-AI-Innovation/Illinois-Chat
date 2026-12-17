@@ -80,11 +80,14 @@ describe('usePromptingSettings', () => {
     act(() => {
       p = result.current.setGuidedLearning(true)
     })
+    await waitFor(() => expect(gates).toHaveLength(1))
     await act(async () => {
       gates[0]!()
       await p
     })
-    expect(result.current.settings.guidedLearning).toBe(false)
+    await waitFor(() =>
+      expect(result.current.settings.guidedLearning).toBe(false),
+    )
     expect(result.current.metadata?.system_prompt).toBe(`${CORE_PROMPT}\n\nOld`)
     expect(showToast).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'error' }),
@@ -127,5 +130,99 @@ describe('usePromptingSettings', () => {
       disableCitations: false,
       systemPromptOnly: false,
     })
+  })
+})
+
+describe('usePromptingSettings overlapping saves', () => {
+  beforeEach(() => vi.clearAllMocks())
+  afterEach(() => vi.restoreAllMocks())
+
+  it('sends saves one at a time, each built on the latest state', async () => {
+    const { result, saves, gates } = setup()
+    await waitFor(() => expect(result.current.metadata).toBeDefined())
+    let p1!: Promise<boolean>
+    let p2!: Promise<boolean>
+    act(() => {
+      p1 = result.current.setGuidedLearning(true)
+      p2 = result.current.setDocumentsOnly(true)
+    })
+    // The second request waits for the first.
+    await waitFor(() => expect(saves).toHaveLength(1))
+    await act(async () => {
+      gates[0]!()
+      await p1
+    })
+    await waitFor(() => expect(saves).toHaveLength(2))
+    await act(async () => {
+      gates[1]!()
+      await p2
+    })
+    // The second payload carries both blocks, so it cannot drop the first.
+    expect(saves[1]!.system_prompt).toContain('You are an AI tutor')
+    expect(saves[1]!.system_prompt).toContain(
+      'strictly adhere to the following rules',
+    )
+    expect(result.current.settings).toMatchObject({
+      guidedLearning: true,
+      documentsOnly: true,
+    })
+  })
+
+  it('does not roll back a newer change when an earlier save fails', async () => {
+    let n = 0
+    const { result, gates } = setup(() => ++n !== 1)
+    await waitFor(() => expect(result.current.metadata).toBeDefined())
+    let p1!: Promise<boolean>
+    let p2!: Promise<boolean>
+    act(() => {
+      p1 = result.current.setGuidedLearning(true)
+      p2 = result.current.setSmartDocumentSearch(false)
+    })
+    await waitFor(() => expect(gates).toHaveLength(1))
+    await act(async () => {
+      gates[0]!()
+      await p1
+    })
+    // Still showing the pending state while the second save is in flight.
+    expect(result.current.smartDocumentSearch).toBe(false)
+    await waitFor(() => expect(gates).toHaveLength(2))
+    await act(async () => {
+      gates[1]!()
+      await p2
+    })
+    expect(showToast).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'error' }),
+    )
+  })
+
+  it('saves the unsaved draft with a switch change, and reset clears it', async () => {
+    const { result, saves, gates } = setup()
+    await waitFor(() => expect(result.current.metadata).toBeDefined())
+    act(() => result.current.setDraft('Draft text'))
+    expect(result.current.customInstructions).toBe('Draft text')
+    let p!: Promise<boolean>
+    act(() => {
+      p = result.current.setGuidedLearning(true)
+    })
+    await waitFor(() => expect(gates).toHaveLength(1))
+    expect(saves[0]!.system_prompt).toContain('Draft text')
+    await act(async () => {
+      gates[0]!()
+      await p
+    })
+    await waitFor(() =>
+      expect(result.current.customInstructions).toBe('Draft text'),
+    )
+    act(() => result.current.setDraft('More edits'))
+    let r!: Promise<boolean>
+    act(() => {
+      r = result.current.resetAll()
+    })
+    await waitFor(() => expect(gates).toHaveLength(2))
+    await act(async () => {
+      gates[1]!()
+      await r
+    })
+    await waitFor(() => expect(result.current.customInstructions).toBe(''))
   })
 })
