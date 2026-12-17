@@ -27,9 +27,9 @@ export function FinalPromptPreview({
   return (
     <section
       aria-labelledby="final-prompt-title"
-      className="bg-background flex flex-col"
+      className="flex flex-col gap-4"
     >
-      <div className="flex flex-col gap-2 border-b px-6 py-5">
+      <div className="bg-card flex flex-col gap-3 rounded-xl border px-6 py-6">
         <h2
           id="final-prompt-title"
           className="text-lg leading-none font-semibold"
@@ -53,7 +53,7 @@ export function FinalPromptPreview({
       </div>
       <div
         data-testid="final-prompt-body"
-        className="flex flex-col gap-5 px-6 py-5 text-sm"
+        className="bg-muted flex flex-col gap-5 rounded-xl px-6 py-5 text-sm"
       >
         {showLabels ? (
           sections.map((section, i) => (

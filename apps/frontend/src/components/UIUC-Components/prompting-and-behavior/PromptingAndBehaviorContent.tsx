@@ -2,6 +2,7 @@ import { Fragment, type ReactNode, useState } from 'react'
 import { CircleAlert, MessageSquareCode } from 'lucide-react'
 
 import { Alert, AlertDescription } from '@/components/shadcn/ui/alert'
+import { Badge } from '@/components/shadcn/ui/badge'
 import { Label } from '@/components/shadcn/ui/label'
 import {
   ResizableHandle,
@@ -39,12 +40,15 @@ function Section({
   return (
     <section aria-labelledby={id} className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <h2
-          id={id}
-          className="text-foreground scroll-mt-6 text-lg leading-7 font-semibold"
-        >
-          {title}
-        </h2>
+        <div className="flex items-center gap-2">
+          <h2
+            id={id}
+            className="text-foreground scroll-mt-6 text-lg leading-7 font-semibold"
+          >
+            {title}
+          </h2>
+          {id === 'other-behavior' && <Badge>New</Badge>}
+        </div>
         {DESCRIPTIONS[id] && (
           <p className="text-sm leading-5 text-(--foreground-subtle)">
             {DESCRIPTIONS[id]}
@@ -159,7 +163,7 @@ export function PromptingAndBehaviorContent({
           className="h-auto items-start"
         >
           <ResizablePanel
-            defaultSize={58}
+            defaultSize={55}
             minSize={35}
             style={{ overflow: 'visible' }}
           >
@@ -171,7 +175,7 @@ export function PromptingAndBehaviorContent({
             className="self-stretch"
           />
           <ResizablePanel
-            defaultSize={42}
+            defaultSize={45}
             minSize={25}
             style={{ overflow: 'visible' }}
           >

@@ -96,6 +96,22 @@ describe('PromptingAndBehaviorContent', () => {
     expect(screen.getByRole('switch', { name: 'Split view' })).toBeChecked()
   })
 
+  it('puts the New badge on the Other Behavior Settings heading and switches left of labels', () => {
+    renderContent()
+    const heading = screen.getByRole('heading', {
+      name: 'Other Behavior Settings',
+    })
+    expect(heading.parentElement).toHaveTextContent('New')
+    const sw = screen.getByRole('switch', { name: 'Smart Document Search' })
+    const label = screen.getByText('Smart Document Search')
+    expect(
+      sw.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: 'Clear' }).querySelector('svg'),
+    ).not.toBeNull()
+  })
+
   it('hides the preview when split view is turned off', async () => {
     renderContent()
     await userEvent.click(screen.getByRole('switch', { name: 'Split view' }))
@@ -302,12 +318,16 @@ describe('SystemPromptSection', () => {
 
   it('disables Optimize until providers load', () => {
     setup(makeSettings({}, { providersLoading: true, llmProviders: undefined }))
-    expect(screen.getByRole('button', { name: 'Optimize' })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Optimize Custom Prompt' }),
+    ).toBeDisabled()
   })
 
   it('disables Optimize when the box is empty', () => {
     setup(makeSettings(), '  ')
-    expect(screen.getByRole('button', { name: 'Optimize' })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Optimize Custom Prompt' }),
+    ).toBeDisabled()
   })
 
   it('shows an error toast and sends nothing when the provider has no key', async () => {
@@ -316,7 +336,9 @@ describe('SystemPromptSection', () => {
       OpenAI: { ...providers.OpenAI, apiKey: '' },
     } as unknown as AllLLMProviders
     setup(makeSettings({}, { llmProviders: noKey }))
-    await userEvent.click(screen.getByRole('button', { name: 'Optimize' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Optimize Custom Prompt' }),
+    )
     expect(showToast).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'OpenAI API Key Required',
@@ -329,7 +351,9 @@ describe('SystemPromptSection', () => {
   it('opens the result; Accept fills and saves it', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(stream('Better text'))
     const { onChange, onSave } = setup()
-    await userEvent.click(screen.getByRole('button', { name: 'Optimize' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Optimize Custom Prompt' }),
+    )
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent('Better text')
     await userEvent.click(
@@ -342,7 +366,9 @@ describe('SystemPromptSection', () => {
   it('Discard saves nothing', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(stream('Better text'))
     const { onChange, onSave } = setup()
-    await userEvent.click(screen.getByRole('button', { name: 'Optimize' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Optimize Custom Prompt' }),
+    )
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Discard' }),
@@ -359,13 +385,17 @@ describe('SystemPromptSection', () => {
       new Response(JSON.stringify({ error: 'boom' }), { status: 500 }),
     )
     setup()
-    await userEvent.click(screen.getByRole('button', { name: 'Optimize' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Optimize Custom Prompt' }),
+    )
     await waitFor(() =>
       expect(showToast).toHaveBeenCalledWith(
         expect.objectContaining({ message: 'boom', type: 'error' }),
       ),
     )
-    expect(screen.getByRole('button', { name: 'Optimize' })).toBeEnabled()
+    expect(
+      screen.getByRole('button', { name: 'Optimize Custom Prompt' }),
+    ).toBeEnabled()
   })
 
   it('saves with Update Custom Prompt and clears with Clear', async () => {

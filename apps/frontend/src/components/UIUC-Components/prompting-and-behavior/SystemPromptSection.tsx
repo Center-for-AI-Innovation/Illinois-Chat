@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ExternalLink, Info, Sparkles } from 'lucide-react'
+import { ExternalLink, Info, Sparkles, X } from 'lucide-react'
 
 import {
   Accordion,
@@ -170,7 +170,7 @@ export function SystemPromptSection({
               }
             >
               <Sparkles aria-hidden="true" />
-              {isOptimizing ? 'Optimizing…' : 'Optimize'}
+              {isOptimizing ? 'Optimizing…' : 'Optimize Custom Prompt'}
             </Button>
             <Select
               value={modelId || null}
@@ -222,13 +222,14 @@ export function SystemPromptSection({
             onChange={(e) => onChange(e.target.value)}
           />
 
-          <div className="flex justify-end gap-2">
+          <div className="flex items-center justify-between gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => onChange('')}
             >
+              <X aria-hidden="true" />
               Clear
             </Button>
             <Button type="button" size="sm" onClick={() => void onSave(value)}>

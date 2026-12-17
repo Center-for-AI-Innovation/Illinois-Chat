@@ -42,25 +42,19 @@ export function InstructionModulesSection({
         <div
           data-testid="guided-row"
           className={cn(
-            'flex items-start justify-between gap-4',
+            'flex items-center gap-3',
             bypass && 'pointer-events-none opacity-50',
           )}
           aria-disabled={bypass || undefined}
           {...hover('guided-learning')}
         >
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="guided-learning">Guided Learning</Label>
-            <p className="text-muted-foreground text-sm">
-              Guides students toward answers instead of giving them directly,
-              while still citing all course materials.
-            </p>
-          </div>
           <Switch
             id="guided-learning"
             checked={s.guidedLearning}
             disabled={bypass}
             onCheckedChange={(on) => void settings.setGuidedLearning(on)}
           />
+          <Label htmlFor="guided-learning">Guided Learning</Label>
         </div>
 
         <Separator />

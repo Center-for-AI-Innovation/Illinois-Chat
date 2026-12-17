@@ -12,7 +12,6 @@ import {
   AlertDialogTitle,
 } from '@/components/shadcn/ui/alert-dialog'
 import { cn } from '@/components/shadcn/lib/utils'
-import { Badge } from '@/components/shadcn/ui/badge'
 import { Button } from '@/components/shadcn/ui/button'
 import { Card, CardContent } from '@/components/shadcn/ui/card'
 import { Label } from '@/components/shadcn/ui/label'
@@ -30,7 +29,6 @@ function Row({
   id,
   label,
   help,
-  badge,
   checked,
   disabled,
   onChange,
@@ -39,7 +37,6 @@ function Row({
   id: string
   label: string
   help: string
-  badge?: boolean
   checked: boolean
   disabled?: boolean
   onChange: (on: boolean) => void
@@ -47,19 +44,21 @@ function Row({
 }) {
   return (
     <div
-      className={cn(
-        'flex items-center justify-between gap-4',
-        disabled && 'opacity-50',
-      )}
+      className={cn('flex items-center gap-3', disabled && 'opacity-50')}
       aria-disabled={disabled || undefined}
       onMouseEnter={() => onHover?.(true)}
       onMouseLeave={() => onHover?.(false)}
       onFocus={() => onHover?.(true)}
       onBlur={() => onHover?.(false)}
     >
+      <Switch
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onChange}
+      />
       <div className="flex items-center gap-2">
         <Label htmlFor={id}>{label}</Label>
-        {badge && <Badge>New</Badge>}
         <Tooltip>
           <TooltipTrigger render={<span />}>
             <Info
@@ -70,12 +69,6 @@ function Row({
           <TooltipContent className="max-w-xs text-wrap">{help}</TooltipContent>
         </Tooltip>
       </div>
-      <Switch
-        id={id}
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onChange}
-      />
     </div>
   )
 }
@@ -94,7 +87,6 @@ export function OtherBehaviorSection({
         <Row
           id="smart-search"
           label="Smart Document Search"
-          badge
           help="Rewrites each question into a better document search query before searching."
           checked={settings.smartDocumentSearch}
           onChange={(on) => void settings.setSmartDocumentSearch(on)}
