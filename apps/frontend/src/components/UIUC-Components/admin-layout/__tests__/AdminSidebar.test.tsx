@@ -41,12 +41,18 @@ describe('AdminSidebar', () => {
     window.location.hash = ''
   })
 
-  it('lists User Access and Sharing first, with its sections as sub-items', () => {
-    expect(ADMIN_SETTINGS_PAGES[0]).toMatchObject({
-      title: 'User Access and Sharing',
-      path: 'access-and-sharing',
-    })
-    expect(ADMIN_SETTINGS_PAGES[0]!.sections?.map((s) => s.id)).toEqual([
+  it('lists User Access and Sharing after Project Data, with its sections as sub-items', () => {
+    const paths = ADMIN_SETTINGS_PAGES.map((p) => p.path)
+    expect(paths.slice(0, 3)).toEqual([
+      'project-data',
+      'access-and-sharing',
+      'ai-models',
+    ])
+    const accessPage = ADMIN_SETTINGS_PAGES.find(
+      (p) => p.path === 'access-and-sharing',
+    )
+    expect(accessPage).toMatchObject({ title: 'User Access and Sharing' })
+    expect(accessPage!.sections?.map((s) => s.id)).toEqual([
       'access-settings',
       'members',
       'admins',
