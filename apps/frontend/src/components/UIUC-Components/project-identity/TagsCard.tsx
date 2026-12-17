@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { type ChatbotTag } from '~/types/chatbotTags'
+import { sanitizeChatbotTags, type ChatbotTag } from '~/types/chatbotTags'
 import { type CourseMetadata } from '~/types/courseMetadata'
 import { IdentitySettingCard } from './IdentitySettingCard'
 import { type ReportDraft } from './project-identity.types'
@@ -18,7 +18,7 @@ export function TagsCard({
   courseMetadata: CourseMetadata
   onDraftChange: ReportDraft
 }) {
-  const savedTags: ChatbotTag[] = courseMetadata.tags ?? []
+  const savedTags: ChatbotTag[] = sanitizeChatbotTags(courseMetadata.tags)
   const locked = savedTags.filter((t) => t.category !== 'general')
   const savedGeneral = savedTags
     .filter((t) => t.category === 'general')
@@ -48,7 +48,7 @@ export function TagsCard({
   return (
     <IdentitySettingCard
       title={TITLE}
-      description="Help people discover this chatbot."
+      description="Help people discover your chatbot in the Chatbot Hub. Add up to 5 tags."
       isDirty={isDirty}
       isSaving={isSaving}
       onUpdate={onUpdate}

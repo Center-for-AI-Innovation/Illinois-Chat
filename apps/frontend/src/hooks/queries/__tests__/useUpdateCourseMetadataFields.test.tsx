@@ -43,6 +43,20 @@ describe('useUpdateCourseMetadataFields', () => {
     })
   })
 
+  it('sanitizes tags in the cache like the server does', async () => {
+    setMeta.mockResolvedValue(true)
+    const { qc, result } = setup()
+    await result.current.mutateAsync({
+      tags: [
+        { category: 'general', value: ' ok ' },
+        { category: 'general', value: 'bad@tag' },
+      ],
+    })
+    expect((qc.getQueryData(KEY) as any).courseMetadata.tags).toEqual([
+      { category: 'general', value: 'ok' },
+    ])
+  })
+
   it('leaves the cache unchanged and rejects when the save fails', async () => {
     setMeta.mockResolvedValue(false)
     const { qc, result } = setup()

@@ -11,9 +11,10 @@ export function GreetingCard(props: {
     <TextSettingCard
       {...props}
       field="course_intro_message"
-      title="Greeting"
-      description="The first message people see when they open the chatbot."
-      placeholder="Hi! Ask me anything about this course."
+      title="Set a greeting"
+      label="Greeting"
+      description="Shown before users send their first chat."
+      placeholder="Enter a greeting to help users get started with your bot"
     />
   )
 }

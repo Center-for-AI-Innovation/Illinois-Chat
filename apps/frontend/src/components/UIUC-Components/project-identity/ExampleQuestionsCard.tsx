@@ -8,7 +8,7 @@ import { IdentitySettingCard } from './IdentitySettingCard'
 import { type ReportDraft } from './project-identity.types'
 import { useCardSave } from './useCardSave'
 
-const TITLE = 'Example Questions'
+const LABEL = 'Example Questions'
 
 const clean = (rows: string[]) => rows.map((q) => q.trim()).filter(Boolean)
 
@@ -30,7 +30,7 @@ export function ExampleQuestionsCard({
     draftClean.some((q, i) => q !== savedClean[i])
   const { save, isSaving } = useCardSave({
     courseName,
-    title: TITLE,
+    title: LABEL,
     isDirty,
     changeCount: isDirty ? 1 : 0,
     onDraftChange,
@@ -38,8 +38,8 @@ export function ExampleQuestionsCard({
 
   return (
     <IdentitySettingCard
-      title={TITLE}
-      description="Suggested prompts shown to people on the chat page."
+      title="Set example questions"
+      description="Users will likely try these first to get a feel for your bot."
       isDirty={isDirty}
       isSaving={isSaving}
       onUpdate={() => void save({ example_questions: draftClean })}

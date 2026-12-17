@@ -15,6 +15,7 @@ export function TextSettingCard({
   courseMetadata,
   field,
   title,
+  label,
   description,
   placeholder,
   onDraftChange,
@@ -23,6 +24,8 @@ export function TextSettingCard({
   courseMetadata: CourseMetadata
   field: TextField
   title: string
+  /** Short name used in toasts and the leave dialog. */
+  label: string
   description: string
   placeholder: string
   onDraftChange: ReportDraft
@@ -32,7 +35,7 @@ export function TextSettingCard({
   const isDirty = draft !== saved
   const { save, isSaving } = useCardSave({
     courseName,
-    title,
+    title: label,
     isDirty,
     changeCount: isDirty ? 1 : 0,
     onDraftChange,

@@ -62,11 +62,15 @@ export function TagInput({
   const trimmed = text.trim()
   const debounced = useDebounce(trimmed, 200)
 
-  const { data: suggestions = [] } = useSearchTags(debounced, {
+  const { data: rawSuggestions = [] } = useSearchTags(debounced, {
     enabled: focused && !limitReached && !error,
   })
 
+  // Results lag the typed text (debounce + placeholderData keep the previous
+  // list); only trust them once they belong to the current text.
+  const fresh = debounced === trimmed
   const options = useMemo<SuggestionOption[]>(() => {
+    const suggestions = fresh ? rawSuggestions : []
     const has = (v: string) =>
       tags.some((t) => t.toLowerCase() === v.toLowerCase())
     const ranked = [...suggestions]
@@ -87,7 +91,7 @@ export function TagInput({
       ranked.push({ value: trimmed, added: false, isNew: true })
     }
     return ranked
-  }, [suggestions, tags, trimmed])
+  }, [rawSuggestions, fresh, tags, trimmed])
 
   const pick = (value: string) => {
     onAdd(value)
@@ -132,11 +136,7 @@ export function TagInput({
             value={text}
             disabled={limitReached}
             placeholder={
-              limitReached
-                ? 'Tag limit reached'
-                : tags.length + lockedCount === 0
-                  ? 'Add tags to help people find this chatbot'
-                  : 'Add a tag'
+              limitReached ? 'Tag limit reached' : 'Add a tag and press Enter'
             }
             onChange={(e) => setText(e.target.value)}
             onFocus={() => setFocused(true)}

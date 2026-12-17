@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { sanitizeChatbotTags } from '~/types/chatbotTags'
 import { type CourseMetadata } from '~/types/courseMetadata'
 import { callSetCourseMetadata } from '~/utils/apiUtils'
 
@@ -26,7 +27,11 @@ export function useUpdateCourseMetadataFields(courseName: string) {
   return useMutation({
     mutationFn: (changes: CourseMetadataChanges) =>
       updateCourseMetadataFields(courseName, changes),
-    onSuccess: (_data, changes) => {
+    onSuccess: (_data, rawChanges) => {
+      // The server sanitizes tags on write; mirror it so the cache matches.
+      const changes = rawChanges.tags
+        ? { ...rawChanges, tags: sanitizeChatbotTags(rawChanges.tags) }
+        : rawChanges
       // Same key useFetchCourseMetadata reads, so AdminLayout sees the save.
       queryClient.setQueryData<CachedCourseMetadata>(
         ['courseMetadataWithAccess', courseName],

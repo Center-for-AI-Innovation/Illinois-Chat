@@ -3,7 +3,9 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const search = vi.hoisted(() => vi.fn())
+const debounce = vi.hoisted(() => vi.fn((v: string) => v))
 vi.mock('~/hooks/queries/useSearchTags', () => ({ useSearchTags: search }))
+vi.mock('~/hooks/useDebounce', () => ({ useDebounce: debounce }))
 
 import { TagInput } from '../TagInput'
 
@@ -26,7 +28,10 @@ function renderInput(tags: string[] = [], lockedCount = 0) {
   return { onAdd, onRemove, input: screen.getByLabelText('Add a tag') }
 }
 
-beforeEach(() => search.mockReturnValue({ data: popular }))
+beforeEach(() => {
+  search.mockReturnValue({ data: popular })
+  debounce.mockImplementation((v: string) => v)
+})
 
 describe('TagInput states', () => {
   it('empty: shows 0/5 and the helper text with the current rule', () => {
@@ -49,6 +54,14 @@ describe('TagInput states', () => {
     const { input, onAdd } = renderInput()
     await userEvent.type(input, 'ph{Enter}')
     expect(onAdd).toHaveBeenCalledWith('Physics')
+  })
+
+  it('Enter before results arrive creates the typed tag, not a stale suggestion', async () => {
+    // The debounced text still lags what was typed (previous results shown).
+    debounce.mockImplementation(() => '')
+    const { input, onAdd } = renderInput()
+    await userEvent.type(input, 'brandnew{Enter}')
+    expect(onAdd).toHaveBeenCalledWith('brandnew')
   })
 
   it('no match: offers Create new tag last', async () => {

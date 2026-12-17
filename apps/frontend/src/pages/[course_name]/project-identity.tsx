@@ -37,6 +37,7 @@ function ProjectIdentityBody({ courseName }: { courseName: string }) {
   const { data: courseMetadata } = useFetchCourseMetadata({ courseName })
   return (
     <ProjectIdentityContent
+      key={courseName} // drafts must not carry over to another chatbot
       projectName={courseName}
       courseMetadata={courseMetadata}
     />

@@ -12,8 +12,9 @@ export function ProjectDescriptionCard(props: {
       {...props}
       field="project_description"
       title="Project Description"
-      description="Describe what this chatbot is for. It helps people find and understand it."
-      placeholder="e.g. Answers questions about the CS 101 syllabus and lectures"
+      label="Project Description"
+      description="Describe your project, goals, expected impact etc..."
+      placeholder="Describe your project, goals, expected impact, etc."
     />
   )
 }

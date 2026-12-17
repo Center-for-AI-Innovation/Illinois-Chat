@@ -73,8 +73,8 @@ export function ProjectIdentityContent({
           <>
             <ProjectDescriptionCard {...cardProps} />
             <LogoUploadCard
-              courseName={projectName}
-              courseMetadata={courseMetadata!}
+              courseName={cardProps.courseName}
+              courseMetadata={cardProps.courseMetadata}
             />
             <TagsCard {...cardProps} />
           </>

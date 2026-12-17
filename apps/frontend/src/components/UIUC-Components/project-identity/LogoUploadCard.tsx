@@ -60,10 +60,21 @@ export function LogoUploadCard({
     setUploading(true)
     try {
       const key = await uploadToS3(file, '', courseName, 'document-group')
-      if (!key) throw new Error('Upload failed')
-      await mutation.mutateAsync({ banner_image_s3: key })
+      if (!key) {
+        setError('Could not upload the file. Please try again.')
+        showErrorToast('Could not upload the logo')
+        return
+      }
+      try {
+        await mutation.mutateAsync({ banner_image_s3: key })
+      } catch {
+        setError(
+          'The file uploaded, but saving the logo failed. Please try again.',
+        )
+        showErrorToast('Could not save the logo')
+      }
     } catch {
-      setError('Upload failed. Please try again.')
+      setError('Could not upload the file. Please try again.')
       showErrorToast('Could not upload the logo')
     } finally {
       setUploading(false)
@@ -84,8 +95,8 @@ export function LogoUploadCard({
 
   return (
     <IdentitySettingCard
-      title="Logo"
-      description="Appears in the header of the chat page."
+      title="Upload your logo"
+      description="This logo will appear in the header of the chat page."
       hideUpdate
     >
       <div className="flex items-center gap-4">
@@ -107,6 +118,7 @@ export function LogoUploadCard({
               ref={inputRef}
               id="project-identity-logo"
               data-testid="logo-input"
+              aria-label="Logo file"
               type="file"
               accept="image/png,image/jpeg"
               className="sr-only"
