@@ -10,9 +10,8 @@ vi.mock('~/pages/api/UIUC-api/getCourseMetadata', () => ({
   getCourseMetadata: vi.fn(async () => undefined),
 }))
 
-const { _getSystemPrompt, getDefaultPostPrompt } = await import(
-  '../buildPromptUtils'
-)
+const { _getSystemPrompt, getDefaultPostPrompt } =
+  await import('../buildPromptUtils')
 
 // Snapshots pin the exact text the server sends for every switch combination,
 // so moving the fixed blocks into promptBlocks.ts cannot change it.
