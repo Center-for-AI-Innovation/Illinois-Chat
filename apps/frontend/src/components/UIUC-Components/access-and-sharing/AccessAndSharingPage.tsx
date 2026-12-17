@@ -22,7 +22,6 @@ import { Button } from '@/components/shadcn/ui/button'
 import { Separator } from '@/components/shadcn/ui/separator'
 import { useFetchCourseMetadata } from '~/hooks/queries/useFetchCourseMetadata'
 import { useFetchMaintainerProfiles } from '~/hooks/queries/useFetchMaintainerProfiles'
-import { useFetchMemberProfiles } from '~/hooks/queries/useFetchMemberProfiles'
 import { superAdmins } from '~/utils/superAdmins'
 import { showErrorToast, showSuccessToast } from '~/utils/toastUtils'
 import { ACCESS_AND_SHARING_SECTIONS } from './access-and-sharing.sections'
@@ -53,20 +52,16 @@ export function AccessAndSharingPage({ courseName }: { courseName: string }) {
   const metadata = metadataQuery.data
   const loaded = !!metadata
 
-  // Names are a nicety: when either lookup fails the rows show emails only.
+  // Names are a nicety: when the lookup fails the rows show emails only.
   const maintainers = useFetchMaintainerProfiles(courseName, {
     enabled: loaded,
   })
-  const memberProfiles = useFetchMemberProfiles(courseName, { enabled: loaded })
   const names = useMemo(() => {
     const m = new Map<string, string>()
-    for (const p of [
-      ...(maintainers.data ?? []),
-      ...(memberProfiles.data ?? []),
-    ])
+    for (const p of maintainers.data ?? [])
       if (p.display_name) m.set(p.email.toLowerCase(), p.display_name)
     return m
-  }, [maintainers.data, memberProfiles.data])
+  }, [maintainers.data])
 
   const draft = useAccessListDraft({
     owner: metadata?.course_owner ?? '',

@@ -36,7 +36,6 @@ describe('saveCourseFields', () => {
       ['allCourseMetadata'],
       ['pagedChatbots'],
       ['maintainerProfiles', 'CS101'],
-      ['memberProfiles', 'CS101'],
     ])
   })
 

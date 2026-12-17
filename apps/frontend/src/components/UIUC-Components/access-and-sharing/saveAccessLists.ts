@@ -43,7 +43,6 @@ export async function saveCourseFields({
     queryClient.invalidateQueries({
       queryKey: ['maintainerProfiles', courseName],
     }),
-    queryClient.invalidateQueries({ queryKey: ['memberProfiles', courseName] }),
   ])
   return true
 }

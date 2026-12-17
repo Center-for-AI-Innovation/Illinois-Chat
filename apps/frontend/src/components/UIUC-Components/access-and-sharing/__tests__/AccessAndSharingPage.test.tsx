@@ -8,7 +8,6 @@ const state = vi.hoisted(() => ({
   isError: false,
   refetch: vi.fn(),
   maintainers: [] as unknown[],
-  members: [] as unknown[],
   call: vi.fn(),
 }))
 
@@ -21,9 +20,6 @@ vi.mock('~/hooks/queries/useFetchCourseMetadata', () => ({
 }))
 vi.mock('~/hooks/queries/useFetchMaintainerProfiles', () => ({
   useFetchMaintainerProfiles: () => ({ data: state.maintainers }),
-}))
-vi.mock('~/hooks/queries/useFetchMemberProfiles', () => ({
-  useFetchMemberProfiles: () => ({ data: state.members }),
 }))
 vi.mock('~/utils/apiUtils', () => ({ callSetCourseMetadata: state.call }))
 vi.mock('~/utils/superAdmins', () => ({ superAdmins: ['sa@illinois.edu'] }))
@@ -60,7 +56,6 @@ describe('AccessAndSharingPage', () => {
       { email: OWNER, display_name: 'Olive Owner' },
       { email: 'a1@illinois.edu', display_name: 'Ada Admin' },
     ]
-    state.members = [{ email: 'm1@illinois.edu', display_name: 'Max Member' }]
     state.metadata = {
       course_owner: OWNER,
       course_admins: ['a1@illinois.edu', 'sa@illinois.edu'],
@@ -91,7 +86,7 @@ describe('AccessAndSharingPage', () => {
     ).not.toBeInTheDocument()
 
     const members = within(card('Members'))
-    expect(members.getByText('Max Member')).toBeInTheDocument()
+    expect(members.getByText('m1@illinois.edu')).toBeInTheDocument()
     expect(members.getByText('x@gmail.com')).toBeInTheDocument() // no name: email only
     expect(members.queryByText('Olive Owner')).not.toBeInTheDocument()
     expect(members.queryByText('Ada Admin')).not.toBeInTheDocument()
@@ -153,7 +148,7 @@ describe('AccessAndSharingPage', () => {
     await userEvent.click(admins.getByRole('button', { name: 'Make admin' }))
     expect(admins.getByText('New')).toBeInTheDocument()
     expect(
-      within(card('Members')).queryByText('Max Member'),
+      within(card('Members')).queryByText('m1@illinois.edu'),
     ).not.toBeInTheDocument()
   })
 
@@ -195,7 +190,7 @@ describe('AccessAndSharingPage', () => {
     state.metadata = { ...state.metadata, allow_logged_in_users: true }
     renderPage()
     expect(screen.getByRole('heading', { name: 'Members' })).toBeInTheDocument()
-    expect(screen.queryByText('Max Member')).not.toBeInTheDocument()
+    expect(screen.queryByText('m1@illinois.edu')).not.toBeInTheDocument()
     expect(
       screen.getByText(/applies only when access is Private/),
     ).toBeVisible()
