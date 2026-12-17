@@ -1,0 +1,250 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor, within, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClientProvider } from '@tanstack/react-query'
+
+const api = vi.hoisted(() => ({
+  callSetCourseMetadata: vi.fn(async () => true),
+  uploadToS3: vi.fn(async () => 'logos/new.png'),
+  fetchPresignedUrl: vi.fn(async (k: string) => `https://s3/${k}`),
+}))
+vi.mock('~/utils/apiUtils', () => api)
+vi.mock('~/utils/toastUtils', () => ({
+  showSuccessToast: vi.fn(),
+  showErrorToast: vi.fn(),
+}))
+vi.mock('~/hooks/queries/useSearchTags', () => ({
+  useSearchTags: () => ({ data: [] }),
+}))
+
+import { createTestQueryClient } from '~/test-utils/renderWithProviders'
+import { useFetchCourseMetadata } from '~/hooks/queries/useFetchCourseMetadata'
+import { ProjectIdentityContent } from '../ProjectIdentityContent'
+import { PROJECT_IDENTITY_SECTIONS } from '../project-identity.sections'
+import { ADMIN_SETTINGS_PAGES } from '~/components/UIUC-Components/admin-layout/admin-pages'
+import { type CourseMetadata } from '~/types/courseMetadata'
+
+const base = {
+  project_description: 'desc',
+  course_intro_message: 'hello',
+  example_questions: ['Q1'],
+  banner_image_s3: undefined,
+  tags: [
+    { category: 'projectType', value: 'Course' },
+    { category: 'general', value: 'math' },
+  ],
+} as unknown as CourseMetadata
+
+function Body() {
+  const { data } = useFetchCourseMetadata({ courseName: 'CS101' })
+  return <ProjectIdentityContent projectName="CS101" courseMetadata={data} />
+}
+
+function mount(meta: CourseMetadata = base) {
+  const qc = createTestQueryClient()
+  qc.setQueryData(['courseMetadataWithAccess', 'CS101'], {
+    courseMetadata: meta,
+    lastAccessedAt: null,
+  })
+  qc.setDefaultOptions({ queries: { retry: false, staleTime: Infinity } })
+  return render(
+    <QueryClientProvider client={qc}>
+      <Body />
+    </QueryClientProvider>,
+  )
+}
+
+const card = (title: string) =>
+  screen.getByRole('heading', { name: title, level: undefined } as any)
+
+const updateBtn = (title: string) =>
+  screen.getByRole('button', { name: `Update ${title}` })
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+afterEach(() => {
+  delete (globalThis as any).__TEST_ROUTER__
+})
+
+describe('ProjectIdentityContent', () => {
+  it('renders the three section headings and registers them in the sidebar', () => {
+    mount()
+    for (const s of PROJECT_IDENTITY_SECTIONS) {
+      expect(
+        screen.getByRole('heading', { level: 2, name: s.title }),
+      ).toBeInTheDocument()
+    }
+    const page = ADMIN_SETTINGS_PAGES.find((p) => p.path === 'project-identity')
+    expect(page?.sections).toBe(PROJECT_IDENTITY_SECTIONS)
+  })
+
+  it('description: saves on Update, keeps the value, disables Update again', async () => {
+    mount()
+    expect(updateBtn('Project Description')).toBeDisabled()
+    const ta = screen.getByLabelText('Project Description')
+    await userEvent.clear(ta)
+    await userEvent.type(ta, 'new desc')
+    expect(api.callSetCourseMetadata).not.toHaveBeenCalled()
+    await userEvent.click(updateBtn('Project Description'))
+    expect(api.callSetCourseMetadata).toHaveBeenCalledTimes(1)
+    expect(api.callSetCourseMetadata).toHaveBeenCalledWith('CS101', {
+      project_description: 'new desc',
+    })
+    await waitFor(() => expect(updateBtn('Project Description')).toBeDisabled())
+    expect(screen.getByLabelText('Project Description')).toHaveValue('new desc')
+  })
+
+  it('greeting saves course_intro_message', async () => {
+    mount()
+    const ta = screen.getByLabelText('Greeting')
+    await userEvent.type(ta, '!')
+    await userEvent.click(updateBtn('Greeting'))
+    expect(api.callSetCourseMetadata).toHaveBeenCalledWith('CS101', {
+      course_intro_message: 'hello!',
+    })
+    await waitFor(() => expect(updateBtn('Greeting')).toBeDisabled())
+    expect(ta).toHaveValue('hello!')
+  })
+
+  it('example questions batch until Update and drop blank rows', async () => {
+    mount()
+    await userEvent.click(screen.getByRole('button', { name: /Add question/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Add question/ }))
+    await userEvent.type(screen.getByLabelText('Example question 2'), 'Q2')
+    expect(api.callSetCourseMetadata).not.toHaveBeenCalled()
+    await userEvent.click(updateBtn('Example Questions'))
+    expect(api.callSetCourseMetadata).toHaveBeenCalledTimes(1)
+    expect(api.callSetCourseMetadata).toHaveBeenCalledWith('CS101', {
+      example_questions: ['Q1', 'Q2'],
+    })
+    await waitFor(() => expect(updateBtn('Example Questions')).toBeDisabled())
+  })
+
+  it('tags: batched add + remove, one call with locked tags kept', async () => {
+    mount()
+    const input = screen.getByLabelText('Add a tag')
+    await userEvent.type(input, 'chem{Enter}')
+    await userEvent.click(screen.getByLabelText('Remove tag math'))
+    expect(api.callSetCourseMetadata).not.toHaveBeenCalled()
+    await userEvent.click(updateBtn('Tags'))
+    expect(api.callSetCourseMetadata).toHaveBeenCalledTimes(1)
+    expect(api.callSetCourseMetadata).toHaveBeenCalledWith('CS101', {
+      tags: [
+        { category: 'projectType', value: 'Course' },
+        { category: 'general', value: 'chem' },
+      ],
+    })
+    await waitFor(() => expect(updateBtn('Tags')).toBeDisabled())
+    expect(screen.getByLabelText('Remove tag chem')).toBeInTheDocument()
+  })
+
+  it('locked chips: no remove button; row hidden when none exist', () => {
+    const { unmount } = mount()
+    expect(
+      screen.getByText('Set when the chatbot was created'),
+    ).toBeInTheDocument()
+    expect(screen.queryByLabelText('Remove tag Course')).not.toBeInTheDocument()
+    unmount()
+    mount({ ...base, tags: [] } as CourseMetadata)
+    expect(
+      screen.queryByText('Set when the chatbot was created'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('logo: rejects wrong type and >2MB without uploading', async () => {
+    mount()
+    const input = screen.getByTestId('logo-input')
+    const gif = new File(['x'], 'a.gif', { type: 'image/gif' })
+    await userEvent.upload(input, gif, { applyAccept: false })
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Use a PNG or JPG file.',
+    )
+    const big = new File([new Uint8Array(3 * 1024 * 1024)], 'b.png', {
+      type: 'image/png',
+    })
+    await userEvent.upload(input, big)
+    expect(screen.getByRole('alert')).toHaveTextContent(/limit is 2MB/)
+    expect(api.uploadToS3).not.toHaveBeenCalled()
+  })
+
+  it('logo: uploads a PNG, shows it, and Remove clears it', async () => {
+    mount()
+    expect(
+      screen.queryByRole('button', { name: 'Remove' }),
+    ).not.toBeInTheDocument()
+    await userEvent.upload(
+      screen.getByTestId('logo-input'),
+      new File(['x'], 'a.png', { type: 'image/png' }),
+    )
+    expect(api.callSetCourseMetadata).toHaveBeenCalledWith('CS101', {
+      banner_image_s3: 'logos/new.png',
+    })
+    const img = await screen.findByAltText('Current logo')
+    expect(img).toHaveAttribute('src', 'https://s3/logos/new.png')
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(api.callSetCourseMetadata).toHaveBeenLastCalledWith('CS101', {
+      banner_image_s3: '',
+    })
+    await waitFor(() =>
+      expect(screen.queryByAltText('Current logo')).not.toBeInTheDocument(),
+    )
+  })
+
+  it('leave guard: dialog lists dirty cards; Keep editing keeps drafts; Discard navigates', async () => {
+    const handlers = new Set<(u: string) => void>()
+    const push = vi.fn(() => Promise.resolve(true))
+    ;(globalThis as any).__TEST_ROUTER__ = {
+      push,
+      events: {
+        on: (_: string, h: (u: string) => void) => handlers.add(h),
+        off: (_: string, h: (u: string) => void) => handlers.delete(h),
+        emit: vi.fn(),
+      },
+    }
+    mount()
+    expect(handlers.size).toBe(0)
+    await userEvent.type(screen.getByLabelText('Greeting'), '!')
+    await userEvent.type(screen.getByLabelText('Add a tag'), 'zz{Enter}')
+    await waitFor(() => expect(handlers.size).toBe(1))
+    act(() => {
+      try {
+        ;[...handlers][0]!('/other')
+      } catch {
+        /* navigation aborted */
+      }
+    })
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent(
+      'You have 2 unsaved changes to Tags and Greeting.',
+    )
+    await userEvent.click(within(dialog).getByText('Keep editing'))
+    expect(screen.getByLabelText('Greeting')).toHaveValue('hello!')
+    act(() => {
+      try {
+        ;[...handlers][0]!('/other')
+      } catch {
+        /* aborted */
+      }
+    })
+    await userEvent.click(await screen.findByText('Discard and leave'))
+    expect(push).toHaveBeenCalledWith('/other')
+  })
+
+  it('releases the guard after Update', async () => {
+    const handlers = new Set<(u: string) => void>()
+    ;(globalThis as any).__TEST_ROUTER__ = {
+      events: {
+        on: (_: string, h: (u: string) => void) => handlers.add(h),
+        off: (_: string, h: (u: string) => void) => handlers.delete(h),
+        emit: vi.fn(),
+      },
+    }
+    mount()
+    await userEvent.type(screen.getByLabelText('Greeting'), '!')
+    await waitFor(() => expect(handlers.size).toBe(1))
+    await userEvent.click(updateBtn('Greeting'))
+    await waitFor(() => expect(handlers.size).toBe(0))
+    void card
+  })
+})

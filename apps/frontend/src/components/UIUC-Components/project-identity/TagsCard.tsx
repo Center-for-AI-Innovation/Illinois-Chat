@@ -1,0 +1,78 @@
+import { useState } from 'react'
+
+import { type ChatbotTag } from '~/types/chatbotTags'
+import { type CourseMetadata } from '~/types/courseMetadata'
+import { IdentitySettingCard } from './IdentitySettingCard'
+import { type ReportDraft } from './project-identity.types'
+import { LockedTagChip, TagInput } from './TagInput'
+import { useCardSave } from './useCardSave'
+
+const TITLE = 'Tags'
+
+export function TagsCard({
+  courseName,
+  courseMetadata,
+  onDraftChange,
+}: {
+  courseName: string
+  courseMetadata: CourseMetadata
+  onDraftChange: ReportDraft
+}) {
+  const savedTags: ChatbotTag[] = courseMetadata.tags ?? []
+  const locked = savedTags.filter((t) => t.category !== 'general')
+  const savedGeneral = savedTags
+    .filter((t) => t.category === 'general')
+    .map((t) => t.value)
+  const [draft, setDraft] = useState<string[]>(savedGeneral)
+
+  const added = draft.filter((t) => !savedGeneral.includes(t)).length
+  const removed = savedGeneral.filter((t) => !draft.includes(t)).length
+  const changeCount = added + removed
+  const isDirty = changeCount > 0
+  const { save, isSaving } = useCardSave({
+    courseName,
+    title: TITLE,
+    isDirty,
+    changeCount,
+    onDraftChange,
+  })
+
+  const onUpdate = () =>
+    void save({
+      tags: [
+        ...locked,
+        ...draft.map<ChatbotTag>((value) => ({ category: 'general', value })),
+      ],
+    })
+
+  return (
+    <IdentitySettingCard
+      title={TITLE}
+      description="Help people discover this chatbot."
+      isDirty={isDirty}
+      isSaving={isSaving}
+      onUpdate={onUpdate}
+    >
+      {locked.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-muted-foreground text-sm">
+            Set when the chatbot was created
+          </span>
+          {locked.map((t) => (
+            <LockedTagChip key={`${t.category}:${t.value}`} label={t.value} />
+          ))}
+        </div>
+      )}
+      <TagInput
+        tags={draft}
+        lockedCount={locked.length}
+        onAdd={(v) =>
+          setDraft((d) =>
+            d.some((x) => x.toLowerCase() === v.toLowerCase()) ? d : [...d, v],
+          )
+        }
+        onRemove={(v) => setDraft((d) => d.filter((x) => x !== v))}
+      />
+    </IdentitySettingCard>
+  )
+}
