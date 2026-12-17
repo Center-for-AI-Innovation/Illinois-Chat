@@ -13,8 +13,11 @@ const hoisted = vi.hoisted(() => ({
   capture: vi.fn(),
 }))
 
+// The owner/admin check is covered end to end in
+// documentGroups.membership.test.ts; here the caller is always allowed.
 vi.mock('~/server/authorization', () => ({
   withCourseAccessFromRequest: () => (h: any) => h,
+  requireCourseOwnerOrAdmin: async () => true,
 }))
 
 vi.mock('posthog-js', () => ({

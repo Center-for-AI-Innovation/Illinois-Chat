@@ -15,14 +15,10 @@ import {
 
 import { updateDocGroupsInVectorStore } from '~/utils/vectorUtils'
 import {
-  getCourseMetadata,
-  isCourseAdmin,
-  isCourseOwner,
+  requireCourseOwnerOrAdmin,
   withCourseAccessFromRequest,
 } from '~/server/authorization'
-import { withAuth } from '~/utils/authMiddleware'
 import { getLogger } from '~/utils/server/log'
-import { isSuperAdminAsync } from '~/utils/superAdmins.server'
 
 const log = getLogger('api.documentGroups')
 
@@ -42,6 +38,18 @@ interface RequestBody {
   userId?: string
 }
 
+const requireOwnerOrAdmin = (
+  req: AuthenticatedRequest,
+  res: NextApiResponse,
+  courseName: string,
+) =>
+  requireCourseOwnerOrAdmin(
+    req,
+    res,
+    courseName,
+    'Only project owners and admins can change document groups',
+  )
+
 async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
   if (req.method === 'POST') {
     const { action, userId, courseName, doc, docGroup, enabled } =
@@ -49,6 +57,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
 
     try {
       if (action === 'addDocumentsToDocGroup' && doc) {
+        if (!(await requireOwnerOrAdmin(req, res, courseName))) return
         log.info('adding document to doc groups', {
           file: doc.readable_filename,
           groups: doc.doc_groups,
@@ -92,6 +101,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
           })
         }
       } else if (action === 'appendDocGroup' && doc && docGroup) {
+        if (!(await requireOwnerOrAdmin(req, res, courseName))) return
         log.info('appending doc group', {
           group: docGroup,
           file: doc.readable_filename,
@@ -144,6 +154,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
           })
         }
       } else if (action === 'removeDocGroup' && doc && docGroup) {
+        if (!(await requireOwnerOrAdmin(req, res, courseName))) return
         log.info('removing doc group', {
           group: docGroup,
           file: doc.readable_filename,
@@ -183,6 +194,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
         docGroup &&
         enabled !== undefined
       ) {
+        if (!(await requireOwnerOrAdmin(req, res, courseName))) return
         log.info('updating doc group status', { group: docGroup, enabled })
         await updateDocGroupStatus(courseName, docGroup, enabled)
         res.status(200).json({ success: true })
@@ -194,39 +206,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
             .json({ success: false, error: 'Document group name is required' })
         }
 
-        // 'any' access skips withAuth on public courses, so req.user can be
-        // missing even with a valid token. Resolve it the same way withAuth
-        // does; withAuth answers 401 itself when there is no valid token.
-        if (!req.user) {
-          let authenticated = false
-          await withAuth(async () => {
-            authenticated = true
-          })(req, res)
-          if (!authenticated) return
-        }
-        if (!req.user?.email) {
-          return res
-            .status(401)
-            .json({ success: false, error: 'Authentication required' })
-        }
-        const meta = await getCourseMetadata(courseName)
-        // The wrapper already 404s a missing project; this only narrows the type
-        // and covers metadata disappearing between the two reads.
-        if (!meta) {
-          return res
-            .status(404)
-            .json({ success: false, error: 'Project not found' })
-        }
-        const allowed =
-          isCourseOwner(req.user, meta) ||
-          isCourseAdmin(req.user, meta) ||
-          (await isSuperAdminAsync(req.user.email))
-        if (!allowed) {
-          return res.status(403).json({
-            success: false,
-            error: 'Only project owners and admins can create document groups',
-          })
-        }
+        if (!(await requireOwnerOrAdmin(req, res, courseName))) return
 
         try {
           const created = await createDocGroup(courseName, name)
