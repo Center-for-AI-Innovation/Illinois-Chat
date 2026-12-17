@@ -19,7 +19,6 @@ import {
   CardTitle,
 } from '@/components/shadcn/ui/card'
 import { Input } from '@/components/shadcn/ui/input'
-import { allowedEmailDomains } from '~/utils/emailDomains'
 import {
   type AddFailure,
   type AddResult,
@@ -32,12 +31,10 @@ function initials(name: string) {
   return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase()
 }
 
-export function failureMessage(f: AddFailure, domains = allowedEmailDomains) {
+export function failureMessage(f: AddFailure) {
   switch (f.reason) {
     case 'invalid':
       return `“${f.input}” isn’t a valid email address.`
-    case 'domain':
-      return `${f.email} is outside ${domains.join(', ')}. Only ${domains.join(', ')} addresses can be added.`
     case 'already-member':
       return `${f.email} is already a member.`
     case 'already-admin':

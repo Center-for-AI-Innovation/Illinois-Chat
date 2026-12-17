@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
 
-import { isAllowedEmailDomain } from '~/utils/emailDomains'
 import {
   type AddFailure,
   type AddResult,
@@ -26,8 +25,6 @@ interface Options {
   admins: readonly string[]
   /** Platform super admins: they have access anyway and are never listed. */
   superAdmins?: readonly string[]
-  /** Domain rule for new emails. Defaults to the env allowlist. */
-  isDomainAllowed?: (email: string) => boolean
 }
 
 const toSet = (xs: Iterable<string>) => new Set(Array.from(xs, norm))
@@ -35,15 +32,12 @@ const toSet = (xs: Iterable<string>) => new Set(Array.from(xs, norm))
 /**
  * Pending adds and removes for the Members and Admins lists. Nothing is saved
  * here: `payload` is what Update sends, with only the fields that changed.
- * The domain rule applies to emails being added only, so people already listed
- * on other domains stay visible and removable.
  */
 export function useAccessListDraft({
   owner,
   members,
   admins,
   superAdmins = [],
-  isDomainAllowed = isAllowedEmailDomain,
 }: Options) {
   const [added, setAdded] = useState<Record<ListKind, string[]>>({
     members: [],
@@ -174,10 +168,6 @@ export function useAccessListDraft({
           result.highlight = { kind: 'members', email }
           continue
         }
-        if (!isDomainAllowed(email)) {
-          fail('domain')
-          continue
-        }
         if (kind === 'admins' && finalMembers.includes(email)) {
           result.promotable.push(email)
           continue
@@ -197,7 +187,6 @@ export function useAccessListDraft({
     [
       finalMembers,
       isAdmin,
-      isDomainAllowed,
       removed.admins,
       removed.members,
       savedAdmins,

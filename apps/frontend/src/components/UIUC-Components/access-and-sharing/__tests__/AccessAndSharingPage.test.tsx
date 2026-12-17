@@ -126,10 +126,9 @@ describe('AccessAndSharingPage', () => {
     await waitFor(() => expect(state.refetch).toHaveBeenCalled())
   })
 
-  it('keeps the input and shows the reason for an email outside the allowed domains', async () => {
+  it('keeps the input and shows the reason for an invalid email', async () => {
     renderPage()
     const members = within(card('Members'))
-    // No allowlist is configured in tests, so only validity is checked.
     await userEvent.type(
       members.getByLabelText('Add members by email'),
       'nope{Enter}',

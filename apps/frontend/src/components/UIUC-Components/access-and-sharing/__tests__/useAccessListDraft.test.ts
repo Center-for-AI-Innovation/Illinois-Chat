@@ -8,7 +8,6 @@ const base = {
   members: ['m1@illinois.edu', 'm2@gmail.com'],
   admins: ['a1@illinois.edu', 'sa@illinois.edu'],
   superAdmins: ['sa@illinois.edu'],
-  isDomainAllowed: (e: string) => e.endsWith('@illinois.edu'),
 }
 const setup = (over = {}) =>
   renderHook(() => useAccessListDraft({ ...base, ...over }))
@@ -72,17 +71,18 @@ describe('useAccessListDraft', () => {
     expect(result.current.isDirty).toBe(false)
   })
 
-  it('rejects domains that are not allowed, but keeps existing off-domain rows removable', () => {
+  it('accepts any domain and keeps existing rows removable', () => {
     const { result } = setup()
     let r!: ReturnType<typeof result.current.add>
     act(() => {
       r = result.current.add('members', 'x@gmail.com')
     })
-    expect(r.rejected[0]!.reason).toBe('domain')
+    expect(r.added).toEqual(['x@gmail.com'])
     expect(emails(result.current.rows('members'))).toContain('m2@gmail.com')
     act(() => result.current.remove('members', 'm2@gmail.com'))
     expect(result.current.payload.approved_emails_list).toEqual([
       'm1@illinois.edu',
+      'x@gmail.com',
     ])
   })
 
@@ -151,12 +151,11 @@ describe('useAccessListDraft', () => {
         'a@illinois.edu, bad;\nb@illinois.edu c@gmail.com',
       )
     })
-    expect(r.added).toEqual(['a@illinois.edu', 'b@illinois.edu'])
+    expect(r.added).toEqual(['a@illinois.edu', 'b@illinois.edu', 'c@gmail.com'])
     expect(r.rejected.map((f) => [f.input, f.reason])).toEqual([
       ['bad', 'invalid'],
-      ['c@gmail.com', 'domain'],
     ])
-    expect(result.current.changeCount('members')).toBe(2)
+    expect(result.current.changeCount('members')).toBe(3)
   })
 
   it('removes a saved person (Undo restores) and drops a new one outright', () => {

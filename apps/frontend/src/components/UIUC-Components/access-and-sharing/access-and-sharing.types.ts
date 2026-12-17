@@ -2,7 +2,6 @@ export type ListKind = 'members' | 'admins'
 
 export type AddFailureReason =
   | 'invalid'
-  | 'domain'
   | 'already-member'
   | 'already-admin'
 
