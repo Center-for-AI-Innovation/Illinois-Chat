@@ -107,6 +107,22 @@ ensure_encryption_master_key() {
 	success "ENCRYPTION_MASTER_KEY written to .env"
 }
 
+# keycloak-admin-client-setup registers this secret in Keycloak on every start.
+ensure_keycloak_admin_client_secret() {
+	if [ -n "${KEYCLOAK_ADMIN_CLIENT_SECRET:-}" ]; then
+		return
+	fi
+	KEYCLOAK_ADMIN_CLIENT_SECRET="$(openssl rand -base64 32 | tr -d '=+/' | cut -c1-40)"
+	export KEYCLOAK_ADMIN_CLIENT_SECRET
+	if grep -q '^KEYCLOAK_ADMIN_CLIENT_SECRET=' .env; then
+		sed -i.bak "s|^KEYCLOAK_ADMIN_CLIENT_SECRET=.*|KEYCLOAK_ADMIN_CLIENT_SECRET=\"${KEYCLOAK_ADMIN_CLIENT_SECRET}\"|" .env
+		rm -f .env.bak
+	else
+		printf 'KEYCLOAK_ADMIN_CLIENT_SECRET="%s"\n' "$KEYCLOAK_ADMIN_CLIENT_SECRET" >>.env
+	fi
+	echo "[INFO] Generated KEYCLOAK_ADMIN_CLIENT_SECRET into .env"
+}
+
 # Sim's secrets have no defaults in docker-compose.sim.yaml — a working
 # default would be a published key, and API_ENCRYPTION_KEY is what encrypts
 # stored Sim API keys. Generate per-deployment values on first run and persist
@@ -153,6 +169,7 @@ ensure_sim_secrets() {
 }
 
 ensure_encryption_master_key
+ensure_keycloak_admin_client_secret
 
 if [ "$with_sim" = true ]; then
 	ensure_sim_secrets

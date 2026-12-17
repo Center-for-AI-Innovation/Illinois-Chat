@@ -85,6 +85,22 @@ ensure_encryption_master_key() {
 	print_success "ENCRYPTION_MASTER_KEY written to .env"
 }
 
+# keycloak-admin-client-setup registers this secret in Keycloak on every start.
+ensure_keycloak_admin_client_secret() {
+	if [ -n "${KEYCLOAK_ADMIN_CLIENT_SECRET:-}" ]; then
+		return
+	fi
+	KEYCLOAK_ADMIN_CLIENT_SECRET="$(openssl rand -base64 32 | tr -d '=+/' | cut -c1-40)"
+	export KEYCLOAK_ADMIN_CLIENT_SECRET
+	if grep -q '^KEYCLOAK_ADMIN_CLIENT_SECRET=' .env; then
+		sed -i.bak "s|^KEYCLOAK_ADMIN_CLIENT_SECRET=.*|KEYCLOAK_ADMIN_CLIENT_SECRET=\"${KEYCLOAK_ADMIN_CLIENT_SECRET}\"|" .env
+		rm -f .env.bak
+	else
+		printf 'KEYCLOAK_ADMIN_CLIENT_SECRET="%s"\n' "$KEYCLOAK_ADMIN_CLIENT_SECRET" >>.env
+	fi
+	echo "[INFO] Generated KEYCLOAK_ADMIN_CLIENT_SECRET into .env"
+}
+
 # Sim's secrets have no defaults in docker-compose.sim.yaml — a working
 # default would be a published key, and API_ENCRYPTION_KEY is what encrypts
 # stored Sim API keys. Generate per-deployment values on first run and persist
@@ -147,6 +163,8 @@ ensure_local_app_envs() {
 	local aws_region="${AWS_REGION:-us-east-1}"
 	local keycloak_admin="${KEYCLOAK_ADMIN_USERNAME:-admin}"
 	local keycloak_password="${KEYCLOAK_ADMIN_PASSWORD:-admin}"
+	local keycloak_admin_client_id="${KEYCLOAK_ADMIN_CLIENT_ID:-illinois_chat_admin}"
+	local keycloak_admin_client_secret="${KEYCLOAK_ADMIN_CLIENT_SECRET-}"
 	local encryption_master_key="${ENCRYPTION_MASTER_KEY-}"
 	local allowed_embedding_providers="${ALLOWED_EMBEDDING_PROVIDERS:-openai,ollama}"
 	local default_course_admins="${DEFAULT_COURSE_ADMINS:-}"
@@ -237,6 +255,13 @@ ensure_local_app_envs() {
 	append_env_if_missing "$frontend_env" "NEXT_PUBLIC_KEYCLOAK_URL" "http://localhost:8080/"
 	append_env_if_missing "$frontend_env" "NEXT_PUBLIC_KEYCLOAK_REALM" "illinois_chat_realm"
 	append_env_if_missing "$frontend_env" "NEXT_PUBLIC_KEYCLOAK_CLIENT_ID" "illinois_chat"
+	append_env_if_missing "$frontend_env" "KEYCLOAK_ADMIN_CLIENT_ID" "$keycloak_admin_client_id"
+	append_env_if_missing "$frontend_env" "KEYCLOAK_ADMIN_CLIENT_SECRET" "\"${keycloak_admin_client_secret}\""
+	# A frontend .env copied from the template carries this key with no value.
+	if grep -Eq '^KEYCLOAK_ADMIN_CLIENT_SECRET=("")?$' "$frontend_env"; then
+		sed -i.bak "s|^KEYCLOAK_ADMIN_CLIENT_SECRET=.*|KEYCLOAK_ADMIN_CLIENT_SECRET=\"${keycloak_admin_client_secret}\"|" "$frontend_env"
+		rm -f "${frontend_env}.bak"
+	fi
 	append_env_if_missing "$frontend_env" "NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG" "True"
 	append_env_if_missing "${frontend_env}" "SIM_API_BASE_URL" "http://localhost:3010"
 	append_env_if_missing "$frontend_env" "NEXT_PUBLIC_SIGNING_KEY" ""
@@ -604,6 +629,7 @@ else
 fi
 
 ensure_encryption_master_key
+ensure_keycloak_admin_client_secret
 if [ "$WITH_SIM" = true ]; then
 	ensure_sim_secrets
 	if [ -z "${SIM_APPROVAL_ADMIN_EMAIL:-}" ]; then

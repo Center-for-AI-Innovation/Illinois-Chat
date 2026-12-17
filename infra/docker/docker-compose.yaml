@@ -209,6 +209,25 @@ services:
       timeout: 10s
       retries: 5
 
+  keycloak-admin-client-setup:
+    image: quay.io/keycloak/keycloak:26.1
+    entrypoint: /bin/bash
+    networks:
+      - uiuc-chat-network
+    environment:
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KEYCLOAK_ADMIN_CLIENT_ID: ${KEYCLOAK_ADMIN_CLIENT_ID:-illinois_chat_admin}
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-}
+      NEXT_PUBLIC_KEYCLOAK_REALM: ${NEXT_PUBLIC_KEYCLOAK_REALM:-illinois_chat_realm}
+    volumes:
+      - ./infra/keycloak/setup-admin-client.sh:/setup-admin-client.sh:ro
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    command: ["/setup-admin-client.sh"]
+    restart: "no"
+
   frontend:
     build:
       context: ./apps/frontend
@@ -270,6 +289,9 @@ services:
       ENCRYPTION_MASTER_KEY: ${ENCRYPTION_MASTER_KEY:-}
       ALLOWED_EMBEDDING_PROVIDERS: ${ALLOWED_EMBEDDING_PROVIDERS:-openai,ollama}
       SUPER_ADMIN_EMAILS: ${SUPER_ADMIN_EMAILS:-}
+      # Keycloak admin client, for member and maintainer profile names
+      KEYCLOAK_ADMIN_CLIENT_ID: ${KEYCLOAK_ADMIN_CLIENT_ID:-illinois_chat_admin}
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-}
       # Sim AI
       SIM_API_BASE_URL: ${SIM_API_BASE_URL:-http://simstudio:3000}
       # llms
@@ -284,6 +306,8 @@ services:
       postgres-illinois-chat:
         condition: service_healthy
       minio-init:
+        condition: service_completed_successfully
+      keycloak-admin-client-setup:
         condition: service_completed_successfully
 
   backend:

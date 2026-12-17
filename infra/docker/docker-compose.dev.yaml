@@ -186,6 +186,25 @@ services:
       timeout: 10s
       retries: 3
 
+  keycloak-admin-client-setup:
+    image: quay.io/keycloak/keycloak:26.1
+    entrypoint: /bin/bash
+    networks:
+      - uiuc-chat-network
+    environment:
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KEYCLOAK_ADMIN_CLIENT_ID: ${KEYCLOAK_ADMIN_CLIENT_ID:-illinois_chat_admin}
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-}
+      NEXT_PUBLIC_KEYCLOAK_REALM: ${NEXT_PUBLIC_KEYCLOAK_REALM:-illinois_chat_realm}
+    volumes:
+      - ./infra/keycloak/setup-admin-client.sh:/setup-admin-client.sh:ro
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    command: ["/setup-admin-client.sh"]
+    restart: "no"
+
   drizzle-gateway:
     image: ghcr.io/drizzle-team/gateway:latest
     ports:

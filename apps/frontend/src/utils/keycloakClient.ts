@@ -9,7 +9,7 @@ const log = getLogger('keycloakClient')
 const KEYCLOAK_REALM =
   process.env.NEXT_PUBLIC_KEYCLOAK_REALM || 'illinois_chat_realm'
 const KEYCLOAK_ADMIN_CLIENT_ID =
-  process.env.KEYCLOAK_ADMIN_CLIENT_ID || 'illinois_chat'
+  process.env.KEYCLOAK_ADMIN_CLIENT_ID || 'illinois_chat_admin'
 const KEYCLOAK_ADMIN_CLIENT_SECRET = process.env.KEYCLOAK_ADMIN_CLIENT_SECRET
 
 // Keycloak Admin Client instance, and when its access token stops being valid.
