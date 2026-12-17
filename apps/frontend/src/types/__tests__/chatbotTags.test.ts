@@ -88,13 +88,29 @@ describe('sanitizeChatbotTags', () => {
     expect(result).toHaveLength(2)
   })
 
-  it(`caps the total number of tags at MAX_CHATBOT_TAGS (${MAX_CHATBOT_TAGS})`, () => {
+  it(`caps the general tags at MAX_CHATBOT_TAGS (${MAX_CHATBOT_TAGS})`, () => {
     const inputs = Array.from({ length: MAX_CHATBOT_TAGS + 3 }, (_, i) => ({
       category: 'general' as const,
       value: `tag-${i}`,
     }))
     const result = sanitizeChatbotTags(inputs)
     expect(result).toHaveLength(MAX_CHATBOT_TAGS)
+  })
+
+  it('does not count project type and organization toward the general cap', () => {
+    const inputs = [
+      { category: 'projectType' as const, value: 'Course' },
+      { category: 'organization' as const, value: 'CS' },
+      ...Array.from({ length: MAX_CHATBOT_TAGS + 2 }, (_, i) => ({
+        category: 'general' as const,
+        value: `tag-${i}`,
+      })),
+    ]
+    const result = sanitizeChatbotTags(inputs)
+    expect(result).toHaveLength(MAX_CHATBOT_TAGS + 2)
+    expect(result.filter((t) => t.category === 'general')).toHaveLength(
+      MAX_CHATBOT_TAGS,
+    )
   })
 
   it('allows multiple general tags but keeps singleton categories unique', () => {

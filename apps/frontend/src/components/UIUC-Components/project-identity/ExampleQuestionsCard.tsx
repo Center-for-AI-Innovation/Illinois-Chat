@@ -22,7 +22,7 @@ export function ExampleQuestionsCard({
   onDraftChange: ReportDraft
 }) {
   const saved = courseMetadata.example_questions ?? []
-  const [rows, setRows] = useState<string[]>(saved)
+  const [rows, setRows] = useState<string[]>(saved.length ? saved : [''])
   const savedClean = clean(saved)
   const draftClean = clean(rows)
   const isDirty =
@@ -50,6 +50,7 @@ export function ExampleQuestionsCard({
           <Input
             aria-label={`Example question ${i + 1}`}
             value={q}
+            placeholder="Add a sample query to illustrate usage of your AI."
             onChange={(e) =>
               setRows(rows.map((r, j) => (j === i ? e.target.value : r)))
             }

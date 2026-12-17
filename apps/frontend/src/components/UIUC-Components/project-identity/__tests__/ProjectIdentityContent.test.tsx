@@ -136,6 +136,32 @@ describe('ProjectIdentityContent', () => {
     expect(screen.getByLabelText('Remove tag chem')).toBeInTheDocument()
   })
 
+  it('locked chips are labelled and do not consume the 5-tag limit', () => {
+    mount({
+      ...base,
+      tags: [
+        { category: 'projectType', value: 'Course' },
+        { category: 'organization', value: 'Grainger Engineering' },
+        { category: 'general', value: 'a' },
+        { category: 'general', value: 'b' },
+        { category: 'general', value: 'c' },
+      ],
+    } as CourseMetadata)
+    expect(screen.getByText('Project type: Course')).toBeInTheDocument()
+    expect(
+      screen.getByText('Organization: Grainger Engineering'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Your tags')).toBeInTheDocument()
+    expect(screen.getByText('3/5')).toBeInTheDocument()
+    expect(screen.getByLabelText('Add a tag')).toBeEnabled()
+  })
+
+  it('shows one empty question row when none are saved', () => {
+    mount({ ...base, example_questions: [] } as CourseMetadata)
+    expect(screen.getByLabelText('Example question 1')).toHaveValue('')
+    expect(updateBtn('Example Questions')).toBeDisabled()
+  })
+
   it('locked chips: no remove button; row hidden when none exist', () => {
     const { unmount } = mount()
     expect(

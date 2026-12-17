@@ -1,5 +1,5 @@
 import { PaintbrushVertical } from 'lucide-react'
-import { Fragment, useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 
 import {
   AlertDialog,
@@ -11,7 +11,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/shadcn/ui/alert-dialog'
-import { Separator } from '@/components/shadcn/ui/separator'
 import { useUnsavedChangesGuard } from '~/hooks/useUnsavedChangesGuard'
 import { type CourseMetadata } from '~/types/courseMetadata'
 import { ExampleQuestionsCard } from './ExampleQuestionsCard'
@@ -93,23 +92,21 @@ export function ProjectIdentityContent({
         </h1>
       </div>
 
-      <div className="flex flex-col px-10 pt-6 pb-8">
-        {PROJECT_IDENTITY_SECTIONS.map((section, index) => (
-          <Fragment key={section.id}>
-            {index > 0 && <Separator className="my-10" />}
-            <section
-              aria-labelledby={section.id}
-              className="flex flex-col gap-5"
+      <div className="flex flex-col gap-10 px-10 pt-6 pb-8">
+        {PROJECT_IDENTITY_SECTIONS.map((section) => (
+          <section
+            key={section.id}
+            aria-labelledby={section.id}
+            className="flex flex-col gap-5"
+          >
+            <h2
+              id={section.id}
+              className="text-foreground scroll-mt-6 text-lg leading-7 font-semibold"
             >
-              <h2
-                id={section.id}
-                className="text-foreground scroll-mt-6 text-lg leading-7 font-semibold"
-              >
-                {section.title}
-              </h2>
-              {sectionBodies[section.id]}
-            </section>
-          </Fragment>
+              {section.title}
+            </h2>
+            {sectionBodies[section.id]}
+          </section>
         ))}
       </div>
 

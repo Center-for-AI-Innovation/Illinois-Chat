@@ -14,17 +14,10 @@ const popular = [
   { value: 'Physics', usage_count: 9 },
 ]
 
-function renderInput(tags: string[] = [], lockedCount = 0) {
+function renderInput(tags: string[] = []) {
   const onAdd = vi.fn()
   const onRemove = vi.fn()
-  render(
-    <TagInput
-      tags={tags}
-      lockedCount={lockedCount}
-      onAdd={onAdd}
-      onRemove={onRemove}
-    />,
-  )
+  render(<TagInput tags={tags} onAdd={onAdd} onRemove={onRemove} />)
   return { onAdd, onRemove, input: screen.getByLabelText('Add a tag') }
 }
 
@@ -118,10 +111,16 @@ describe('TagInput states', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('this one is 17')
   })
 
-  it('limit reached: input disabled; locked tags count toward the limit', () => {
-    const { input } = renderInput(['a', 'b', 'c'], 2)
+  it('limit reached: five general tags disable the input', () => {
+    const { input } = renderInput(['a', 'b', 'c', 'd', 'e'])
     expect(screen.getByText('5/5')).toBeInTheDocument()
     expect(input).toBeDisabled()
+  })
+
+  it('counter sits with the helper text and counts only the given tags', () => {
+    const { input } = renderInput(['a', 'b', 'c'])
+    expect(screen.getByText('3/5')).toBeInTheDocument()
+    expect(input).toBeEnabled()
   })
 
   it('clear (×) empties the input; remove chip calls onRemove', async () => {

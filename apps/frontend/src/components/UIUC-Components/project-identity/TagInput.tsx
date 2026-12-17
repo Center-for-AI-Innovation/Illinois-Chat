@@ -44,20 +44,16 @@ export function validateTagText(text: string): string | null {
 
 export function TagInput({
   tags,
-  lockedCount,
   onAdd,
   onRemove,
 }: {
   tags: string[]
-  /** Tags that count toward the limit but are not editable here. */
-  lockedCount: number
   onAdd: (value: string) => void
   onRemove: (value: string) => void
 }) {
   const [text, setText] = useState('')
   const [focused, setFocused] = useState(false)
-  const total = tags.length + lockedCount
-  const limitReached = total >= MAX_CHATBOT_TAGS
+  const limitReached = tags.length >= MAX_CHATBOT_TAGS
   const error = validateTagText(text)
   const trimmed = text.trim()
   const debounced = useDebounce(trimmed, 200)
@@ -125,7 +121,7 @@ export function TagInput({
       <div className="relative">
         <div className={fieldVariants({ state })}>
           {tags.map((t) => (
-            <Badge key={t} variant="secondary" className="gap-1">
+            <Badge key={t} variant="outline" className="bg-background gap-1">
               {t}
               <button
                 type="button"
@@ -140,7 +136,7 @@ export function TagInput({
           <input
             aria-label="Add a tag"
             aria-invalid={!!error}
-            className="min-w-24 flex-1 bg-transparent text-sm outline-none"
+            className="min-w-24 flex-1 border-0 bg-transparent text-sm shadow-none ring-0! outline-none! focus:ring-0! focus-visible:ring-0! focus-visible:outline-none!"
             value={text}
             disabled={limitReached}
             placeholder={
@@ -162,9 +158,6 @@ export function TagInput({
               <X className="size-4" />
             </button>
           )}
-          <span className="text-muted-foreground ml-auto text-xs">
-            {total}/{MAX_CHATBOT_TAGS}
-          </span>
         </div>
         {focused && !limitReached && !error && (
           <TagSuggestionsPopover
@@ -174,23 +167,28 @@ export function TagInput({
           />
         )}
       </div>
-      {error ? (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
-      ) : (
-        <p className="text-muted-foreground text-sm">
-          Letters, numbers, spaces, hyphens and underscores · up to{' '}
-          {MAX_GENERAL_TAG_LENGTH} characters each
-        </p>
-      )}
+      <div className="flex items-start justify-between gap-4 text-xs">
+        {error ? (
+          <p role="alert" className="text-destructive">
+            {error}
+          </p>
+        ) : (
+          <p className="text-muted-foreground">
+            Letters, numbers, spaces, hyphens and underscores · up to{' '}
+            {MAX_GENERAL_TAG_LENGTH} characters each
+          </p>
+        )}
+        <span className="text-muted-foreground shrink-0">
+          {tags.length}/{MAX_CHATBOT_TAGS}
+        </span>
+      </div>
     </div>
   )
 }
 
 export function LockedTagChip({ label }: { label: string }) {
   return (
-    <Badge variant="outline" className="gap-1">
+    <Badge variant="outline" className="bg-background gap-1">
       <Lock className="size-3" aria-hidden="true" />
       {label}
     </Badge>
