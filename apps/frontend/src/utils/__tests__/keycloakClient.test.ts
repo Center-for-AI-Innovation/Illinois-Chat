@@ -31,6 +31,73 @@ describe('keycloakClient', () => {
     )
   })
 
+  it('initializeKeycloakAdmin logs in again once the access token has expired', async () => {
+    vi.useFakeTimers()
+    vi.stubEnv('KEYCLOAK_ADMIN_CLIENT_SECRET', 'secret')
+    const auth = vi.fn().mockResolvedValue(undefined)
+    const ctor = vi.fn().mockImplementation(() => ({ auth }))
+    vi.doMock('@keycloak/keycloak-admin-client', () => ({ default: ctor }))
+
+    vi.resetModules()
+    const { initializeKeycloakAdmin } = await import('../keycloakClient')
+
+    const c1 = await initializeKeycloakAdmin('https://kc/')
+    vi.advanceTimersByTime(30_000)
+    await initializeKeycloakAdmin('https://kc/')
+    expect(auth).toHaveBeenCalledTimes(1) // still valid
+
+    vi.advanceTimersByTime(30_000) // past the 50s fallback lifetime
+    const c3 = await initializeKeycloakAdmin('https://kc/')
+    expect(auth).toHaveBeenCalledTimes(2)
+    // Callers holding the old client get the new token as well.
+    expect(c3).toBe(c1)
+    expect(ctor).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  })
+
+  it('initializeKeycloakAdmin renews from the token expiry when it can read it', async () => {
+    vi.useFakeTimers()
+    vi.stubEnv('KEYCLOAK_ADMIN_CLIENT_SECRET', 'secret')
+    const exp = Math.floor(Date.now() / 1000) + 300
+    const b64 = (o: object) =>
+      Buffer.from(JSON.stringify(o)).toString('base64url')
+    const token = `${b64({ alg: 'none', typ: 'JWT' })}.${b64({ exp })}.sig`
+    const auth = vi.fn().mockResolvedValue(undefined)
+    const ctor = vi
+      .fn()
+      .mockImplementation(() => ({ auth, accessToken: token }))
+    vi.doMock('@keycloak/keycloak-admin-client', () => ({ default: ctor }))
+
+    vi.resetModules()
+    const { initializeKeycloakAdmin } = await import('../keycloakClient')
+
+    await initializeKeycloakAdmin('https://kc/')
+    vi.advanceTimersByTime(250_000)
+    await initializeKeycloakAdmin('https://kc/')
+    expect(auth).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(45_000) // inside the 10s margin before expiry
+    await initializeKeycloakAdmin('https://kc/')
+    expect(auth).toHaveBeenCalledTimes(2)
+    vi.useRealTimers()
+  })
+
+  it('initializeKeycloakAdmin shares one login between concurrent callers', async () => {
+    vi.stubEnv('KEYCLOAK_ADMIN_CLIENT_SECRET', 'secret')
+    const auth = vi.fn().mockResolvedValue(undefined)
+    const ctor = vi.fn().mockImplementation(() => ({ auth }))
+    vi.doMock('@keycloak/keycloak-admin-client', () => ({ default: ctor }))
+
+    vi.resetModules()
+    const { initializeKeycloakAdmin } = await import('../keycloakClient')
+
+    await Promise.all([
+      initializeKeycloakAdmin('https://kc/'),
+      initializeKeycloakAdmin('https://kc/'),
+      initializeKeycloakAdmin('https://kc/'),
+    ])
+    expect(auth).toHaveBeenCalledTimes(1)
+  })
+
   it('initializeKeycloakAdmin does not keep a client whose login failed', async () => {
     vi.stubEnv('KEYCLOAK_ADMIN_CLIENT_SECRET', 'secret')
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})

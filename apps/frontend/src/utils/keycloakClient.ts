@@ -12,49 +12,88 @@ const KEYCLOAK_ADMIN_CLIENT_ID =
   process.env.KEYCLOAK_ADMIN_CLIENT_ID || 'illinois_chat'
 const KEYCLOAK_ADMIN_CLIENT_SECRET = process.env.KEYCLOAK_ADMIN_CLIENT_SECRET
 
-// Keycloak Admin Client instance
+// Keycloak Admin Client instance, and when its access token stops being valid.
 let kcAdminClient: KcAdminClient | null = null
+let kcAdminTokenExpiresAt = 0
+
+// Used when the token cannot be decoded. Keycloak's default access-token
+// lifespan for a client-credentials login is 60 seconds.
+const FALLBACK_TOKEN_TTL_MS = 50_000
+// Renew this long before the token expires, so a request that starts just
+// before expiry does not carry a token that dies in flight.
+const TOKEN_EXPIRY_MARGIN_MS = 10_000
+
+function tokenExpiryOf(client: KcAdminClient, now: number): number {
+  const decoded = client.accessToken
+    ? (jwt.decode(client.accessToken) as { exp?: number } | null)
+    : null
+  return decoded?.exp
+    ? decoded.exp * 1000 - TOKEN_EXPIRY_MARGIN_MS
+    : now + FALLBACK_TOKEN_TTL_MS
+}
+
+let pendingInit: Promise<KcAdminClient> | null = null
 
 /**
- * Initialize Keycloak Admin Client
+ * Initialize Keycloak Admin Client.
+ *
+ * The client is cached, but its access token is short-lived and the admin
+ * client does not renew a client-credentials login by itself: a client kept
+ * past the token's expiry answers every call with HTTP 401. So the cached
+ * client is logged in again once its token is (nearly) expired. Concurrent
+ * callers share one login.
  */
 export async function initializeKeycloakAdmin(
   keycloakBaseUrl: string,
 ): Promise<KcAdminClient> {
-  if (kcAdminClient) {
+  if (kcAdminClient && Date.now() < kcAdminTokenExpiresAt) {
     return kcAdminClient
   }
+  if (pendingInit) return pendingInit
 
-  const client = new KcAdminClient({
-    baseUrl: keycloakBaseUrl,
-    realmName: KEYCLOAK_REALM,
-  })
-
-  // Authenticate with client credentials
-  if (KEYCLOAK_ADMIN_CLIENT_SECRET) {
+  pendingInit = (async () => {
     try {
-      await client.auth({
-        grantType: 'client_credentials',
-        clientId: KEYCLOAK_ADMIN_CLIENT_ID,
-        clientSecret: KEYCLOAK_ADMIN_CLIENT_SECRET,
-      })
-    } catch (error) {
-      // Never the client secret or a token. The client is not kept, so the next call tries again.
-      log.error(
-        'Keycloak admin login failed',
-        { realm: KEYCLOAK_REALM, client_id: KEYCLOAK_ADMIN_CLIENT_ID },
-        error,
-      )
-      throw error
-    }
-  } else {
-    log.warn(
-      'KEYCLOAK_ADMIN_CLIENT_SECRET is not set: the Keycloak admin client is not logged in',
-    )
-  }
+      // The same client object is logged in again when there is one, so
+      // callers that still hold it get the new token too.
+      const client =
+        kcAdminClient ??
+        new KcAdminClient({
+          baseUrl: keycloakBaseUrl,
+          realmName: KEYCLOAK_REALM,
+        })
 
-  kcAdminClient = client
-  return kcAdminClient
+      // Authenticate with client credentials
+      if (KEYCLOAK_ADMIN_CLIENT_SECRET) {
+        try {
+          await client.auth({
+            grantType: 'client_credentials',
+            clientId: KEYCLOAK_ADMIN_CLIENT_ID,
+            clientSecret: KEYCLOAK_ADMIN_CLIENT_SECRET,
+          })
+        } catch (error) {
+          // Never the client secret or a token. A failed login is not kept, so the next call tries again.
+          kcAdminClient = null
+          log.error(
+            'Keycloak admin login failed',
+            { realm: KEYCLOAK_REALM, client_id: KEYCLOAK_ADMIN_CLIENT_ID },
+            error,
+          )
+          throw error
+        }
+      } else {
+        log.warn(
+          'KEYCLOAK_ADMIN_CLIENT_SECRET is not set: the Keycloak admin client is not logged in',
+        )
+      }
+
+      kcAdminClient = client
+      kcAdminTokenExpiresAt = tokenExpiryOf(client, Date.now())
+      return client
+    } finally {
+      pendingInit = null
+    }
+  })()
+  return pendingInit
 }
 
 /**
