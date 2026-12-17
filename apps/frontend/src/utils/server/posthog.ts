@@ -4,9 +4,10 @@
 // capture from Node is silently dropped. Server code captures through this
 // module instead, which uses posthog-node.
 //
-// Reads POSTHOG_API_KEY and POSTHOG_HOST at runtime, falling back to the
-// NEXT_PUBLIC_POSTHOG_* values the browser uses. With no key (or the template
-// placeholder `not_a_key`) or no host, every call is a no-op.
+// Reads POSTHOG_API_KEY and POSTHOG_HOST at runtime. Each one that is empty
+// (or, for the key, the template placeholder `not_a_key`) falls back to the
+// NEXT_PUBLIC_POSTHOG_* value the browser uses. With no key or no host after
+// that, every call is a no-op.
 //
 // Server-only by convention, but safe to bundle: shared modules such as
 // streamProcessing.ts reach the browser graph, so next.config.mjs stubs
@@ -24,18 +25,25 @@ const PLACEHOLDER_KEY = 'not_a_key'
 // undefined: not built yet. null: disabled.
 let client: PostHog | null | undefined
 
+// The first value that is set and is not the placeholder.
+function firstSet(...values: Array<string | undefined>): string {
+  for (const value of values) {
+    const trimmed = value?.trim()
+    if (trimmed && trimmed !== PLACEHOLDER_KEY) return trimmed
+  }
+  return ''
+}
+
 function readConfig(): { apiKey: string; host: string } | null {
-  const apiKey = (
-    process.env.POSTHOG_API_KEY ||
-    process.env.NEXT_PUBLIC_POSTHOG_KEY ||
-    ''
-  ).trim()
-  const host = (
-    process.env.POSTHOG_HOST ||
-    process.env.NEXT_PUBLIC_POSTHOG_HOST ||
-    ''
-  ).trim()
-  if (!apiKey || apiKey === PLACEHOLDER_KEY || !host) return null
+  const apiKey = firstSet(
+    process.env.POSTHOG_API_KEY,
+    process.env.NEXT_PUBLIC_POSTHOG_KEY,
+  )
+  const host = firstSet(
+    process.env.POSTHOG_HOST,
+    process.env.NEXT_PUBLIC_POSTHOG_HOST,
+  )
+  if (!apiKey || !host) return null
   return { apiKey, host }
 }
 

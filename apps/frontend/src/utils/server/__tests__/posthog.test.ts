@@ -93,6 +93,16 @@ describe('captureServerEvent', () => {
     expect(hoisted.capture).toHaveBeenCalledTimes(1)
   })
 
+  it('treats the placeholder key as unset and falls back', () => {
+    // What Compose passes on the full stack with the default .env.template.
+    vi.stubEnv('POSTHOG_API_KEY', 'not_a_key')
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'phc_public')
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_HOST', 'https://posthog.example.com')
+    captureServerEvent('api_key_deleted', 'u@example.com')
+    expect(hoisted.constructed[0]?.apiKey).toBe('phc_public')
+    expect(hoisted.capture).toHaveBeenCalledTimes(1)
+  })
+
   it('sends an event with no distinct id as anonymous without a person profile', () => {
     vi.stubEnv('POSTHOG_API_KEY', 'phc_test')
     vi.stubEnv('POSTHOG_HOST', 'https://posthog.example.com')
