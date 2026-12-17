@@ -24,6 +24,10 @@ vi.mock('../citations', () => ({
   replaceCitationLinks: vi.fn(async () => '[CITE]'),
 }))
 vi.mock('../modelProviders/WebLLM', () => ({ webLLMModels: [] }))
+vi.mock('~/utils/server/posthog', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/utils/server/posthog')>()),
+  captureServerEvent: vi.fn(),
+}))
 vi.mock('../modelProviders/OpenAIAzureChat', () => ({
   openAIAzureChat: vi.fn(async () => ({ ok: true })),
 }))
@@ -35,7 +39,7 @@ import { runAnthropicChat } from '~/app/utils/anthropic'
 import { runBedrockChat } from '~/app/utils/bedrock'
 import { runGeminiChat } from '~/utils/modelProviders/routes/gemini'
 import { runSambaNovaChat } from '~/app/utils/sambanova'
-import posthog from 'posthog-js'
+import { captureServerEvent } from '~/utils/server/posthog'
 import { fetchContexts } from '~/utils/fetchContexts'
 import { fetchImageDescription } from '~/utils/fetchImageDescription'
 import { replaceCitationLinks } from '../citations'
@@ -816,7 +820,7 @@ describe('handleNonStreamingResponse / handleStreamingResponse', () => {
     )
     expect(res.statusCode).toBe(200)
     expect(res.body).toEqual({ message: 'Hello', contexts: [{ id: 1 }] })
-    expect((posthog as any).capture).toHaveBeenCalled()
+    expect(captureServerEvent).toHaveBeenCalled()
   })
 
   it('handleNonStreamingResponse returns 500 when apiResponse body is null', async () => {
@@ -1056,17 +1060,22 @@ describe('updateConversationInDatabase', () => {
     }
 
     await updateConversationInDatabase(conversation, 'CS101', {
-      headers: { 'x-forwarded-for': 'ip' },
-      socket: { remoteAddress: 'ra' },
+      headers: { 'x-forwarded-for': '203.0.113.7' },
+      socket: { remoteAddress: '203.0.113.7' },
     } as any)
 
-    expect((posthog as any).capture).toHaveBeenCalledWith(
+    expect(captureServerEvent).toHaveBeenCalledWith(
       'stream_api_conversation_updated',
+      'u@example.com',
       expect.objectContaining({
         conversation_id: 'c1',
         user_id: 'u@example.com',
       }),
     )
+    // The client IP is never sent.
+    expect(
+      JSON.stringify(vi.mocked(captureServerEvent).mock.calls),
+    ).not.toContain('203.0.113.7')
   })
 })
 
@@ -1136,12 +1145,10 @@ describe('routeModelRequest', () => {
       llmProviders: {},
       stream: false,
     } as any)
-    expect((posthog as any).capture).toHaveBeenCalledWith(
+    expect(captureServerEvent).toHaveBeenCalledWith(
       'LLM Invoked',
-      expect.objectContaining({
-        distinct_id: 'anonymous',
-        user_id: 'anonymous',
-      }),
+      undefined,
+      expect.objectContaining({ user_id: 'anonymous' }),
     )
   })
 

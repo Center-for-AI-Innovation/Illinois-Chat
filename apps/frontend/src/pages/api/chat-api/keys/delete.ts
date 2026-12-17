@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm'
 import type { NextApiResponse } from 'next'
-import posthog from 'posthog-js'
 import type { ApiKeys } from '~/db/dbClient'
 import { apiKeys, db } from '~/db/dbClient'
 import { withCourseOwnerOrAdminAccess } from '~/server/authorization'
 import type { AuthenticatedRequest } from '~/utils/authMiddleware'
 import { getLogger } from '~/utils/server/log'
+import { captureServerEvent } from '~/utils/server/posthog'
 
 const log = getLogger('api.keys.delete')
 
@@ -48,9 +48,7 @@ async function handler(
       throw new Error('No API key found for user email')
     }
 
-    posthog.capture('api_key_deleted', {
-      userEmail,
-    })
+    captureServerEvent('api_key_deleted', userEmail)
 
     return res.status(200).json({
       message: 'API key deleted successfully',
@@ -59,7 +57,7 @@ async function handler(
   } catch (error) {
     log.error('could not delete the API key', { user: req.user?.sub }, error)
 
-    posthog.capture('api_key_deletion_failed', {
+    captureServerEvent('api_key_deletion_failed', req.user?.email, {
       error: (error as Error).message,
     })
 

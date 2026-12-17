@@ -96,6 +96,7 @@
     "openai": "^4.42.0",
     "postgres": "^3.4.9",
     "posthog-js": "^1.258.5",
+    "posthog-node": "^6.4.2",
     "react": "^19.2.7",
     "react-day-picker": "^10.0.1",
     "react-dom": "^19.2.7",

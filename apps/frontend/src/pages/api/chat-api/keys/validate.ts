@@ -3,10 +3,10 @@ import { AuthContextProps } from 'react-oidc-context'
 import { db, apiKeys, client } from '~/db/dbClient'
 import { keycloakUsers } from '~/db/schema'
 import { eq, and, sql } from 'drizzle-orm'
-import posthog from 'posthog-js'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { NextRequest, NextResponse } from 'next/server'
 import { getLogger } from '~/utils/server/log'
+import { captureServerEvent } from '~/utils/server/posthog'
 import { runPagesRoute } from '~/utils/server/routeContext'
 
 const log = getLogger('api.keys.validate')
@@ -99,16 +99,13 @@ export async function validateApiKeyAndRetrieveData(apiKey: string) {
       })
       .where(eq(apiKeys.key, apiKey))
 
-    posthog.capture('api_key_validated', {
-      email: email,
-      apiKey: apiKey,
-    })
+    captureServerEvent('api_key_validated', email)
 
     return { isValidApiKey, authContext }
   } catch (userError) {
     // The caller logs the ERROR with the stack; this line names the step.
     log.warn('could not load the user for a valid API key')
-    posthog.capture('api_key_validation_failed', {
+    captureServerEvent('api_key_validation_failed', data[0]?.email, {
       error: (userError as Error).message,
     })
     throw userError

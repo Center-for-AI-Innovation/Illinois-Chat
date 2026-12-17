@@ -14,7 +14,7 @@ import { determineAndValidateModelServer } from '~/server/determineAndValidateMo
 import { validateApiKeyAndRetrieveData } from './keys/validate'
 import { get_user_permission } from '~/components/UIUC-Components/runAuthCheck'
 import { isSuperAdminAsync } from '~/utils/superAdmins.server'
-import posthog from 'posthog-js'
+import { captureServerEvent, posthogDistinctId } from '~/utils/server/posthog'
 import { NextApiRequest, type NextApiResponse } from 'next'
 import { type CourseMetadata } from '~/types/courseMetadata'
 import {
@@ -77,10 +77,11 @@ async function chat(req: NextApiRequest, res: NextApiResponse): Promise<void> {
   // Validate the HTTP method
   if (req.method !== 'POST') {
     log.warn('invalid request method', { method: req.method })
-    posthog.capture('stream_api_invalid_method', {
-      distinct_id: req.headers['x-forwarded-for'] || req.socket.remoteAddress,
-      method: req.method,
-    })
+    captureServerEvent(
+      'stream_api_invalid_method',
+      posthogDistinctId(null, req.headers),
+      { method: req.method },
+    )
     res.status(405).json({ error: 'Method not allowed' })
     return
   }
@@ -96,11 +97,12 @@ async function chat(req: NextApiRequest, res: NextApiResponse): Promise<void> {
       course: body?.course_name,
       reason: error.message,
     })
-    posthog.capture('Invalid Request Body', {
-      distinct_id: req.headers['x-forwarded-for'] || req.socket.remoteAddress,
-      body: body,
-      error: error.message,
-    })
+    // Not the body: it carries the caller's API key and messages.
+    captureServerEvent(
+      'Invalid Request Body',
+      posthogDistinctId(null, req.headers),
+      { course_name: body?.course_name, error: error.message },
+    )
 
     // Return a response with the error message
     res.status(400).json({ error: `Invalid request body: ${error.message}` })
@@ -136,11 +138,11 @@ async function chat(req: NextApiRequest, res: NextApiResponse): Promise<void> {
   })
 
   if (!isValidApiKey) {
-    posthog.capture('stream_api_invalid_api_key', {
-      distinct_id: req.headers['x-forwarded-for'] || req.socket.remoteAddress,
-      api_key: api_key,
-      user_id: email,
-    })
+    captureServerEvent(
+      'stream_api_invalid_api_key',
+      posthogDistinctId(null, req.headers),
+      { course_name },
+    )
     res.status(403).json({ error: 'Invalid API key' })
     return
   }
@@ -191,11 +193,11 @@ async function chat(req: NextApiRequest, res: NextApiResponse): Promise<void> {
   }
 
   if (permission !== 'edit') {
-    posthog.capture('stream_api_permission_denied', {
-      distinct_id: req.headers['x-forwarded-for'] || req.socket.remoteAddress,
-      permission: permission,
-      user_id: email,
-    })
+    captureServerEvent(
+      'stream_api_permission_denied',
+      posthogDistinctId(email, req.headers),
+      { permission, user_id: email, course_name },
+    )
     res
       .status(403)
       .json({ error: 'You do not have permission to perform this action' })
@@ -321,10 +323,11 @@ async function chat(req: NextApiRequest, res: NextApiResponse): Promise<void> {
   // Check if contexts were found
   if (contexts.length === 0) {
     log.warn('no contexts found', { course: course_name })
-    posthog.capture('stream_api_no_contexts_found', {
-      distinct_id: req.headers['x-forwarded-for'] || req.socket.remoteAddress,
-      user_id: email,
-    })
+    captureServerEvent(
+      'stream_api_no_contexts_found',
+      posthogDistinctId(email, req.headers),
+      { user_id: email, course_name },
+    )
     // res.status(500).json({ error: 'No contexts found' })
     // return
   } else {
@@ -393,12 +396,16 @@ async function chat(req: NextApiRequest, res: NextApiResponse): Promise<void> {
       status: apiResponse.status,
       reason: apiResponse.statusText,
     })
-    posthog.capture('stream_api_error', {
-      distinct_id: req.headers['x-forwarded-for'] || req.socket.remoteAddress,
-      error: apiResponse.statusText,
-      status: apiResponse.status,
-      user_id: email,
-    })
+    captureServerEvent(
+      'stream_api_error',
+      posthogDistinctId(email, req.headers),
+      {
+        error: apiResponse.statusText,
+        status: apiResponse.status,
+        user_id: email,
+        course_name,
+      },
+    )
     res
       .status(apiResponse.status)
       .json({ error: `API error: ${apiResponse.statusText}` })
@@ -407,10 +414,11 @@ async function chat(req: NextApiRequest, res: NextApiResponse): Promise<void> {
 
   // Stream the response or return it as a single message
   if (stream) {
-    posthog.capture('stream_api_streaming_started', {
-      distinct_id: req.headers['x-forwarded-for'] || req.socket.remoteAddress,
-      user_id: email,
-    })
+    captureServerEvent(
+      'stream_api_streaming_started',
+      posthogDistinctId(email, req.headers),
+      { user_id: email, course_name },
+    )
     await handleStreamingResponse(
       apiResponse,
       conversation,
@@ -419,10 +427,11 @@ async function chat(req: NextApiRequest, res: NextApiResponse): Promise<void> {
       course_name,
     )
   } else {
-    posthog.capture('stream_api_response_sent', {
-      distinct_id: req.headers['x-forwarded-for'] || req.socket.remoteAddress,
-      user_id: email,
-    })
+    captureServerEvent(
+      'stream_api_response_sent',
+      posthogDistinctId(email, req.headers),
+      { user_id: email, course_name },
+    )
     await handleNonStreamingResponse(
       apiResponse,
       conversation,

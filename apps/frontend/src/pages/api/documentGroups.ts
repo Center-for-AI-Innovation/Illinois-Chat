@@ -1,7 +1,6 @@
 // src/pages/api/documentGroups.ts
 import { type NextApiResponse } from 'next'
 import { AuthenticatedRequest } from '~/utils/authMiddleware'
-import posthog from 'posthog-js'
 import { type CourseDocument } from '~/types/courseMaterials'
 import {
   addDocumentsToDocGroup,
@@ -14,6 +13,7 @@ import {
 import { updateDocGroupsInVectorStore } from '~/utils/vectorUtils'
 import { withCourseAccessFromRequest } from '~/server/authorization'
 import { getLogger } from '~/utils/server/log'
+import { captureServerEvent, posthogDistinctId } from '~/utils/server/posthog'
 
 const log = getLogger('api.documentGroups')
 
@@ -44,20 +44,22 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
           groups: doc.doc_groups,
         })
 
-        posthog.capture('add_doc_group', {
-          distinct_id:
-            req.headers['x-forwarded-for'] || req.socket.remoteAddress,
-          curr_user_id: userId,
-          course_name: courseName,
-          doc_readable_filename: doc.readable_filename,
-          doc_unique_identifier:
-            doc.url && doc.url !== ''
-              ? doc.url
-              : doc.s3_path && doc.s3_path !== ''
-                ? doc.s3_path
-                : null,
-          doc_groups: doc.doc_groups,
-        })
+        captureServerEvent(
+          'add_doc_group',
+          posthogDistinctId(req.user?.email, req.headers),
+          {
+            curr_user_id: userId,
+            course_name: courseName,
+            doc_readable_filename: doc.readable_filename,
+            doc_unique_identifier:
+              doc.url && doc.url !== ''
+                ? doc.url
+                : doc.s3_path && doc.s3_path !== ''
+                  ? doc.s3_path
+                  : null,
+            doc_groups: doc.doc_groups,
+          },
+        )
 
         const sqlResponse = await addDocumentsToDocGroup(courseName, doc)
         if (sqlResponse) {
@@ -87,21 +89,23 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
           file: doc.readable_filename,
         })
 
-        posthog.capture('append_doc_group', {
-          distinct_id:
-            req.headers['x-forwarded-for'] || req.socket.remoteAddress,
-          curr_user_id: userId,
-          course_name: courseName,
-          doc_readable_filename: doc.readable_filename,
-          doc_unique_identifier:
-            doc.url && doc.url !== ''
-              ? doc.url
-              : doc.s3_path && doc.s3_path !== ''
-                ? doc.s3_path
-                : null,
-          doc_groups: doc.doc_groups,
-          doc_group: docGroup,
-        })
+        captureServerEvent(
+          'append_doc_group',
+          posthogDistinctId(req.user?.email, req.headers),
+          {
+            curr_user_id: userId,
+            course_name: courseName,
+            doc_readable_filename: doc.readable_filename,
+            doc_unique_identifier:
+              doc.url && doc.url !== ''
+                ? doc.url
+                : doc.s3_path && doc.s3_path !== ''
+                  ? doc.s3_path
+                  : null,
+            doc_groups: doc.doc_groups,
+            doc_group: docGroup,
+          },
+        )
 
         if (!doc.doc_groups) {
           doc.doc_groups = []
@@ -139,21 +143,23 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
           file: doc.readable_filename,
         })
 
-        posthog.capture('remove_doc_group', {
-          distinct_id:
-            req.headers['x-forwarded-for'] || req.socket.remoteAddress,
-          curr_user_id: userId,
-          course_name: courseName,
-          doc_readable_filename: doc.readable_filename,
-          doc_unique_identifier:
-            doc.url && doc.url !== ''
-              ? doc.url
-              : doc.s3_path && doc.s3_path !== ''
-                ? doc.s3_path
-                : null,
-          doc_groups: doc.doc_groups,
-          doc_group: docGroup,
-        })
+        captureServerEvent(
+          'remove_doc_group',
+          posthogDistinctId(req.user?.email, req.headers),
+          {
+            curr_user_id: userId,
+            course_name: courseName,
+            doc_readable_filename: doc.readable_filename,
+            doc_unique_identifier:
+              doc.url && doc.url !== ''
+                ? doc.url
+                : doc.s3_path && doc.s3_path !== ''
+                  ? doc.s3_path
+                  : null,
+            doc_groups: doc.doc_groups,
+            doc_group: docGroup,
+          },
+        )
 
         await removeDocGroup(courseName, doc, docGroup)
 
