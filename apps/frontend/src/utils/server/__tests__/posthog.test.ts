@@ -106,6 +106,20 @@ describe('captureServerEvent', () => {
     })
   })
 
+  it('logs a warning when the SDK reports a send error', () => {
+    vi.stubEnv('POSTHOG_API_KEY', 'phc_test')
+    vi.stubEnv('POSTHOG_HOST', 'https://posthog.example.com')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    captureServerEvent('x', 'u@example.com')
+
+    const [event, listener] = hoisted.on.mock.calls[0] ?? []
+    expect(event).toBe('error')
+    listener(new Error('network down'))
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('could not send events to PostHog'),
+    )
+  })
+
   it('does not throw when the SDK throws', () => {
     vi.stubEnv('POSTHOG_API_KEY', 'phc_test')
     vi.stubEnv('POSTHOG_HOST', 'https://posthog.example.com')
