@@ -174,13 +174,19 @@ describe('ProjectFilesTable', () => {
     await user.click(screen.getByRole('button', { name: /view document/i }))
     await waitFor(() => expect(openSpy).toHaveBeenCalled())
 
-    // Select the row, open the bulk multi-select, and assign a group.
+    // Select the row: the selection bar appears, and its picker opens in a
+    // popover anchored to "Add to groups".
+    expect(
+      screen.queryByRole('toolbar', { name: 'Selected documents' }),
+    ).toBeNull()
     await user.click(screen.getByRole('checkbox', { name: /select document/i }))
-    await user.click(
-      screen.getByRole('button', { name: /Add Document to Groups/i }),
-    )
-    const bulkGroupCombobox = screen.getByRole('combobox', {
-      name: 'Filter by document group',
+    const selectionBar = screen.getByRole('toolbar', {
+      name: 'Selected documents',
+    })
+    expect(selectionBar).toHaveTextContent('1 selected')
+    await user.click(screen.getByRole('button', { name: 'Add to groups' }))
+    const bulkGroupCombobox = await screen.findByRole('combobox', {
+      name: 'Add selected documents to groups',
     })
     await user.click(bulkGroupCombobox)
     await user.click(await screen.findByRole('option', { name: 'Group B' }))
@@ -697,6 +703,48 @@ describe('ProjectFilesTable filters, tabs and paging', () => {
     await new Promise((resolve) => setTimeout(resolve, 800))
     expect(screen.queryByText('doc1.txt')).toBeNull()
     expect(materialsCalls()).toBe(callsBefore)
+  }, 20_000)
+
+  it('renders the selection actions into the container the page provides', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.get('*/api/materialsTable/fetchProjectMaterials*', async () =>
+        HttpResponse.json({
+          final_docs: [
+            {
+              id: 1,
+              readable_filename: 'doc1.txt',
+              s3_path: 'cs101/doc1.txt',
+              url: '',
+              base_url: '',
+              created_at: new Date().toISOString(),
+              doc_groups: [],
+            },
+          ],
+          total_count: 1,
+        }),
+      ),
+    )
+    globalThis.__TEST_ROUTER__ = { asPath: '/CS101/project-data' }
+    const { ProjectFilesTable } = await import('../ProjectFilesTable')
+    const slot = document.createElement('div')
+    document.body.appendChild(slot)
+    renderWithProviders(
+      <ProjectFilesTable
+        course_name="CS101"
+        tabValue="success"
+        onTabChange={vi.fn()}
+        selectionActionsContainer={slot}
+      />,
+      { homeContext: { dispatch: vi.fn() } },
+    )
+    await screen.findByText('doc1.txt')
+
+    await user.click(screen.getByRole('checkbox', { name: /select document/i }))
+    expect(slot).toContainElement(
+      screen.getByRole('toolbar', { name: 'Selected documents' }),
+    )
+    slot.remove()
   }, 20_000)
 
   it("keeps each tab's filters separate and badges only Failed", async () => {

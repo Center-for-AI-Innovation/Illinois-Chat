@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 
@@ -25,6 +26,7 @@ vi.mock('../../ProjectFilesTable', () => ({
     course_name: string
     tabValue: string
     showToolbarControls?: boolean
+    selectionActionsContainer?: HTMLElement | null
   }) => (
     <div
       data-testid="project-files-table"
@@ -32,6 +34,11 @@ vi.mock('../../ProjectFilesTable', () => ({
       data-own-controls={String(props.showToolbarControls ?? true)}
     >
       {props.course_name}
+      {props.selectionActionsContainer &&
+        createPortal(
+          <span data-testid="selection-actions" />,
+          props.selectionActionsContainer,
+        )}
     </div>
   ),
 }))
@@ -118,5 +125,14 @@ describe('ProjectDataContent', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Failed' }))
     expect(table).toHaveAttribute('data-tab', 'failed')
+  })
+
+  it('gives the table a slot for its selection actions in the Project Files heading row', () => {
+    render(<ProjectDataContent projectName="CS101" />)
+    const row = screen.getByRole('heading', {
+      level: 2,
+      name: 'Project Files',
+    }).parentElement
+    expect(row).toContainElement(screen.getByTestId('selection-actions'))
   })
 })

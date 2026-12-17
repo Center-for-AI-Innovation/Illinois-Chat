@@ -35,6 +35,8 @@ export function ProjectDataContent({
     useState<IntegrationsLayout>('gallery')
   const [filesTab, setFilesTab] = useState('success')
   const [failedCount, setFailedCount] = useState(0)
+  // The table portals its selection actions here, into the heading row.
+  const [selectionSlot, setSelectionSlot] = useState<HTMLElement | null>(null)
 
   const sectionBodies: Partial<Record<string, ReactNode>> = {
     'document-upload': (
@@ -63,6 +65,7 @@ export function ProjectDataContent({
         failedCount={failedCount}
         setFailedCount={setFailedCount}
         showToolbarControls={false}
+        selectionActionsContainer={selectionSlot}
       />
     ),
   }
@@ -107,14 +110,23 @@ export function ProjectDataContent({
               aria-labelledby={section.id}
               className="flex flex-col gap-5"
             >
-              <div className="flex items-center justify-between gap-4">
+              {/* Under 768px the selection slot drops to its own row. */}
+              <div className="@container grid grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-3">
                 <h2
                   id={section.id}
-                  className="text-foreground scroll-mt-6 text-lg leading-7 font-semibold"
+                  className="text-foreground col-start-1 row-start-1 scroll-mt-6 text-lg leading-7 font-semibold"
                 >
                   {section.title}
                 </h2>
-                {sectionActions[section.id]}
+                {section.id === 'project-files' && (
+                  <div
+                    ref={setSelectionSlot}
+                    className="col-span-3 row-start-2 empty:hidden @3xl:col-span-1 @3xl:col-start-2 @3xl:row-start-1"
+                  />
+                )}
+                <div className="col-start-3 row-start-1">
+                  {sectionActions[section.id]}
+                </div>
               </div>
               {sectionBodies[section.id]}
             </section>

@@ -8,11 +8,13 @@ import {
   IconCopy,
   IconEye,
   IconFilter,
+  IconPlus,
   IconTrash,
   IconX,
 } from '@tabler/icons-react'
 import axios from 'axios'
 import { createRef, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { Button } from '@/components/shadcn/ui/button'
 import { Checkbox } from '@/components/shadcn/ui/checkbox'
@@ -46,7 +48,7 @@ import {
 import { useMediaQuery } from '@/components/shadcn/hooks/use-media-query'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useDebouncedCallback } from 'use-debounce'
-import { montserrat_heading, montserrat_paragraph } from 'fonts'
+import { montserrat_heading } from 'fonts'
 import {
   type CourseDocument,
   type DocumentGroup,
@@ -216,6 +218,7 @@ export function ProjectFilesTable({
   onTabChange,
   failedCount = 0,
   showToolbarControls = true,
+  selectionActionsContainer,
 }: {
   course_name: string
   setFailedCount?: (count: number) => void
@@ -224,6 +227,8 @@ export function ProjectFilesTable({
   failedCount?: number
   /** Off when the page renders refresh and the status toggle in the section heading. */
   showToolbarControls?: boolean
+  /** Where to render the selection actions; null until the page's slot mounts. Omit to render them above the table. */
+  selectionActionsContainer?: HTMLElement | null
 }) {
   const queryClient = useQueryClient()
   const [selectedRecords, setSelectedRecords] = useState<CourseDocument[]>([])
@@ -306,7 +311,6 @@ export function ProjectFilesTable({
   const textRefs = useRef<{
     [key: number]: React.RefObject<HTMLDivElement | null>
   }>({})
-  const multiSelectRef = useRef<HTMLDivElement>(null)
   const [selectedDocGroups, setSelectedDocGroups] = useState<string[]>([])
 
   // ------------- Queries -------------
@@ -370,23 +374,6 @@ export function ProjectFilesTable({
       setOverflowStates(newOverflowStates)
     }
   }, [failedDocuments, tabValue])
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        multiSelectRef.current &&
-        event.target instanceof Node &&
-        !multiSelectRef.current.contains(event.target)
-      ) {
-        setShowMultiSelect(false)
-      }
-    }
-
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
-    }
-  }, [])
 
   async function addDocumentsToDocGroups(
     records: CourseDocument[],
@@ -615,271 +602,202 @@ export function ProjectFilesTable({
       }))
     : []
 
+  const handleBulkGroupsChange = async (
+    newSelectedGroupsFromDropdown: string[],
+  ) => {
+    const documentsQueryKey = ['documents', course_name]
+    const documentGroupsQueryKey = ['documentGroups', course_name]
+
+    await queryClient.cancelQueries({
+      queryKey: documentsQueryKey,
+    })
+    await queryClient.cancelQueries({
+      queryKey: documentGroupsQueryKey,
+    })
+
+    const previousDocuments = queryClient.getQueriesData({
+      queryKey: documentsQueryKey,
+    })
+    const previousDocGroups = queryClient.getQueryData(documentGroupsQueryKey)
+
+    queryClient.setQueriesData(
+      { queryKey: documentsQueryKey },
+      (oldData: any) => {
+        if (!oldData || !oldData.final_docs) return oldData
+        return {
+          ...oldData,
+          final_docs: oldData.final_docs.map((doc: CourseDocument) => {
+            if (selectedRecords.some((sr) => isSameRecord(sr, doc))) {
+              let updatedDocGroups = [...(doc.doc_groups || [])]
+
+              newSelectedGroupsFromDropdown.forEach((groupToAdd) => {
+                if (!updatedDocGroups.includes(groupToAdd)) {
+                  updatedDocGroups.push(groupToAdd)
+                }
+              })
+
+              const commonGroupsDeselected = selectedDocGroups.filter(
+                (commonGroup) =>
+                  !newSelectedGroupsFromDropdown.includes(commonGroup),
+              )
+              updatedDocGroups = updatedDocGroups.filter(
+                (group) => !commonGroupsDeselected.includes(group),
+              )
+
+              return {
+                ...doc,
+                doc_groups: updatedDocGroups.sort(),
+              }
+            }
+            return doc
+          }),
+        }
+      },
+    )
+
+    queryClient.setQueryData(
+      documentGroupsQueryKey,
+      (oldGroups: DocumentGroup[] = []) => {
+        const newGroupsData = JSON.parse(JSON.stringify(oldGroups))
+        newSelectedGroupsFromDropdown.forEach((groupName) => {
+          if (!newGroupsData.some((g: DocumentGroup) => g.name === groupName)) {
+            newGroupsData.push({
+              name: groupName,
+              doc_count: 0,
+              id: Date.now(),
+              enabled: true,
+            })
+          }
+        })
+        return newGroupsData
+      },
+    )
+
+    try {
+      await addDocumentsToDocGroups(
+        selectedRecords,
+        newSelectedGroupsFromDropdown,
+      )
+
+      const unselectedCommonGroups: string[] = selectedDocGroups.filter(
+        (group) => !newSelectedGroupsFromDropdown.includes(group),
+      )
+
+      for (const record of selectedRecords) {
+        for (const unselectedGroup of unselectedCommonGroups) {
+          await removeFromDocGroup.mutate({
+            record,
+            removedGroup: unselectedGroup,
+          })
+        }
+      }
+    } catch (error) {
+      console.error('Error updating document groups:', error)
+      for (const [key, data] of previousDocuments) {
+        queryClient.setQueryData(key, data)
+      }
+      if (previousDocGroups)
+        queryClient.setQueryData(documentGroupsQueryKey, previousDocGroups)
+    } finally {
+      queryClient.invalidateQueries({
+        queryKey: documentsQueryKey,
+      })
+      queryClient.invalidateQueries({
+        queryKey: documentGroupsQueryKey,
+      })
+
+      setSelectedDocGroups(newSelectedGroupsFromDropdown)
+      setShowMultiSelect(false)
+      setSelectedRecords([])
+    }
+  }
+
+  const selectionActions = (
+    <div
+      role="toolbar"
+      aria-label="Selected documents"
+      className="flex items-center justify-between gap-3"
+    >
+      <span className="text-sm font-medium">{selectedCount} selected</span>
+      <div className="flex items-center gap-2">
+        <Popover open={showMultiSelect} onOpenChange={setShowMultiSelect}>
+          <PopoverTrigger
+            render={<Button type="button" size="sm" className="rounded-lg" />}
+          >
+            <IconPlus size={16} aria-hidden="true" />
+            Add to groups
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-64 gap-2 p-2">
+            <p className="text-sm font-medium">
+              Add selected documents to groups
+            </p>
+            <DocGroupMultiSelect
+              data={documentGroupOptions}
+              aria-label="Add selected documents to groups"
+              value={selectedDocGroups}
+              placeholder={
+                isLoadingDocumentGroups ? 'Loading...' : 'Select Group'
+              }
+              disabled={isLoadingDocumentGroups}
+              onChange={handleBulkGroupsChange}
+            />
+          </PopoverContent>
+        </Popover>
+        {showDeleteButton && (
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            className="rounded-lg"
+            disabled={!selectedCount}
+            aria-label={`Delete ${selectedCount} selected record${selectedCount === 1 ? '' : 's'}`}
+            onClick={() => {
+              if (selectedCount > 100) {
+                showToast({
+                  title: 'Selection Limit Exceeded',
+                  message:
+                    'You have selected more than 100 documents. Please select less than or equal to 100 documents.',
+                  type: 'error',
+                  autoClose: 12000,
+                })
+              } else {
+                setRecordsToDelete(selectedRecords)
+                setModalOpened(true)
+              }
+            }}
+          >
+            <IconTrash size={16} aria-hidden="true" />
+            Delete
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+
   const fileNameWidth = '20%'
   const urlWidth = '16%'
   const startingUrlWidth = '18%'
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex-none">
+      {showToolbarControls && (
         <div className="flex items-center justify-end gap-2">
-          {showToolbarControls && (
-            <>
-              <ProjectFilesRefreshButton courseName={course_name} />
-              <ProjectFilesStatusToggle
-                value={tabValue}
-                onChange={onTabChange}
-                failedCount={failedCount}
-              />
-            </>
-          )}
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Export is hidden on purpose; it needs a follow-up issue. */}
-            {tabValue !== 'failed' && selectedRecords.length > 0 && (
-              <div className="w-full bg-transparent sm:w-auto">
-                <div className="relative mb-2 flex w-full flex-col items-start gap-4 sm:flex-row sm:items-center">
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          type="button"
-                          variant="dashboard"
-                          onClick={() => {
-                            setShowMultiSelect(true)
-                          }}
-                          className={`mb-2 w-full bg-(--dashboard-button) px-4 py-2 text-xs text-(--dashboard-button-foreground) transition-colors duration-300 hover:bg-(--dashboard-button-hover) sm:mb-0 sm:w-auto sm:px-6 sm:py-3 ${montserrat_paragraph.variable} font-montserratParagraph border-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dashboard-button)`}
-                        />
-                      }
-                    >
-                      <span className="block sm:hidden">Add to Groups</span>
-                      <span className="hidden sm:block">
-                        Add Document to Groups
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      All selected documents will be added to the group
-                    </TooltipContent>
-                  </Tooltip>
-
-                  {showMultiSelect && (
-                    <div
-                      ref={multiSelectRef}
-                      className="absolute top-full right-0 z-10 mt-1 w-[250px]"
-                    >
-                      <DocGroupMultiSelect
-                        data={documentGroupOptions}
-                        aria-label="Filter by document group"
-                        value={selectedDocGroups}
-                        placeholder={
-                          isLoadingDocumentGroups
-                            ? 'Loading...'
-                            : 'Select Group'
-                        }
-                        disabled={isLoadingDocumentGroups}
-                        onChange={async (newSelectedGroupsFromDropdown) => {
-                          const documentsQueryKey = ['documents', course_name]
-                          const documentGroupsQueryKey = [
-                            'documentGroups',
-                            course_name,
-                          ]
-
-                          await queryClient.cancelQueries({
-                            queryKey: documentsQueryKey,
-                          })
-                          await queryClient.cancelQueries({
-                            queryKey: documentGroupsQueryKey,
-                          })
-
-                          const previousDocuments = queryClient.getQueriesData({
-                            queryKey: documentsQueryKey,
-                          })
-                          const previousDocGroups = queryClient.getQueryData(
-                            documentGroupsQueryKey,
-                          )
-
-                          queryClient.setQueriesData(
-                            { queryKey: documentsQueryKey },
-                            (oldData: any) => {
-                              if (!oldData || !oldData.final_docs)
-                                return oldData
-                              return {
-                                ...oldData,
-                                final_docs: oldData.final_docs.map(
-                                  (doc: CourseDocument) => {
-                                    if (
-                                      selectedRecords.some((sr) =>
-                                        isSameRecord(sr, doc),
-                                      )
-                                    ) {
-                                      let updatedDocGroups = [
-                                        ...(doc.doc_groups || []),
-                                      ]
-
-                                      newSelectedGroupsFromDropdown.forEach(
-                                        (groupToAdd) => {
-                                          if (
-                                            !updatedDocGroups.includes(
-                                              groupToAdd,
-                                            )
-                                          ) {
-                                            updatedDocGroups.push(groupToAdd)
-                                          }
-                                        },
-                                      )
-
-                                      const commonGroupsDeselected =
-                                        selectedDocGroups.filter(
-                                          (commonGroup) =>
-                                            !newSelectedGroupsFromDropdown.includes(
-                                              commonGroup,
-                                            ),
-                                        )
-                                      updatedDocGroups =
-                                        updatedDocGroups.filter(
-                                          (group) =>
-                                            !commonGroupsDeselected.includes(
-                                              group,
-                                            ),
-                                        )
-
-                                      return {
-                                        ...doc,
-                                        doc_groups: updatedDocGroups.sort(),
-                                      }
-                                    }
-                                    return doc
-                                  },
-                                ),
-                              }
-                            },
-                          )
-
-                          queryClient.setQueryData(
-                            documentGroupsQueryKey,
-                            (oldGroups: DocumentGroup[] = []) => {
-                              const newGroupsData = JSON.parse(
-                                JSON.stringify(oldGroups),
-                              )
-                              newSelectedGroupsFromDropdown.forEach(
-                                (groupName) => {
-                                  if (
-                                    !newGroupsData.some(
-                                      (g: DocumentGroup) =>
-                                        g.name === groupName,
-                                    )
-                                  ) {
-                                    newGroupsData.push({
-                                      name: groupName,
-                                      doc_count: 0,
-                                      id: Date.now(),
-                                      enabled: true,
-                                    })
-                                  }
-                                },
-                              )
-                              return newGroupsData
-                            },
-                          )
-
-                          try {
-                            await addDocumentsToDocGroups(
-                              selectedRecords,
-                              newSelectedGroupsFromDropdown,
-                            )
-
-                            const unselectedCommonGroups: string[] =
-                              selectedDocGroups.filter(
-                                (group) =>
-                                  !newSelectedGroupsFromDropdown.includes(
-                                    group,
-                                  ),
-                              )
-
-                            for (const record of selectedRecords) {
-                              for (const unselectedGroup of unselectedCommonGroups) {
-                                await removeFromDocGroup.mutate({
-                                  record,
-                                  removedGroup: unselectedGroup,
-                                })
-                              }
-                            }
-                          } catch (error) {
-                            console.error(
-                              'Error updating document groups:',
-                              error,
-                            )
-                            for (const [key, data] of previousDocuments) {
-                              queryClient.setQueryData(key, data)
-                            }
-                            if (previousDocGroups)
-                              queryClient.setQueryData(
-                                documentGroupsQueryKey,
-                                previousDocGroups,
-                              )
-                          } finally {
-                            queryClient.invalidateQueries({
-                              queryKey: documentsQueryKey,
-                            })
-                            queryClient.invalidateQueries({
-                              queryKey: documentGroupsQueryKey,
-                            })
-
-                            setSelectedDocGroups(newSelectedGroupsFromDropdown)
-                            setShowMultiSelect(false)
-                            setSelectedRecords([])
-                          }
-                        }}
-                      />
-                    </div>
-                  )}
-                  {showDeleteButton && (
-                    <Button
-                      type="button"
-                      disabled={!selectedCount}
-                      onClick={() => {
-                        if (selectedCount > 100) {
-                          showToast({
-                            title: 'Selection Limit Exceeded',
-                            message:
-                              'You have selected more than 100 documents. Please select less than or equal to 100 documents.',
-                            type: 'error',
-                            autoClose: 12000,
-                          })
-                        } else {
-                          setRecordsToDelete(selectedRecords)
-                          setModalOpened(true)
-                        }
-                      }}
-                      className={`mb-2 w-full border-0 px-4 py-2 text-xs uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dashboard-button) sm:mb-0 sm:w-auto sm:px-6 sm:py-3 ${
-                        selectedCount
-                          ? 'bg-red-900 hover:bg-red-800'
-                          : 'bg-transparent'
-                      } transition-colors duration-300 ${
-                        montserrat_paragraph.variable
-                      } font-montserratParagraph`}
-                    >
-                      <IconTrash size={16} aria-hidden="true" />
-                      <span className="block sm:hidden">
-                        Delete {selectedCount}
-                      </span>
-                      <span className="hidden sm:block">
-                        {selectedCount
-                          ? `Delete ${
-                              selectedCount === 1
-                                ? '1 selected record'
-                                : `${selectedCount} selected records`
-                            }`
-                          : 'Select records to delete'}
-                      </span>
-                    </Button>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
+          <ProjectFilesRefreshButton courseName={course_name} />
+          <ProjectFilesStatusToggle
+            value={tabValue}
+            onChange={onTabChange}
+            failedCount={failedCount}
+          />
         </div>
-      </div>
+      )}
+
+      {/* Export is hidden on purpose; it needs a follow-up issue. */}
+      {tabValue !== 'failed' &&
+        selectedRecords.length > 0 &&
+        (selectionActionsContainer === undefined
+          ? selectionActions
+          : selectionActionsContainer &&
+            createPortal(selectionActions, selectionActionsContainer))}
 
       {Object.keys(activeAppliedFilters).length > 0 && (
         <div>
