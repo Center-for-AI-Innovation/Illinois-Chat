@@ -8,7 +8,6 @@ import {
   IconCopy,
   IconEye,
   IconFilter,
-  IconRefresh,
   IconTrash,
   IconX,
 } from '@tabler/icons-react'
@@ -64,6 +63,7 @@ import {
   type ProjectFilesFilters,
 } from '@/hooks/queries/projectFilesQuery'
 import { ProjectFilesFilterChips } from './project-data/ProjectFilesFilterChips'
+import { ProjectFilesRefreshButton } from './project-data/ProjectFilesRefreshButton'
 import { ProjectFilesStatusToggle } from './project-data/ProjectFilesStatusToggle'
 
 import { fetchPresignedUrl } from '~/utils/apiUtils'
@@ -215,15 +215,15 @@ export function ProjectFilesTable({
   tabValue,
   onTabChange,
   failedCount = 0,
-  showStatusToggle = true,
+  showToolbarControls = true,
 }: {
   course_name: string
   setFailedCount?: (count: number) => void
   tabValue: string
   onTabChange: (value: string) => void
   failedCount?: number
-  /** Off when the page renders the toggle in the section heading instead. */
-  showStatusToggle?: boolean
+  /** Off when the page renders refresh and the status toggle in the section heading. */
+  showToolbarControls?: boolean
 }) {
   const queryClient = useQueryClient()
   const [selectedRecords, setSelectedRecords] = useState<CourseDocument[]>([])
@@ -323,17 +323,14 @@ export function ProjectFilesTable({
     sortDirection: sortStatus.direction,
   })
 
-  const {
-    data: failedDocuments,
-    isLoading: isLoadingFailedDocuments,
-    refetch: refetchFailedDocuments,
-  } = useFetchFailedDocuments({
-    course_name,
-    page: tabValue === 'failed' ? page : 1,
-    filters: appliedFilters.failed,
-    sortColumn: sortStatus.columnAccessor,
-    sortDirection: sortStatus.direction,
-  })
+  const { data: failedDocuments, isLoading: isLoadingFailedDocuments } =
+    useFetchFailedDocuments({
+      course_name,
+      page: tabValue === 'failed' ? page : 1,
+      filters: appliedFilters.failed,
+      sortColumn: sortStatus.columnAccessor,
+      sortDirection: sortStatus.direction,
+    })
 
   const recentFailCount = failedDocuments?.recent_fail_count
   useEffect(() => {
@@ -355,23 +352,8 @@ export function ProjectFilesTable({
     setPage((current) => (current > lastPage ? lastPage : current))
   }, [activeTotal, tabValue])
 
-  const {
-    data: documentGroups,
-    isLoading: isLoadingDocumentGroups,
-    refetch: refetchDocumentGroups,
-  } = useFetchDocumentGroups(course_name)
-
-  // react-query re-arms refetchInterval after every successful fetch, so a
-  // manual refresh also restarts the countdown.
-  const [isManualRefreshing, setIsManualRefreshing] = useState(false)
-  const handleManualRefresh = () => {
-    setIsManualRefreshing(true)
-    void Promise.allSettled([
-      refetchDocuments(),
-      refetchFailedDocuments(),
-      refetchDocumentGroups(),
-    ]).finally(() => setIsManualRefreshing(false))
-  }
+  const { data: documentGroups, isLoading: isLoadingDocumentGroups } =
+    useFetchDocumentGroups(course_name)
 
   useEffect(() => {
     if (tabValue === 'failed') {
@@ -641,40 +623,18 @@ export function ProjectFilesTable({
     <div className="flex flex-col gap-4">
       <div className="flex-none">
         <div className="flex items-center justify-end gap-2">
-          {showStatusToggle && (
-            <ProjectFilesStatusToggle
-              value={tabValue}
-              onChange={onTabChange}
-              failedCount={failedCount}
-            />
+          {showToolbarControls && (
+            <>
+              <ProjectFilesRefreshButton courseName={course_name} />
+              <ProjectFilesStatusToggle
+                value={tabValue}
+                onChange={onTabChange}
+                failedCount={failedCount}
+              />
+            </>
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    onClick={handleManualRefresh}
-                    aria-label="Refresh documents table"
-                    variant="ghost"
-                    size="icon-lg"
-                    disabled={isManualRefreshing}
-                    className="text-(--foreground) transition-colors duration-300 hover:bg-(--dashboard-background-faded) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dashboard-button)"
-                  />
-                }
-              >
-                <IconRefresh
-                  size={20}
-                  aria-hidden="true"
-                  className={isManualRefreshing ? 'animate-spin' : undefined}
-                />
-              </TooltipTrigger>
-              <TooltipContent className="max-w-[260px] text-wrap">
-                Table auto-refreshes every 5 minutes (and when you return to
-                this tab). Click to refresh now.
-              </TooltipContent>
-            </Tooltip>
             {/* Export is hidden on purpose; it needs a follow-up issue. */}
             {tabValue !== 'failed' && selectedRecords.length > 0 && (
               <div className="w-full bg-transparent sm:w-auto">

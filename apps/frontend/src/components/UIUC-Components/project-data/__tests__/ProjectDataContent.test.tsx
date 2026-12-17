@@ -24,12 +24,12 @@ vi.mock('../../ProjectFilesTable', () => ({
   ProjectFilesTable: (props: {
     course_name: string
     tabValue: string
-    showStatusToggle?: boolean
+    showToolbarControls?: boolean
   }) => (
     <div
       data-testid="project-files-table"
       data-tab={props.tabValue}
-      data-own-toggle={String(props.showStatusToggle ?? true)}
+      data-own-controls={String(props.showToolbarControls ?? true)}
     >
       {props.course_name}
     </div>
@@ -97,17 +97,24 @@ describe('ProjectDataContent', () => {
     expect(row).toContainElement(screen.getByTestId('integrations-toggle'))
   })
 
-  it('puts the Success/Failed toggle in the Project Files heading row', () => {
+  it('puts refresh, then the Success/Failed toggle, in the Project Files heading row', () => {
     render(<ProjectDataContent projectName="CS101" />)
     const row = screen.getByRole('heading', {
       level: 2,
       name: 'Project Files',
     }).parentElement
     const table = screen.getByTestId('project-files-table')
-    expect(row).toContainElement(
-      screen.getByRole('group', { name: 'Project files status' }),
-    )
-    expect(table).toHaveAttribute('data-own-toggle', 'false')
+    const refresh = screen.getByRole('button', {
+      name: 'Refresh documents table',
+    })
+    const toggle = screen.getByRole('group', { name: 'Project files status' })
+    expect(row).toContainElement(refresh)
+    expect(row).toContainElement(toggle)
+    expect(
+      refresh.compareDocumentPosition(toggle) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(table).toHaveAttribute('data-own-controls', 'false')
 
     fireEvent.click(screen.getByRole('button', { name: 'Failed' }))
     expect(table).toHaveAttribute('data-tab', 'failed')

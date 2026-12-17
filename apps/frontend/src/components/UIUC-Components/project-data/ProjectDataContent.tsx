@@ -9,6 +9,7 @@ import { useUploadNotifications } from '~/hooks/useUploadNotifications'
 import { DocGroupsTable } from '../DocGroupsTable'
 import { ProjectFilesTable } from '../ProjectFilesTable'
 import { DocumentUploadSection } from './DocumentUploadSection'
+import { ProjectFilesRefreshButton } from './ProjectFilesRefreshButton'
 import { ProjectFilesStatusToggle } from './ProjectFilesStatusToggle'
 import {
   IntegrationsLayoutToggle,
@@ -61,7 +62,7 @@ export function ProjectDataContent({
         onTabChange={setFilesTab}
         failedCount={failedCount}
         setFailedCount={setFailedCount}
-        showStatusToggle={false}
+        showToolbarControls={false}
       />
     ),
   }
@@ -74,11 +75,14 @@ export function ProjectDataContent({
       />
     ),
     'project-files': (
-      <ProjectFilesStatusToggle
-        value={filesTab}
-        onChange={setFilesTab}
-        failedCount={failedCount}
-      />
+      <div className="flex items-center gap-2">
+        <ProjectFilesRefreshButton courseName={projectName} />
+        <ProjectFilesStatusToggle
+          value={filesTab}
+          onChange={setFilesTab}
+          failedCount={failedCount}
+        />
+      </div>
     ),
   }
 
