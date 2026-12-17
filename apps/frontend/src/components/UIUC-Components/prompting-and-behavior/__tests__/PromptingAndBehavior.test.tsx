@@ -190,6 +190,7 @@ describe('InstructionModulesSection', () => {
       screen.getByRole('switch', { name: 'Guided Learning' }),
     ).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByTestId('core-row')).toHaveTextContent('Off')
+    expect(screen.getByTestId('core-row').querySelector('svg')).toBeNull()
     expect(
       screen.getByRole('radio', { name: /Never cite sources/ }),
     ).not.toBeDisabled()
@@ -224,14 +225,19 @@ describe('InstructionModulesSection', () => {
 })
 
 describe('FinalPromptPreview highlight', () => {
-  it('marks the hovered module section', () => {
+  it('highlights the preview section of the hovered module row', async () => {
     render(
       <PromptingAndBehaviorContent
         courseName="CS101"
         settings={makeSettings()}
       />,
     )
-    expect(document.querySelector('[data-highlighted]')).toBeNull()
+    const section = document.querySelector('[data-section="core"]')!
+    expect(section).not.toHaveAttribute('data-highlighted')
+    await userEvent.hover(screen.getByTestId('core-row'))
+    expect(section).toHaveAttribute('data-highlighted')
+    await userEvent.unhover(screen.getByTestId('core-row'))
+    expect(section).not.toHaveAttribute('data-highlighted')
   })
 })
 
@@ -245,6 +251,18 @@ describe('OtherBehaviorSection', () => {
     expect(s.resetAll).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
     expect(s.resetAll).toHaveBeenCalledTimes(1)
+  })
+
+  it('greys out Document-Based References Only under Bypass', () => {
+    render(
+      <OtherBehaviorSection
+        settings={makeSettings({ systemPromptOnly: true })}
+        onHighlight={vi.fn()}
+      />,
+    )
+    expect(
+      screen.getByRole('switch', { name: 'Document-Based References Only' }),
+    ).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('sends the inverted Smart Document Search value', async () => {

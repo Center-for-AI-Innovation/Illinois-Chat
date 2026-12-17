@@ -108,6 +108,17 @@ describe('checkOptimizeReady', () => {
     expect(checkOptimizeReady(providers(), '')).toMatchObject({ ready: false })
   })
 
+  it('fails for a model that is turned off', () => {
+    const all = providers() as unknown as Record<
+      string,
+      { models: Array<{ enabled: boolean }> }
+    >
+    all[ProviderNames.Anthropic]!.models[0]!.enabled = false
+    expect(
+      checkOptimizeReady(all as unknown as AllLLMProviders, 'claude-a'),
+    ).toMatchObject({ ready: false, title: 'Model Unavailable' })
+  })
+
   it('is ready with credentials', () => {
     expect(checkOptimizeReady(providers(), 'claude-a')).toEqual({ ready: true })
     expect(checkOptimizeReady(providers(), 'bedrock-a')).toEqual({

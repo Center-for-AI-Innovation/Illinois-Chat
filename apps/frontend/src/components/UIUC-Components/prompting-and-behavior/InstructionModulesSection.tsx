@@ -122,7 +122,7 @@ export function InstructionModulesSection({
         >
           <span className="text-sm font-medium">Core Assistant Behavior</span>
           <span className="text-muted-foreground flex items-center gap-1 text-xs font-medium">
-            <Lock aria-hidden="true" className="size-3.5" />
+            {!bypass && <Lock aria-hidden="true" className="size-3.5" />}
             {bypass ? 'Off' : 'Always on'}
           </span>
         </div>

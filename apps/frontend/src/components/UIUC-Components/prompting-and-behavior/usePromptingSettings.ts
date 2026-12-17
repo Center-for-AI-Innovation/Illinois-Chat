@@ -68,6 +68,10 @@ export function usePromptingSettings(courseName: string) {
   const savedRef = useRef<CourseMetadata | null>(null)
   const inFlightRef = useRef(0)
   const failedRef = useRef(false)
+  // Every field changed since the last confirmed state. Each request sends
+  // all of them, so a failed save cannot leave a later one half applied (e.g.
+  // a prompt that holds a block whose switch was never saved).
+  const roundRef = useRef<Partial<CourseMetadata>>({})
   const chainRef = useRef<Promise<unknown>>(Promise.resolve())
 
   const writeCache = useCallback(
@@ -97,8 +101,12 @@ export function usePromptingSettings(courseName: string) {
       if (inFlightRef.current === 0) {
         savedRef.current = cached?.courseMetadata ?? prev
         failedRef.current = false
+        roundRef.current = {}
+        // A refetch still running must not land on top of this round.
+        void queryClient.cancelQueries({ queryKey: metadataKey })
       }
-      const changes = build(prev)
+      const changes = { ...roundRef.current, ...build(prev) }
+      roundRef.current = changes
       const next = { ...prev, ...changes }
       latestRef.current = next
       inFlightRef.current += 1
@@ -111,20 +119,19 @@ export function usePromptingSettings(courseName: string) {
         } catch {
           ok = false
         }
+        // Each request carries everything pending, so the last one decides.
+        failedRef.current = !ok
         if (ok) {
           savedRef.current = { ...(savedRef.current ?? next), ...changes }
-          // A failed save's rollback may have overwritten newer state.
           if (latestRef.current) writeCache(latestRef.current)
-        } else {
-          failedRef.current = true
         }
         inFlightRef.current -= 1
         if (inFlightRef.current === 0) {
           const failed = failedRef.current
           failedRef.current = false
+          roundRef.current = {}
           if (failed && savedRef.current) {
-            // Later saves were built on the failed one, so go back to what
-            // was last confirmed and reload the real state.
+            // Go back to what was last confirmed and reload the real state.
             writeCache(savedRef.current)
             void queryClient.invalidateQueries({ queryKey: metadataKey })
           }

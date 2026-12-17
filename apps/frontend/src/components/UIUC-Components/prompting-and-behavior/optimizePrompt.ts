@@ -90,7 +90,12 @@ export function checkOptimizeReady(
   const provider = (Object.keys(providers) as ProviderNames[]).find((key) =>
     providers[key]?.models?.some((m: AnySupportedModel) => m.id === modelId),
   )
-  if (!modelId || !provider) {
+  const model = provider
+    ? providers[provider]?.models?.find(
+        (m: AnySupportedModel) => m.id === modelId,
+      )
+    : undefined
+  if (!modelId || !provider || !model?.enabled) {
     return {
       ready: false,
       title: 'Model Unavailable',

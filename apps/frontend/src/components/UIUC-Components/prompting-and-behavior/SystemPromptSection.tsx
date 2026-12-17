@@ -111,7 +111,7 @@ export function SystemPromptSection({
         type: 'error',
       })
     } finally {
-      setIsOptimizing(false)
+      if (!controller.signal.aborted) setIsOptimizing(false)
     }
   }
 

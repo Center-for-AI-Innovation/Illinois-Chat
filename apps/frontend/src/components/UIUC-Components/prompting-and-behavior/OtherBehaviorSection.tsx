@@ -11,6 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/shadcn/ui/alert-dialog'
+import { cn } from '@/components/shadcn/lib/utils'
 import { Badge } from '@/components/shadcn/ui/badge'
 import { Button } from '@/components/shadcn/ui/button'
 import { Card, CardContent } from '@/components/shadcn/ui/card'
@@ -31,6 +32,7 @@ function Row({
   help,
   badge,
   checked,
+  disabled,
   onChange,
   onHover,
 }: {
@@ -39,12 +41,17 @@ function Row({
   help: string
   badge?: boolean
   checked: boolean
+  disabled?: boolean
   onChange: (on: boolean) => void
   onHover?: (on: boolean) => void
 }) {
   return (
     <div
-      className="flex items-center justify-between gap-4"
+      className={cn(
+        'flex items-center justify-between gap-4',
+        disabled && 'opacity-50',
+      )}
+      aria-disabled={disabled || undefined}
       onMouseEnter={() => onHover?.(true)}
       onMouseLeave={() => onHover?.(false)}
       onFocus={() => onHover?.(true)}
@@ -63,7 +70,12 @@ function Row({
           <TooltipContent className="max-w-xs text-wrap">{help}</TooltipContent>
         </Tooltip>
       </div>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+      <Switch
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onChange}
+      />
     </div>
   )
 }
@@ -92,6 +104,7 @@ export function OtherBehaviorSection({
           label="Document-Based References Only"
           help="The assistant answers only from your documents and says so when the answer is not in them."
           checked={settings.settings.documentsOnly}
+          disabled={settings.settings.systemPromptOnly}
           onChange={(on) => void settings.setDocumentsOnly(on)}
           onHover={(on) => onHighlight(on ? 'documents-only' : null)}
         />

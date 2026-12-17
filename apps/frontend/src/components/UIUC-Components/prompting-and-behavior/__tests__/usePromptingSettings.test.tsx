@@ -6,6 +6,10 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { createTestQueryClient } from '~/test-utils/renderWithProviders'
 import { type CourseMetadata } from '~/types/courseMetadata'
 import { showToast } from '~/utils/toastUtils'
+import {
+  DOCUMENT_FOCUS_PROMPT,
+  GUIDED_LEARNING_PROMPT,
+} from '~/utils/app/const'
 import { CORE_PROMPT } from '../promptModules'
 import { usePromptingSettings } from '../usePromptingSettings'
 
@@ -158,38 +162,70 @@ describe('usePromptingSettings overlapping saves', () => {
       await p2
     })
     // The second payload carries both blocks, so it cannot drop the first.
-    expect(saves[1]!.system_prompt).toContain('You are an AI tutor')
-    expect(saves[1]!.system_prompt).toContain(
-      'strictly adhere to the following rules',
-    )
+    expect(saves[1]!.system_prompt).toContain(GUIDED_LEARNING_PROMPT)
+    expect(saves[1]!.system_prompt).toContain(DOCUMENT_FOCUS_PROMPT)
     expect(result.current.settings).toMatchObject({
       guidedLearning: true,
       documentsOnly: true,
     })
   })
 
-  it('does not roll back a newer change when an earlier save fails', async () => {
+  const settle = async (
+    gates: Array<() => void>,
+    promises: Array<Promise<boolean>>,
+  ) => {
+    for (let i = 0; i < promises.length; i++) {
+      await waitFor(() => expect(gates.length).toBeGreaterThan(i))
+      await act(async () => {
+        gates[i]!()
+        await promises[i]
+      })
+    }
+  }
+
+  it('carries a failed module toggle into the next save, so prompt and flags agree', async () => {
     let n = 0
-    const { result, gates } = setup(() => ++n !== 1)
+    const { result, saves, gates } = setup(() => ++n !== 1)
     await waitFor(() => expect(result.current.metadata).toBeDefined())
-    let p1!: Promise<boolean>
-    let p2!: Promise<boolean>
+    let ps!: Array<Promise<boolean>>
     act(() => {
-      p1 = result.current.setGuidedLearning(true)
-      p2 = result.current.setSmartDocumentSearch(false)
+      ps = [
+        result.current.setGuidedLearning(true),
+        result.current.setDocumentsOnly(true),
+      ]
     })
-    await waitFor(() => expect(gates).toHaveLength(1))
-    await act(async () => {
-      gates[0]!()
-      await p1
+    await settle(gates, ps)
+    // The second request repeats the first one's fields with its own.
+    expect(saves[1]).toMatchObject({
+      guidedLearning: true,
+      documentsOnly: true,
     })
-    // Still showing the pending state while the second save is in flight.
-    expect(result.current.smartDocumentSearch).toBe(false)
-    await waitFor(() => expect(gates).toHaveLength(2))
-    await act(async () => {
-      gates[1]!()
-      await p2
+    expect(saves[1]!.system_prompt).toContain(GUIDED_LEARNING_PROMPT)
+    expect(saves[1]!.system_prompt).toContain(DOCUMENT_FOCUS_PROMPT)
+    await waitFor(() =>
+      expect(result.current.settings).toMatchObject({
+        guidedLearning: true,
+        documentsOnly: true,
+      }),
+    )
+  })
+
+  it('goes back to the last confirmed state when the last save fails', async () => {
+    let n = 0
+    const { result, gates } = setup(() => ++n !== 2)
+    await waitFor(() => expect(result.current.metadata).toBeDefined())
+    let ps!: Array<Promise<boolean>>
+    act(() => {
+      ps = [
+        result.current.setGuidedLearning(true),
+        result.current.setSmartDocumentSearch(false),
+      ]
     })
+    await settle(gates, ps)
+    await waitFor(() =>
+      expect(result.current.settings.guidedLearning).toBe(true),
+    )
+    expect(result.current.smartDocumentSearch).toBe(true)
     expect(showToast).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'error' }),
     )
