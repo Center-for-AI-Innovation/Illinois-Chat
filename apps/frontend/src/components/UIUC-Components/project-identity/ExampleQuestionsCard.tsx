@@ -39,6 +39,7 @@ export function ExampleQuestionsCard({
   return (
     <IdentitySettingCard
       title="Set example questions"
+      label={LABEL}
       description="Users will likely try these first to get a feel for your bot."
       isDirty={isDirty}
       isSaving={isSaving}

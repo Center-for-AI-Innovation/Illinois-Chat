@@ -44,6 +44,7 @@ export function TextSettingCard({
   return (
     <IdentitySettingCard
       title={title}
+      label={label}
       description={description}
       isDirty={isDirty}
       isSaving={isSaving}

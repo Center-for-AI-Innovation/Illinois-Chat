@@ -96,11 +96,11 @@ describe('ProjectIdentityContent', () => {
     mount()
     const ta = screen.getByLabelText('Set a greeting')
     await userEvent.type(ta, '!')
-    await userEvent.click(updateBtn('Set a greeting'))
+    await userEvent.click(updateBtn('Greeting'))
     expect(api.callSetCourseMetadata).toHaveBeenCalledWith('CS101', {
       course_intro_message: 'hello!',
     })
-    await waitFor(() => expect(updateBtn('Set a greeting')).toBeDisabled())
+    await waitFor(() => expect(updateBtn('Greeting')).toBeDisabled())
     expect(ta).toHaveValue('hello!')
   })
 
@@ -110,14 +110,12 @@ describe('ProjectIdentityContent', () => {
     await userEvent.click(screen.getByRole('button', { name: /Add question/ }))
     await userEvent.type(screen.getByLabelText('Example question 2'), 'Q2')
     expect(api.callSetCourseMetadata).not.toHaveBeenCalled()
-    await userEvent.click(updateBtn('Set example questions'))
+    await userEvent.click(updateBtn('Example Questions'))
     expect(api.callSetCourseMetadata).toHaveBeenCalledTimes(1)
     expect(api.callSetCourseMetadata).toHaveBeenCalledWith('CS101', {
       example_questions: ['Q1', 'Q2'],
     })
-    await waitFor(() =>
-      expect(updateBtn('Set example questions')).toBeDisabled(),
-    )
+    await waitFor(() => expect(updateBtn('Example Questions')).toBeDisabled())
   })
 
   it('tags: batched add + remove, one call with locked tags kept', async () => {
@@ -317,7 +315,7 @@ describe('ProjectIdentityContent', () => {
     mount()
     await userEvent.type(screen.getByLabelText('Set a greeting'), '!')
     await waitFor(() => expect(handlers.size).toBe(1))
-    await userEvent.click(updateBtn('Set a greeting'))
+    await userEvent.click(updateBtn('Greeting'))
     await waitFor(() => expect(handlers.size).toBe(0))
   })
 })

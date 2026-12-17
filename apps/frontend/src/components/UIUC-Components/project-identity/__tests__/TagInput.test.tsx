@@ -64,6 +64,19 @@ describe('TagInput states', () => {
     expect(onAdd).toHaveBeenCalledWith('brandnew')
   })
 
+  it('Enter while the new search is in flight (placeholder data) creates the typed tag', async () => {
+    search.mockReturnValue({ data: popular, isPlaceholderData: true })
+    const { input, onAdd } = renderInput()
+    await userEvent.type(input, 'brandnew{Enter}')
+    expect(onAdd).toHaveBeenCalledWith('brandnew')
+  })
+
+  it('ignores returned suggestions that do not match the typed prefix', async () => {
+    const { input, onAdd } = renderInput()
+    await userEvent.type(input, 'brandnew{Enter}')
+    expect(onAdd).toHaveBeenCalledWith('brandnew')
+  })
+
   it('no match: offers Create new tag last', async () => {
     search.mockReturnValue({ data: [] })
     const { input, onAdd } = renderInput()

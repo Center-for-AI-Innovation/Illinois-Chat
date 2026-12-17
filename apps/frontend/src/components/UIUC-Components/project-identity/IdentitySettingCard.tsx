@@ -12,6 +12,7 @@ import {
 
 export function IdentitySettingCard({
   title,
+  label = title,
   description,
   children,
   isDirty,
@@ -20,6 +21,8 @@ export function IdentitySettingCard({
   hideUpdate = false,
 }: {
   title: string
+  /** Short name for the Update button's accessible name. */
+  label?: string
   description: string
   children: ReactNode
   isDirty?: boolean
@@ -40,7 +43,7 @@ export function IdentitySettingCard({
             type="button"
             disabled={!isDirty || isSaving}
             onClick={onUpdate}
-            aria-label={`Update ${title}`}
+            aria-label={`Update ${label}`}
           >
             {isSaving ? 'Saving…' : 'Update'}
           </Button>

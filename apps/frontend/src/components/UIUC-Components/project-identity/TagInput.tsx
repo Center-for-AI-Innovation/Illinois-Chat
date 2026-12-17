@@ -62,15 +62,23 @@ export function TagInput({
   const trimmed = text.trim()
   const debounced = useDebounce(trimmed, 200)
 
-  const { data: rawSuggestions = [] } = useSearchTags(debounced, {
-    enabled: focused && !limitReached && !error,
-  })
+  const { data: rawSuggestions = [], isPlaceholderData } = useSearchTags(
+    debounced,
+    {
+      enabled: focused && !limitReached && !error,
+    },
+  )
 
   // Results lag the typed text (debounce + placeholderData keep the previous
   // list); only trust them once they belong to the current text.
-  const fresh = debounced === trimmed
+  const fresh = debounced === trimmed && !isPlaceholderData
   const options = useMemo<SuggestionOption[]>(() => {
-    const suggestions = fresh ? rawSuggestions : []
+    // The server searches by prefix, so anything else is leftover.
+    const suggestions = fresh
+      ? rawSuggestions.filter((s) =>
+          s.value.toLowerCase().startsWith(trimmed.toLowerCase()),
+        )
+      : []
     const has = (v: string) =>
       tags.some((t) => t.toLowerCase() === v.toLowerCase())
     const ranked = [...suggestions]
