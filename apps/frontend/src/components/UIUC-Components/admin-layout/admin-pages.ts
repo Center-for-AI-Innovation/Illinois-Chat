@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 
 import { AI_MODELS_SECTIONS } from '~/components/UIUC-Components/ai-models/ai-models.sections'
+import { PROMPTING_AND_BEHAVIOR_SECTIONS } from '~/components/UIUC-Components/prompting-and-behavior/prompting-and-behavior.sections'
 import { PROJECT_DATA_SECTIONS } from '~/components/UIUC-Components/project-data/project-data.sections'
 import { type AdminPage } from './admin-pages.types'
 
@@ -34,7 +35,12 @@ export const ADMIN_SETTINGS_PAGES: AdminPage[] = [
     path: 'ai-models',
     sections: AI_MODELS_SECTIONS,
   },
-  { title: 'Prompting and Behavior', icon: MessageSquareCode, path: 'prompt' },
+  {
+    title: 'Prompting and Behavior',
+    icon: MessageSquareCode,
+    path: 'prompting-and-behavior',
+    sections: PROMPTING_AND_BEHAVIOR_SECTIONS,
+  },
   { title: 'Tools', icon: Wrench, path: 'tools' },
   { title: 'Usage Analysis', icon: ChartColumnBig, path: 'analysis' },
   { title: 'API', icon: SquareTerminal, path: 'api' },
