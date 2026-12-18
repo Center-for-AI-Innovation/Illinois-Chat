@@ -104,8 +104,7 @@ export function useAccessListDraft({
             })),
         ].filter((r) => r.email)
       }
-      // Members: the owner and admins are listed as admins, not here.
-      const adminSet = new Set([...savedAdmins, ...finalAdmins])
+      const adminSet = new Set(finalAdmins)
       const list = Array.from(new Set([...savedMembers, ...added.members]))
       return list
         .filter(
