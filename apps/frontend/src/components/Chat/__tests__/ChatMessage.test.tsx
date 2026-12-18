@@ -374,7 +374,7 @@ describe('ChatMessage', () => {
     await user.click(screen.getByLabelText('Close file preview'))
   }, 20_000)
 
-  it('allows editing a user message and persists changes', async () => {
+  it('passes the edited user message to onEdit without saving it itself', async () => {
     const user = userEvent.setup()
     const onEdit = vi.fn()
 
@@ -423,14 +423,16 @@ describe('ChatMessage', () => {
     await user.keyboard('{Enter}')
 
     await waitFor(() => expect(onEdit).toHaveBeenCalled())
-    await waitFor(() =>
-      expect(messageMocks.saveConversationToServer).toHaveBeenCalled(),
-    )
-    await waitFor(() =>
-      expect(globalThis.fetch).toHaveBeenCalledWith(
-        '/api/UIUC-api/logConversation',
-        expect.objectContaining({ method: 'POST' }),
-      ),
+    expect(onEdit.mock.calls[0]?.[0]).toMatchObject({
+      id: 'u1',
+      content: 'Hello edited',
+    })
+    // Chat's handleSend persists the edit; saving here re-saved the old last
+    // message and could put it back after it was deleted (#223).
+    expect(messageMocks.saveConversationToServer).not.toHaveBeenCalled()
+    expect(globalThis.fetch).not.toHaveBeenCalledWith(
+      '/api/UIUC-api/logConversation',
+      expect.anything(),
     )
   })
 
@@ -547,8 +549,7 @@ describe('ChatMessage', () => {
     const edited = onEdit.mock.calls[0]?.[0]
     expect(Array.isArray(edited.content)).toBe(true)
     expect((edited.content as any[]).some((c) => c.type === 'file')).toBe(true)
-    expect(messageMocks.saveConversationToServer).toHaveBeenCalled()
-    expect(globalThis.fetch).toHaveBeenCalled()
+    expect(messageMocks.saveConversationToServer).not.toHaveBeenCalled()
   })
 
   it('shows a timer for streaming assistant messages', async () => {

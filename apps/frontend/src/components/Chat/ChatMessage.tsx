@@ -55,10 +55,6 @@ import { ImagePreview } from './ImagePreview'
 import MessageActions from './MessageActions'
 import ThinkTagDropdown, { extractThinkTagContent } from './ThinkTagDropdown'
 
-import {
-  saveConversationToServer,
-  createLogConversationPayload,
-} from '@/hooks/__internal__/conversation'
 import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc'
 import { montserrat_heading, montserrat_paragraph } from 'fonts'
@@ -745,46 +741,9 @@ export const ChatMessage = memo(
           editedContent = trimmedContent
         }
 
-        const editedMessage = { ...message, content: editedContent }
-        onEdit(editedMessage)
-
-        // Save to server
-        const updatedConversation = {
-          ...selectedConversation,
-          messages: selectedConversation.messages.map((msg) =>
-            msg.id === message.id ? editedMessage : msg,
-          ),
-        }
-        const latestMessage =
-          updatedConversation.messages?.[
-            updatedConversation.messages.length - 1
-          ] ?? null
-
-        saveConversationToServer(
-          updatedConversation,
-          courseName,
-          latestMessage,
-        ).catch((error: Error) => {
-          console.error('Error saving edited message to server:', error)
-        })
-
-        if (latestMessage) {
-          fetch('/api/UIUC-api/logConversation', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(
-              createLogConversationPayload(
-                courseName,
-                updatedConversation,
-                latestMessage,
-              ),
-            ),
-          }).catch((error) => {
-            console.error('Error logging conversation delta:', error)
-          })
-        }
+        // handleSend saves the edited message and removes every message
+        // after it, so nothing is persisted here (#223).
+        onEdit({ ...message, content: editedContent })
       }
       setIsEditing(false)
     }

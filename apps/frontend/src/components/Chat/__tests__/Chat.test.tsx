@@ -65,8 +65,15 @@ vi.mock('@/hooks/queries/useUpdateConversation', () => ({
   useUpdateConversation: () => ({ mutateAsync: vi.fn(async () => ({})) }),
 }))
 
+const deleteMessagesMock = vi.hoisted(() => ({
+  mutateAsync: vi.fn(async () => ({})),
+}))
+
 vi.mock('@/hooks/queries/useDeleteMessages', () => ({
-  useDeleteMessages: () => ({ mutate: vi.fn(async () => ({})) }),
+  useDeleteMessages: () => ({
+    mutate: vi.fn(async () => ({})),
+    mutateAsync: deleteMessagesMock.mutateAsync,
+  }),
 }))
 
 vi.mock('@/hooks/queries/useFetchEnabledDocGroups', () => ({
@@ -2158,6 +2165,116 @@ describe('Chat component', () => {
           expect.objectContaining({ field: 'loading', value: true }),
         ),
       )
+    })
+    // #223: editing a message must remove every message after it, not the
+    // first messages of the conversation, and must keep the edited message.
+    async function renderFourMessageChat(dispatch = vi.fn()) {
+      const handleUpdateConversation = vi.fn()
+      const conversation = makeConversation({
+        id: 'conv-1',
+        messages: [
+          makeMessage({ id: 'u0', role: 'user', content: 'q0', contexts: [] }),
+          makeMessage({ id: 'a0', role: 'assistant', content: 'r0' }),
+          makeMessage({ id: 'u1', role: 'user', content: 'q1', contexts: [] }),
+          makeMessage({ id: 'a1', role: 'assistant', content: 'r1' }),
+        ],
+        model: defaultModel,
+      })
+
+      const { Chat } = await import('../Chat')
+
+      renderWithProviders(
+        <Chat
+          stopConversationRef={{ current: false }}
+          courseMetadata={baseCourseMetadata}
+          courseName="CS101"
+          currentEmail="me@example.com"
+          documentExists={false}
+        />,
+        {
+          homeState: {
+            selectedConversation: conversation as any,
+            conversations: [conversation as any],
+            loading: false,
+            messageIsStreaming: false,
+            llmProviders: defaultLLMProviders,
+            apiKey: 'test-key',
+          },
+          homeContext: {
+            dispatch,
+            handleUpdateConversation,
+            handleFeedbackUpdate: vi.fn(),
+          },
+        },
+      )
+      return { handleUpdateConversation }
+    }
+
+    const deletedIds = () =>
+      (
+        deleteMessagesMock.mutateAsync.mock.calls[0] as any
+      )?.[0]?.deletedMessages.map((m: { id: string }) => m.id)
+
+    it('deletes every message after an edited earlier message', async () => {
+      const user = userEvent.setup()
+      setupStreamHandler()
+      const { handleUpdateConversation } = await renderFourMessageChat()
+
+      await user.click(screen.getByTestId('edit-btn-0'))
+
+      await waitFor(() =>
+        expect(deleteMessagesMock.mutateAsync).toHaveBeenCalledTimes(1),
+      )
+      expect(deletedIds()).toEqual(['a0', 'u1', 'a1'])
+      await waitFor(() => expect(handleUpdateConversation).toHaveBeenCalled())
+      const saved = handleUpdateConversation.mock.calls[0]?.[0]
+      expect(saved.messages.map((m: { id: string }) => m.id)).toEqual(['u0'])
+      expect(saved.messages[0].content).toBe('edited')
+    })
+
+    it('deletes only the reply when the last user message is edited', async () => {
+      const user = userEvent.setup()
+      setupStreamHandler()
+      const { handleUpdateConversation } = await renderFourMessageChat()
+
+      await user.click(screen.getByTestId('edit-btn-2'))
+
+      await waitFor(() =>
+        expect(deleteMessagesMock.mutateAsync).toHaveBeenCalledTimes(1),
+      )
+      expect(deletedIds()).toEqual(['a1'])
+      await waitFor(() => expect(handleUpdateConversation).toHaveBeenCalled())
+      const saved = handleUpdateConversation.mock.calls[0]?.[0]
+      expect(saved.messages.map((m: { id: string }) => m.id)).toEqual([
+        'u0',
+        'a0',
+        'u1',
+      ])
+    })
+
+    it('still sends the edit when deleting messages fails', async () => {
+      const user = userEvent.setup()
+      setupStreamHandler()
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      deleteMessagesMock.mutateAsync.mockRejectedValueOnce(new Error('403'))
+      const { handleUpdateConversation } = await renderFourMessageChat()
+
+      await user.click(screen.getByTestId('edit-btn-2'))
+
+      await waitFor(() => expect(handleUpdateConversation).toHaveBeenCalled())
+    })
+
+    it('keeps the user message when regenerating an assistant reply', async () => {
+      const user = userEvent.setup()
+      setupStreamHandler()
+      await renderFourMessageChat()
+
+      await user.click(screen.getByTestId('regen-btn-1'))
+
+      await waitFor(() =>
+        expect(deleteMessagesMock.mutateAsync).toHaveBeenCalledTimes(1),
+      )
+      expect(deletedIds()).toEqual(['a0', 'u1', 'a1'])
     })
   })
 

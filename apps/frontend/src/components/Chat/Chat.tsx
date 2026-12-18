@@ -448,18 +448,29 @@ export const Chat = memo(
             : message.content
 
           const updatedMessages = [...(selectedConversation.messages || [])]
-          const messagesToDelete = updatedMessages.slice(0, deleteCount)
-          for (let i = 0; i < deleteCount; i++) {
-            updatedMessages.pop()
-          }
+          // Remove the last deleteCount messages: the edited (or regenerated)
+          // message and everything after it. The re-sent message keeps its id
+          // and is saved again below, so only the messages after it are
+          // deleted on the server (#223).
+          const messagesToDelete = updatedMessages
+            .splice(-deleteCount, deleteCount)
+            .filter((m) => m.id !== message.id)
           updatedConversation = {
             ...selectedConversation,
             messages: [...updatedMessages, message],
           }
-          await deleteMessagesMutation.mutate({
-            convoId: selectedConversation.id,
-            deletedMessages: messagesToDelete,
-          })
+          if (messagesToDelete.length > 0) {
+            try {
+              await deleteMessagesMutation.mutateAsync({
+                convoId: selectedConversation.id,
+                deletedMessages: messagesToDelete,
+              })
+            } catch (error) {
+              // Messages that were never saved cannot be deleted; the send
+              // should still go ahead.
+              console.error('Error deleting messages after edit:', error)
+            }
+          }
         } else {
           // Clear edited message ID for non-edit sends
           editedMessageIdRef.current = undefined
@@ -1566,15 +1577,11 @@ export const Chat = memo(
             } as Message
           }
 
-          // Calculate how many messages to delete from the end of the conversation
+          // Calculate how many messages to delete from the end of the conversation.
+          // handleSend removes them, keeping the re-sent user message.
           const messagesToDeleteCount =
             selectedConversation.messages.length -
             (targetIndex + 1 - deleteCount)
-
-          // Get the messages that will be deleted
-          const messagesToDelete = selectedConversation.messages.slice(
-            targetIndex + 1 - deleteCount,
-          )
 
           // Create a modified conversation for query rewriting that doesn't include the messages being regenerated
           const modifiedConversation = {
@@ -1626,14 +1633,6 @@ export const Chat = memo(
             enabledDocumentGroups,
             llmProviders,
           )
-
-          // Ensure the messages are deleted from the database
-          if (messagesToDelete.length > 0) {
-            await deleteMessagesMutation.mutate({
-              convoId: selectedConversation.id,
-              deletedMessages: messagesToDelete,
-            })
-          }
         } catch (error) {
           console.error('Error in handleRegenerate:', error)
           errorToast({
@@ -1653,7 +1652,6 @@ export const Chat = memo(
         enabledDocumentGroups,
         selectedModel,
         homeDispatch,
-        deleteMessagesMutation,
         apiKey,
         courseMetadata,
       ],
