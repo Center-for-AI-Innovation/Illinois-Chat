@@ -1,8 +1,14 @@
+import {
+  createTextStreamResponse,
+  toTextStream,
+  type ModelMessage,
+  generateText,
+  streamText,
+} from 'ai'
 import type { Conversation } from '~/types/chat'
 import type { BedrockProvider } from '~/utils/modelProviders/LLMProvider'
 import { createAmazonBedrock } from '@ai-sdk/amazon-bedrock'
 import { decryptKeyIfNeeded } from '~/utils/crypto'
-import { type CoreMessage, generateText, streamText } from 'ai'
 import { NextResponse } from 'next/server'
 import { getLogger } from '~/utils/server/log'
 import { logStreamFailure } from '~/utils/server/streamErrors'
@@ -30,16 +36,14 @@ export async function runBedrockChat(
     }
 
     const bedrock = createAmazonBedrock({
-      bedrockOptions: {
-        region: bedrockProvider.region,
-        credentials: {
-          accessKeyId: await decryptKeyIfNeeded(bedrockProvider.accessKeyId),
-          secretAccessKey: await decryptKeyIfNeeded(
-            bedrockProvider.secretAccessKey,
-          ),
-          sessionToken: undefined,
-        },
-      },
+      // An empty apiKey keeps the SDK from using AWS_BEARER_TOKEN_BEDROCK from
+      // the server's environment in place of this project's credentials.
+      apiKey: '',
+      region: bedrockProvider.region,
+      accessKeyId: await decryptKeyIfNeeded(bedrockProvider.accessKeyId),
+      secretAccessKey: await decryptKeyIfNeeded(
+        bedrockProvider.secretAccessKey,
+      ),
     })
 
     if (conversation.messages.length === 0) {
@@ -47,9 +51,10 @@ export async function runBedrockChat(
     }
     const commonParams = {
       model: bedrock(conversation.model.id),
+      allowSystemInMessages: true,
       messages: convertConversationToBedrockFormat(conversation),
       temperature: conversation.temperature,
-      maxTokens: 4096,
+      maxOutputTokens: 4096,
       type: 'text-delta' as const,
       tools: {},
       toolChoice: undefined,
@@ -61,7 +66,7 @@ export async function runBedrockChat(
         messages: commonParams.messages.map((msg) => ({
           role: msg.role === 'tool' ? 'tool' : msg.role,
           content: msg.content,
-        })) as CoreMessage[],
+        })) as ModelMessage[],
         // streamText does not throw when the provider fails: the error comes
         // as a part of the stream, and the reply is an empty 200. onError is
         // the one place that sees it.
@@ -72,9 +77,15 @@ export async function runBedrockChat(
             error,
           ),
       })
-      return logStreamFailure(result.toTextStreamResponse(), log, {
-        model: conversation.model.id,
-      })
+      return logStreamFailure(
+        createTextStreamResponse({
+          stream: toTextStream({ stream: result.stream }),
+        }),
+        log,
+        {
+          model: conversation.model.id,
+        },
+      )
     } else {
       const result = await generateText(commonParams)
       const choices = [{ message: { content: result.text } }]
@@ -96,7 +107,7 @@ export async function runBedrockChat(
 
 function convertConversationToBedrockFormat(
   conversation: Conversation,
-): CoreMessage[] {
+): ModelMessage[] {
   const messages = []
   const systemMessage = conversation.messages.findLast(
     (msg) => msg.latestSystemMessage !== undefined,
@@ -130,5 +141,5 @@ function convertConversationToBedrockFormat(
       content: content,
     })
   })
-  return messages as CoreMessage[]
+  return messages as ModelMessage[]
 }

@@ -42,6 +42,16 @@ export enum OllamaModelIDs {
   LLAMA31_70B_INSTRUCT_FP16 = 'llama3.1:70b-instruct-fp16',
 }
 
+// Models that reason when Ollama is sent reasoning_effort (its think flag).
+export const OllamaReasoningModels: ReadonlySet<string> = new Set([
+  OllamaModelIDs.GPT_OSS_120B,
+  OllamaModelIDs.GPT_OSS_20B,
+  OllamaModelIDs.DEEPSEEK_R1_70B,
+  OllamaModelIDs.DEEPSEEK_R1_32B,
+  OllamaModelIDs.DEEPSEEK_R1_14b_qwen_fp16,
+  OllamaModelIDs.QWEN3_32B,
+])
+
 export const OllamaModels: Record<OllamaModelIDs, OllamaModel> = {
   [OllamaModelIDs.LLAMA32_1b_fp16]: {
     id: OllamaModelIDs.LLAMA32_1b_fp16,

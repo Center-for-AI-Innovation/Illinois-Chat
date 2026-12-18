@@ -28,7 +28,7 @@ const provider: any = { apiKey: 'k', baseUrl: 'https://llm.example.edu/v1' }
 // The parts that streamText gives, then an optional throw from the read.
 function fullStreamOf(parts: unknown[], failure?: unknown) {
   hoisted.streamText.mockResolvedValueOnce({
-    fullStream: (async function* () {
+    stream: (async function* () {
       for (const part of parts) yield part
       if (failure !== undefined) throw failure
     })(),
@@ -44,7 +44,7 @@ describe('runOpenAICompatibleChat, a reply that fails after it started', () => {
   it('writes one ERROR line when the provider sends an error part', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     fullStreamOf([
-      { type: 'text-delta', textDelta: 'Hel' },
+      { type: 'text-delta', text: 'Hel' },
       { type: 'error', error: new Error('429 rate limited') },
     ])
     const response = await runOpenAICompatibleChat(conversation, provider, true)
@@ -59,7 +59,7 @@ describe('runOpenAICompatibleChat, a reply that fails after it started', () => {
   it('writes one ERROR line when the read of the stream throws', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     fullStreamOf(
-      [{ type: 'text-delta', textDelta: 'Hel' }],
+      [{ type: 'text-delta', text: 'Hel' }],
       new TypeError('terminated'),
     )
     const response = await runOpenAICompatibleChat(conversation, provider, true)
@@ -73,8 +73,8 @@ describe('runOpenAICompatibleChat, a reply that fails after it started', () => {
   it('writes nothing for a reply that ends well, and passes the text on', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     fullStreamOf([
-      { type: 'text-delta', textDelta: 'Hel' },
-      { type: 'text-delta', textDelta: 'lo' },
+      { type: 'text-delta', text: 'Hel' },
+      { type: 'text-delta', text: 'lo' },
     ])
     const response = await runOpenAICompatibleChat(conversation, provider, true)
     await expect(response.text()).resolves.toBe('Hello')

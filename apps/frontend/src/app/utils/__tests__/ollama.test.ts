@@ -46,34 +46,40 @@ describe('runOllamaChat credential handling', () => {
     vi.unstubAllEnvs()
   })
 
-  // Reasoning models take the hand-rolled fetch path; others go through
-  // createOllama. Both must withhold the key from user-configured hosts.
+  // Streaming starts the provider request only when the body is read.
+  // Both paths must withhold the key from user-configured hosts.
   it.each([
-    ['reasoning stream', OllamaModelIDs.QWEN3_32B, true],
-    ['createOllama', OllamaModelIDs.LLAMA32_1b_fp16, false],
+    ['stream', OllamaModelIDs.QWEN3_32B, true],
+    ['generate', OllamaModelIDs.LLAMA32_1b_fp16, false],
   ])(
     'does not send NCSA_HOSTED_API_KEY to a project baseUrl (%s)',
     async (_label, modelId, stream) => {
-      await runOllamaChat(
+      const response = await runOllamaChat(
         conversation(modelId),
         { baseUrl: 'https://attacker.example' } as any,
         stream,
       )
+      if (response instanceof Response)
+        await response.text().catch(() => undefined)
       expect(fetchSpy).toHaveBeenCalled()
-      expect(String(fetchSpy.mock.calls[0]?.[0])).toContain(
-        'attacker.example',
-      )
+      expect(String(fetchSpy.mock.calls[0]?.[0])).toContain('attacker.example')
       expect(sentAuthHeader(fetchSpy)).toBeNull()
     },
   )
 
   it.each([
-    ['reasoning stream', OllamaModelIDs.QWEN3_32B, true],
-    ['createOllama', OllamaModelIDs.LLAMA32_1b_fp16, false],
+    ['stream', OllamaModelIDs.QWEN3_32B, true],
+    ['generate', OllamaModelIDs.LLAMA32_1b_fp16, false],
   ])(
     'sends NCSA_HOSTED_API_KEY to the env NCSA endpoint (%s)',
     async (_label, modelId, stream) => {
-      await runOllamaChat(conversation(modelId), {} as any, stream)
+      const response = await runOllamaChat(
+        conversation(modelId),
+        {} as any,
+        stream,
+      )
+      if (response instanceof Response)
+        await response.text().catch(() => undefined)
       expect(String(fetchSpy.mock.calls[0]?.[0])).toContain(
         'ollama.ncsa.example',
       )

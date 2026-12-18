@@ -1,36 +1,13 @@
-import {
-  createParser,
-  type ParsedEvent,
-  type ReconnectInterval,
-} from 'eventsource-parser'
-import { type CoreMessage } from 'ai'
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
+import { type ModelMessage, generateText, streamText } from 'ai'
 import { type Conversation } from '~/types/chat'
+import { toThinkingTextResponse } from '~/utils/aiStream'
 import { getLogger } from '~/utils/server/log'
-import { isClosedStreamError } from '~/utils/server/streamErrors'
+import { logStreamFailure } from '~/utils/server/streamErrors'
 
 const log = getLogger('llm.vllm')
 
 export const dynamic = 'force-dynamic'
-
-interface VLLMChatMessage {
-  reasoning?: string | null
-  content?: string | null
-}
-
-interface VLLMChatCompletionResponse {
-  choices?: Array<{
-    message?: VLLMChatMessage
-  }>
-}
-
-interface VLLMChatCompletionChunk {
-  choices?: Array<{
-    delta?: {
-      reasoning?: string
-      content?: string
-    }
-  }>
-}
 
 function buildVLLMResponseContent({
   content,
@@ -51,125 +28,6 @@ function buildVLLMResponseContent({
   return content.trimStart()
 }
 
-function normalizeVLLMStreamResponse(response: Response): Response {
-  if (!response.body) {
-    return response
-  }
-
-  const reader = response.body.getReader()
-  const decoder = new TextDecoder()
-  const encoder = new TextEncoder()
-
-  const normalizedStream = new ReadableStream({
-    async start(controller) {
-      let isThinkingOpen = false
-      let hasStartedContent = false
-      // Set when [DONE] has closed the reply.
-      let isClosed = false
-
-      const emit = (text: string) => {
-        if (text.length > 0) {
-          controller.enqueue(encoder.encode(text))
-        }
-      }
-
-      const onParse = (event: ParsedEvent | ReconnectInterval) => {
-        if (event.type !== 'event') {
-          return
-        }
-
-        const data = event.data
-        if (data.trim() === '[DONE]') {
-          if (isThinkingOpen) {
-            emit('</think>\n\n')
-            isThinkingOpen = false
-          }
-          controller.close()
-          isClosed = true
-          return
-        }
-
-        try {
-          const json = JSON.parse(data) as VLLMChatCompletionChunk
-          const choice = json.choices?.[0]
-          const delta = choice?.delta
-
-          if (!delta) {
-            return
-          }
-
-          const reasoningText = delta.reasoning ?? ''
-          const contentText = delta.content ?? ''
-
-          let output = ''
-
-          if (reasoningText) {
-            if (!isThinkingOpen) {
-              output += '<think>'
-              isThinkingOpen = true
-            }
-            output += reasoningText
-          }
-
-          if (contentText) {
-            const normalizedContentText = hasStartedContent
-              ? contentText
-              : contentText.trimStart()
-            if (isThinkingOpen && !hasStartedContent) {
-              output += '</think>\n\n'
-              isThinkingOpen = false
-            }
-            hasStartedContent = true
-            output += normalizedContentText
-          }
-
-          emit(output)
-        } catch (error) {
-          // The reply has started, so no caller can catch this any more. A
-          // reader that went away is not a failure, and it would be one line
-          // for every token that is left.
-          if (!isClosedStreamError(error)) {
-            log.error('LLM stream failed', undefined, error)
-          }
-          controller.error(error)
-        }
-      }
-
-      const parser = createParser(onParse)
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read()
-
-          if (done) {
-            // [DONE] has closed the reply already; a second close would throw.
-            if (isClosed) return
-            if (isThinkingOpen) {
-              emit('</think>\n\n')
-            }
-            controller.close()
-            return
-          }
-
-          const decodedChunk = decoder.decode(value, { stream: true })
-          parser.feed(decodedChunk)
-        }
-      } catch (error) {
-        if (!isClosedStreamError(error)) {
-          log.error('LLM stream failed', undefined, error)
-        }
-        controller.error(error)
-      }
-    },
-  })
-
-  return new Response(normalizedStream, {
-    status: response.status,
-    statusText: response.statusText,
-    headers: response.headers,
-  })
-}
-
 export async function runVLLM(conversation: Conversation, stream: boolean) {
   try {
     if (!conversation) {
@@ -184,57 +42,58 @@ export async function runVLLM(conversation: Conversation, stream: boolean) {
     const baseUrl = process.env.NCSA_HOSTED_VLM_BASE_URL
     const apiKey = process.env.NCSA_HOSTED_API_KEY || ''
 
-    const requestBody = {
-      model: modelId,
+    if (!baseUrl) {
+      throw new Error('VLLM server URL is not configured')
+    }
+
+    const provider = createOpenAICompatible({
+      name: 'vllm',
+      baseURL: baseUrl,
+      headers: { Authorization: `Bearer ${apiKey}` },
+    })
+    const commonParams = {
+      model: provider(modelId),
+      allowSystemInMessages: true,
       messages: convertConversationToVercelAISDKv3(conversation),
       temperature: conversation.temperature,
-      max_tokens: 8192,
-      top_p: 0.8,
-      repetition_penalty: 1.05,
-      stream,
+      maxOutputTokens: 8192,
+      topP: 0.8,
+      providerOptions: { vllm: { repetition_penalty: 1.05 } },
     }
 
     try {
-      const response = await fetch(`${baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify(requestBody),
-      })
-
-      if (!response.ok) {
-        const errorText = await response.text()
-        throw new Error(`VLLM API error ${response.status}: ${errorText}`)
-      }
-
       if (stream) {
-        return normalizeVLLMStreamResponse(response)
+        const result = streamText({
+          ...commonParams,
+          // streamText does not throw when the provider fails: the error comes
+          // as a part of the stream, and the reply is an empty 200. onError is
+          // the one place that sees it.
+          onError: ({ error }) =>
+            log.error('LLM stream failed', { model: modelId }, error),
+        })
+        return logStreamFailure(
+          toThinkingTextResponse(result, {
+            reasoningSeparator: '\n\n',
+            trimStart: true,
+          }),
+          log,
+          { model: modelId },
+        )
       }
 
-      const data = (await response.json()) as VLLMChatCompletionResponse
-      const message = data.choices?.[0]?.message
-      const content = message?.content ?? ''
-      const reasoning = message?.reasoning
-
-      return new Response(
-        JSON.stringify({
-          choices: [
-            {
-              message: {
-                content: buildVLLMResponseContent({
-                  content,
-                  reasoning,
-                }),
-              },
+      const result = await generateText(commonParams)
+      return Response.json({
+        choices: [
+          {
+            message: {
+              content: buildVLLMResponseContent({
+                content: result.text,
+                reasoning: result.finalStep.reasoningText,
+              }),
             },
-          ],
-        }),
-        {
-          headers: { 'Content-Type': 'application/json' },
-        },
-      )
+          },
+        ],
+      })
     } catch (error) {
       log.warn('VLLM API error', {
         provider: 'NCSAHostedVLM',
@@ -281,8 +140,8 @@ export async function runVLLM(conversation: Conversation, stream: boolean) {
 
 function convertConversationToVercelAISDKv3(
   conversation: Conversation,
-): CoreMessage[] {
-  const coreMessages: CoreMessage[] = []
+): ModelMessage[] {
+  const coreMessages: ModelMessage[] = []
 
   const systemMessage = conversation.messages.findLast(
     (msg) => msg.latestSystemMessage !== undefined,
@@ -318,4 +177,4 @@ function convertConversationToVercelAISDKv3(
   return coreMessages
 }
 
-export { buildVLLMResponseContent, normalizeVLLMStreamResponse }
+export { buildVLLMResponseContent }
