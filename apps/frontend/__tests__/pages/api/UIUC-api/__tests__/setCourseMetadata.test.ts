@@ -137,6 +137,22 @@ describe('UIUC-api course metadata setters', () => {
     )
   })
 
+  it('setCourseMetadata defaults a missing admin list to empty, not to super admins', async () => {
+    const res = createMockRes()
+    await setCourseMetadataHandler(
+      createMockReq({
+        method: 'POST',
+        query: { course_name: 'CS101', course_owner: 'owner@example.com' },
+      }) as any,
+      res as any,
+    )
+    expect(res.status).toHaveBeenCalledWith(200)
+    expect(hoisted.writeCourseMetadata).toHaveBeenCalledWith(
+      'CS101',
+      expect.objectContaining({ course_admins: [] }),
+    )
+  })
+
   it('setCourseMetadata returns 500 when the metadata store fails', async () => {
     hoisted.writeCourseMetadata.mockRejectedValueOnce(new Error('boom'))
 
