@@ -50,7 +50,10 @@ interface Props {
   /** email → Keycloak display name, when known. */
   names: ReadonlyMap<string, string>
   changeCount: number
+  /** This list is being saved. */
   saving: boolean
+  /** Update must wait: this list is saving, or a save would clash. */
+  busy: boolean
   saveFailed: boolean
   /** Row to flash because the person was typed again. */
   highlight?: string
@@ -72,6 +75,7 @@ export function PeopleListCard({
   names,
   changeCount,
   saving,
+  busy,
   saveFailed,
   highlight,
   onAdd,
@@ -103,6 +107,8 @@ export function PeopleListCard({
   }
 
   const label = kind === 'admins' ? 'admin' : 'member'
+  // Edits during a save would be wiped by the reset that follows it.
+  const locked = unavailable || saving
 
   return (
     <Card>
@@ -123,7 +129,7 @@ export function PeopleListCard({
               placeholder="Add people by email"
               aria-label={`Add ${label}s by email`}
               aria-invalid={errors.length > 0 || undefined}
-              disabled={unavailable}
+              disabled={locked}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -136,7 +142,7 @@ export function PeopleListCard({
           <Button
             type="button"
             variant="secondary"
-            disabled={unavailable || !text.trim()}
+            disabled={locked || !text.trim()}
             onClick={submit}
           >
             Add
@@ -160,6 +166,7 @@ export function PeopleListCard({
                   <Button
                     type="button"
                     size="sm"
+                    disabled={locked}
                     onClick={() => {
                       onPromote(email)
                       setPromptFor((p) => p.filter((e) => e !== email))
@@ -238,6 +245,7 @@ export function PeopleListCard({
                       variant="ghost"
                       size="sm"
                       aria-label={`Undo remove ${r.email}`}
+                      disabled={locked}
                       onClick={() => onUndo(r.email)}
                     >
                       <Undo2 /> Undo
@@ -248,6 +256,7 @@ export function PeopleListCard({
                       variant="ghost"
                       size="icon"
                       aria-label={`Remove ${r.email}`}
+                      disabled={locked}
                       onClick={() => onRemove(r.email)}
                     >
                       <X />
@@ -268,6 +277,7 @@ export function PeopleListCard({
                 variant="outline"
                 size="sm"
                 className="mt-2"
+                disabled={busy}
                 onClick={onUpdate}
               >
                 Try again
@@ -284,7 +294,7 @@ export function PeopleListCard({
         </span>
         <Button
           type="button"
-          disabled={changeCount === 0 || saving}
+          disabled={changeCount === 0 || busy}
           onClick={onUpdate}
         >
           {saving ? 'Updating…' : 'Update'}

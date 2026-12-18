@@ -28,10 +28,14 @@ interface Options {
 }
 
 const toSet = (xs: Iterable<string>) => new Set(Array.from(xs, norm))
+const uniq = (xs: readonly string[]) => Array.from(new Set(xs))
+const sameSet = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((x) => b.includes(x))
 
 /**
  * Pending adds and removes for the Members and Admins lists. Nothing is saved
- * here: `payload` is what Update sends, with only the fields that changed.
+ * here: `payloadFor(kind)` is what that card's Update sends, with only the
+ * fields that changed; `payload` holds every pending change.
  */
 export function useAccessListDraft({
   owner,
@@ -230,10 +234,13 @@ export function useAccessListDraft({
     setRemoved((r) => ({ ...r, [kind]: r[kind].filter((x) => x !== e) }))
   }, [])
 
-  const reset = useCallback(() => {
-    setAdded({ members: [], admins: [] })
-    setRemoved({ members: [], admins: [] })
-    setPromoted([])
+  /** Clears one list's pending changes, or all of them. */
+  const reset = useCallback((kind?: ListKind) => {
+    const clear = (r: Record<ListKind, string[]>) =>
+      kind ? { ...r, [kind]: [] } : { members: [], admins: [] }
+    setAdded(clear)
+    setRemoved(clear)
+    if (kind !== 'members') setPromoted([])
   }, [])
 
   const changeCount = useCallback(
@@ -251,14 +258,42 @@ export function useAccessListDraft({
   /** Only the fields that changed. Empty when nothing is pending. */
   const payload = useMemo((): ListsPayload => {
     const out: ListsPayload = {}
-    const sameSet = (a: readonly string[], b: readonly string[]) =>
-      a.length === b.length && a.every((x) => b.includes(x))
-    if (!sameSet(finalMembers, Array.from(new Set(savedMembers))))
+    if (!sameSet(finalMembers, uniq(savedMembers)))
       out.approved_emails_list = finalMembers
-    if (!sameSet(finalAdmins, Array.from(new Set(savedAdmins))))
+    if (!sameSet(finalAdmins, uniq(savedAdmins)))
       out.course_admins = finalAdmins
     return out
   }, [finalAdmins, finalMembers, savedAdmins, savedMembers])
+
+  /** What one card's Update sends: that list's changes only. */
+  const payloadFor = useCallback(
+    (kind: ListKind): ListsPayload => {
+      const stored = uniq(savedMembers)
+      if (kind === 'members') {
+        const drop = toSet(removed.members)
+        const next = uniq(
+          [...savedMembers, ...added.members].filter((e) => !drop.has(e)),
+        )
+        return sameSet(next, stored) ? {} : { approved_emails_list: next }
+      }
+      const out: ListsPayload = {}
+      if (!sameSet(finalAdmins, uniq(savedAdmins)))
+        out.course_admins = finalAdmins
+      // Promoted people leave Members with the admin save.
+      const drop = toSet(promoted)
+      const next = stored.filter((e) => !drop.has(e))
+      if (!sameSet(next, stored)) out.approved_emails_list = next
+      return out
+    },
+    [
+      added.members,
+      removed.members,
+      promoted,
+      finalAdmins,
+      savedAdmins,
+      savedMembers,
+    ],
+  )
 
   const isDirty = Object.keys(payload).length > 0
 
@@ -271,6 +306,7 @@ export function useAccessListDraft({
     reset,
     changeCount,
     payload,
+    payloadFor,
     isDirty,
     finalAdmins,
   }

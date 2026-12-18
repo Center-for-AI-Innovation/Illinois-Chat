@@ -71,7 +71,7 @@ export function AccessAndSharingPage({ courseName }: { courseName: string }) {
   })
   const guard = useUnsavedChangesGuard(draft.isDirty)
 
-  const [saving, setSaving] = useState(false)
+  const [saving, setSaving] = useState<ListKind | null>(null)
   const [failedFrom, setFailedFrom] = useState<ListKind | null>(null)
   const [highlight, setHighlight] = useState<
     { kind: ListKind; email: string } | undefined
@@ -96,17 +96,17 @@ export function AccessAndSharingPage({ courseName }: { courseName: string }) {
 
   const save = async (from: ListKind) => {
     setConfirmSelfRemoval(null)
-    setSaving(true)
+    setSaving(from)
     setFailedFrom(null)
     const ok = await saveCourseFields({
       courseName,
-      fields: draft.payload,
+      fields: draft.payloadFor(from),
       refetch,
       queryClient,
     })
-    setSaving(false)
+    setSaving(null)
     if (ok) {
-      draft.reset()
+      draft.reset(from)
       showSuccessToast('Access lists updated', 'Saved')
     } else {
       setFailedFrom(from)
@@ -116,6 +116,7 @@ export function AccessAndSharingPage({ courseName }: { courseName: string }) {
 
   const update = (from: ListKind) => {
     const removesMe =
+      from === 'admins' &&
       !!myEmail &&
       myEmail !== metadata?.course_owner?.toLowerCase() &&
       (metadata?.course_admins ?? []).some(
@@ -129,12 +130,16 @@ export function AccessAndSharingPage({ courseName }: { courseName: string }) {
   const level = metadata ? accessLevelOf(metadata) : 'private'
   const failedLoad = metadataQuery.isError && !loaded
 
+  // Only an admin save with a promotion also writes Members.
+  const promoting = !!draft.payloadFor('admins').approved_emails_list
+
   const peopleProps = (kind: ListKind) => ({
     kind,
     names,
     rows: draft.rows(kind),
     changeCount: draft.changeCount(kind),
-    saving,
+    saving: saving === kind,
+    busy: saving === kind || (saving !== null && promoting),
     saveFailed: failedFrom === kind,
     highlight: highlight?.email,
     unavailable: !loaded,

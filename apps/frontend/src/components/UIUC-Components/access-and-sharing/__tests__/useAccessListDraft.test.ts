@@ -201,4 +201,34 @@ describe('useAccessListDraft', () => {
     act(() => result.current.reset())
     expect(result.current.isDirty).toBe(false)
   })
+
+  it('payloadFor sends one list, and a promotion with the admin save', () => {
+    const { result } = setup()
+    act(() => {
+      result.current.add('members', 'n@illinois.edu')
+      result.current.promote('m1@illinois.edu')
+    })
+    expect(result.current.payloadFor('members')).toEqual({
+      approved_emails_list: [
+        'm1@illinois.edu',
+        'm2@gmail.com',
+        'n@illinois.edu',
+      ],
+    })
+    expect(result.current.payloadFor('admins')).toEqual({
+      course_admins: ['a1@illinois.edu', 'sa@illinois.edu', 'm1@illinois.edu'],
+      approved_emails_list: ['m2@gmail.com'],
+    })
+  })
+
+  it('reset(kind) keeps the other list pending', () => {
+    const { result } = setup()
+    act(() => {
+      result.current.add('members', 'n@illinois.edu')
+      result.current.remove('admins', 'a1@illinois.edu')
+    })
+    act(() => result.current.reset('admins'))
+    expect(result.current.changeCount('admins')).toBe(0)
+    expect(result.current.changeCount('members')).toBe(1)
+  })
 })

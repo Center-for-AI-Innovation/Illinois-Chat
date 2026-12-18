@@ -32,7 +32,7 @@ function AdminShell({
   }, [])
 
   return (
-    <div className="bg-background flex h-(--viewport-height) flex-col pt-(--navbar-height)">
+    <div className="bg-background flex h-(--viewport-height) flex-col )">
       <a
         href={`#${ADMIN_CONTENT_ID}`}
         className="skip-nav-link"

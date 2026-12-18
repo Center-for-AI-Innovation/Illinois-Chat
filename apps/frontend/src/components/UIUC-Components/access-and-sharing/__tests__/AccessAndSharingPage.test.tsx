@@ -126,6 +126,83 @@ describe('AccessAndSharingPage', () => {
     await waitFor(() => expect(state.refetch).toHaveBeenCalled())
   })
 
+  it('saves only the list whose Update was clicked', async () => {
+    renderPage()
+    const members = within(card('Members'))
+    const admins = within(card('Administrators'))
+    await userEvent.type(
+      members.getByLabelText('Add members by email'),
+      'new@illinois.edu{Enter}',
+    )
+    await userEvent.type(
+      admins.getByLabelText('Add admins by email'),
+      'boss@illinois.edu{Enter}',
+    )
+    await userEvent.click(admins.getByRole('button', { name: 'Update' }))
+    await waitFor(() => expect(state.call).toHaveBeenCalled())
+    expect(state.call.mock.calls[0]![1]).toEqual({
+      course_admins: [
+        'a1@illinois.edu',
+        'sa@illinois.edu',
+        'boss@illinois.edu',
+      ],
+    })
+    await waitFor(() =>
+      expect(admins.queryByText('1 unsaved change')).not.toBeInTheDocument(),
+    )
+    expect(members.getByText('1 unsaved change')).toBeInTheDocument()
+  })
+
+  it('does not save hidden member changes under logged-in access', async () => {
+    const view = renderPage()
+    await userEvent.type(
+      within(card('Members')).getByLabelText('Add members by email'),
+      'new@illinois.edu{Enter}',
+    )
+    state.metadata = { ...state.metadata, allow_logged_in_users: true }
+    view.rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <AccessAndSharingPage courseName="CS101" />
+      </QueryClientProvider>,
+    )
+    const admins = within(card('Administrators'))
+    await userEvent.type(
+      admins.getByLabelText('Add admins by email'),
+      'boss@illinois.edu{Enter}',
+    )
+    await userEvent.click(admins.getByRole('button', { name: 'Update' }))
+    await waitFor(() => expect(state.call).toHaveBeenCalled())
+    expect(state.call.mock.calls[0]![1]).toEqual({
+      course_admins: [
+        'a1@illinois.edu',
+        'sa@illinois.edu',
+        'boss@illinois.edu',
+      ],
+    })
+  })
+
+  it('locks only the list being saved', async () => {
+    let finish!: (ok: boolean) => void
+    state.call.mockReturnValue(new Promise((r) => (finish = r)))
+    renderPage()
+    const members = within(card('Members'))
+    const admins = within(card('Administrators'))
+    await userEvent.type(
+      members.getByLabelText('Add members by email'),
+      'new@illinois.edu{Enter}',
+    )
+    await userEvent.click(members.getByRole('button', { name: 'Update' }))
+    expect(members.getByLabelText('Add members by email')).toBeDisabled()
+    expect(
+      members.getByRole('button', { name: 'Remove m1@illinois.edu' }),
+    ).toBeDisabled()
+    expect(admins.getByLabelText('Add admins by email')).toBeEnabled()
+    finish(true)
+    await waitFor(() =>
+      expect(members.getByLabelText('Add members by email')).toBeEnabled(),
+    )
+  })
+
   it('keeps the input and shows the reason for an invalid email', async () => {
     renderPage()
     const members = within(card('Members'))
