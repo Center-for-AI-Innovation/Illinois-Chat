@@ -133,6 +133,7 @@ nav:
       - self-hosting/index.md
       - Configuration reference: self-hosting/configuration.md
       - Services, ports & architecture: self-hosting/architecture.md
+      - Super admins: self-hosting/super-admins.md
       - Tools Platform (Sim AI): self-hosting/sim.md
       - External connections (operators): self-hosting/external-connections.md
       - External connections config reference: self-hosting/external-connections-config.md

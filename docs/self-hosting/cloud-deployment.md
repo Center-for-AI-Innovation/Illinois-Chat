@@ -46,7 +46,7 @@ The rule: credentials and tokens are **secrets**; everything else is a **variabl
 | `NEXT_PUBLIC_KEYCLOAK_URL` (`PROD_NEXT_PUBLIC_KEYCLOAK_URL` for releases), `NEXT_PUBLIC_KEYCLOAK_REALM`, `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID` | frontend image |
 | `NEXT_PUBLIC_POSTHOG_HOST` (`PROD_NEXT_PUBLIC_POSTHOG_HOST` for releases) | frontend image |
 | `NEXT_PUBLIC_USE_ILLINOIS_CHAT_CONFIG` (default `True`), `NEXT_PUBLIC_ILLINOIS_CHAT_BANNER_CONTENT` | frontend image |
-| `NEXT_PUBLIC_SUPER_ADMIN_EMAILS` | frontend image |
+| `NEXT_PUBLIC_SUPER_ADMIN_EMAILS` (see [Super admins](super-admins.md)) | frontend image |
 
 ### IAM permissions
 
