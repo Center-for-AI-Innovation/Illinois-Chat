@@ -4,11 +4,13 @@ import {
   FileSpreadsheet,
   House,
   MessageSquareCode,
+  PaintbrushVertical,
   SquareTerminal,
   Wrench,
 } from 'lucide-react'
 
 import { AI_MODELS_SECTIONS } from '~/components/UIUC-Components/ai-models/ai-models.sections'
+import { PROJECT_IDENTITY_SECTIONS } from '~/components/UIUC-Components/project-identity/project-identity.sections'
 import { PROJECT_DATA_SECTIONS } from '~/components/UIUC-Components/project-data/project-data.sections'
 import { type AdminPage } from './admin-pages.types'
 
@@ -27,6 +29,12 @@ export const ADMIN_SETTINGS_PAGES: AdminPage[] = [
     icon: FileSpreadsheet,
     path: 'project-data',
     sections: PROJECT_DATA_SECTIONS,
+  },
+  {
+    title: 'Project Identity',
+    icon: PaintbrushVertical,
+    path: 'project-identity',
+    sections: PROJECT_IDENTITY_SECTIONS,
   },
   {
     title: 'AI Models (LLMs)',
