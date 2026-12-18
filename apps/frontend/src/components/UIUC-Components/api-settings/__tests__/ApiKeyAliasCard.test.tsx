@@ -88,4 +88,10 @@ describe('ApiKeyAliasCard', () => {
     ).toBe(true)
     expect(screen.queryByRole('button', { name: /generate/i })).toBeNull()
   })
+
+  it('never reveals a short or malformed key in the mask', () => {
+    expect(maskApiKey('abcd')).not.toContain('abcd')
+    expect(maskApiKey('uc_ab')).not.toContain('ab')
+    expect(maskApiKey(KEY).endsWith('cdef')).toBe(true)
+  })
 })

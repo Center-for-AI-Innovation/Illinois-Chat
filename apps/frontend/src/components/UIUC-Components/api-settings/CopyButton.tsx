@@ -36,16 +36,23 @@ export function CopyButton({
 
   const Icon = copied ? Check : Copy
   return (
-    <Button
-      type="button"
-      variant={variant}
-      size={size}
-      disabled={disabled}
-      aria-label={ariaLabel ?? label}
-      onClick={handleCopy}
-    >
-      <Icon aria-hidden="true" />
-      {size !== 'icon-sm' && (copied ? 'Copied' : label)}
-    </Button>
+    <>
+      <Button
+        type="button"
+        variant={variant}
+        size={size}
+        disabled={disabled}
+        aria-label={ariaLabel ?? label}
+        onClick={handleCopy}
+        className="bg-background"
+      >
+        <Icon aria-hidden="true" />
+        {size !== 'icon-sm' && (copied ? 'Copied' : label)}
+      </Button>
+      {/* The button's aria-label hides its visible text, so announce here. */}
+      <span role="status" className="sr-only">
+        {copied ? 'Copied to clipboard' : ''}
+      </span>
+    </>
   )
 }

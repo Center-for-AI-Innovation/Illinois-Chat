@@ -75,6 +75,32 @@ describe('useGenerateApiKey', () => {
     expect(client.getQueryData(apiKeyQueryKey('c'))).toBe('uc_new')
   })
 
+  it("updates every chatbot's cached key, since the key is account-wide", async () => {
+    mockFetch(true, { apiKey: 'uc_new' })
+    const { client, wrapper } = setup()
+    client.setQueryData(apiKeyQueryKey('a'), null)
+    client.setQueryData(apiKeyQueryKey('b'), null)
+    const { result } = renderHook(() => useGenerateApiKey('a'), { wrapper })
+    await act(async () => {
+      await result.current.mutateAsync()
+    })
+    expect(client.getQueryData(apiKeyQueryKey('b'))).toBe('uc_new')
+  })
+
+  it('refetches the key after a 409 so the card shows the real state', async () => {
+    mockFetch(false, { error: 'User already has an API key' })
+    const { client, wrapper } = setup()
+    client.setQueryData(apiKeyQueryKey('c'), null)
+    const spy = vi.spyOn(client, 'invalidateQueries')
+    const { result } = renderHook(() => useGenerateApiKey('c'), { wrapper })
+    await act(async () => {
+      await expect(result.current.mutateAsync()).rejects.toThrow(
+        'User already has an API key',
+      )
+    })
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['apiKey'] })
+  })
+
   it('rejects on failure and leaves the cache alone', async () => {
     mockFetch(false, { error: 'nope' })
     const { client, wrapper } = setup()

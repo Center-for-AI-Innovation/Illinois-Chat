@@ -40,7 +40,10 @@ const providers = (withDefault: boolean) =>
 describe('getApiModelOptions', () => {
   it('keeps enabled models of enabled providers and drops WebLLM', () => {
     expect(getApiModelOptions(providers(true))).toEqual([
-      { value: 'OpenAI', items: [{ value: 'gpt-a', label: 'GPT A' }] },
+      {
+        value: 'OpenAI',
+        items: [{ value: 'gpt-a', label: 'GPT A (chatbot default)' }],
+      },
     ])
   })
 
@@ -144,11 +147,48 @@ describe('RequestBuilderOptions', () => {
   it('shows the default model and an inline top_n error', async () => {
     render(<Harness withDefault />)
     expect((screen.getByLabelText('Model') as HTMLInputElement).value).toBe(
-      'GPT A',
+      'GPT A (chatbot default)',
     )
-    const topN = screen.getByLabelText(/chunks/i)
+    const topN = screen.getByLabelText(/chunks to retrieve/i)
     await userEvent.clear(topN)
     await userEvent.type(topN, '0')
     expect(screen.getByText(/whole number from 1 to 200/i)).toBeTruthy()
+  })
+
+  it('does not show the Pick a model error while models load or fail', () => {
+    const state = {
+      model: '',
+      topNInput: '100',
+      topNError: null,
+      systemPrompt: '',
+      userQuery: '',
+      temperature: 0.1,
+      retrievalOnly: false,
+      stream: true,
+    } as unknown as ReturnType<typeof useRequestBuilderState>
+    const { rerender } = render(
+      <RequestBuilderOptions
+        state={state}
+        modelGroups={[]}
+        modelsStatus="loading"
+      />,
+    )
+    expect(screen.queryByText('Pick a model')).toBeNull()
+    rerender(
+      <RequestBuilderOptions
+        state={state}
+        modelGroups={[]}
+        modelsStatus="error"
+      />,
+    )
+    expect(screen.queryByText('Pick a model')).toBeNull()
+    expect(screen.getByRole('alert').textContent).toMatch(/could not load/i)
+  })
+
+  it('only marks top_n invalid when it is', () => {
+    render(<Harness withDefault />)
+    expect(
+      screen.getByLabelText(/chunks to retrieve/i).hasAttribute('aria-invalid'),
+    ).toBe(false)
   })
 })

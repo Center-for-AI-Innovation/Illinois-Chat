@@ -15,20 +15,19 @@ describe('EndpointDetails', () => {
     })
   })
 
-  it('shows and copies the endpoint', async () => {
+  it('shows the endpoint with its method and copies the bare URL', async () => {
     render(<EndpointDetails courseName="my-bot" baseUrl="https://x.test" />)
-    expect((screen.getByLabelText('Endpoint') as HTMLInputElement).value).toBe(
-      'https://x.test/api/chat-api/chat',
-    )
+    expect(
+      screen.getByText('POST https://x.test/api/chat-api/chat'),
+    ).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Copy endpoint' }))
     expect(writeText).toHaveBeenCalledWith('https://x.test/api/chat-api/chat')
   })
 
   it('shows and copies the chatbot ID', async () => {
     render(<EndpointDetails courseName="my-bot" baseUrl="https://x.test" />)
-    expect(
-      (screen.getByLabelText('Chatbot ID') as HTMLInputElement).value,
-    ).toBe('my-bot')
+    expect(screen.getByText('Chatbot ID (course_name)')).toBeTruthy()
+    expect(screen.getByText('my-bot')).toBeTruthy()
     await userEvent.click(
       screen.getByRole('button', { name: 'Copy chatbot ID' }),
     )

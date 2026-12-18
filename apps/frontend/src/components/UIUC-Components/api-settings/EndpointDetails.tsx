@@ -1,27 +1,28 @@
-import { Input } from '@/components/shadcn/ui/input'
-import { Label } from '@/components/shadcn/ui/label'
 import { CopyButton } from './CopyButton'
 
 export const CHAT_API_PATH = '/api/chat-api/chat'
 
 function DetailRow({
-  id,
   label,
   value,
+  display = value,
   copyLabel,
 }: {
-  id: string
   label: string
   value: string
+  /** What is shown, when it differs from what is copied. */
+  display?: string
   copyLabel: string
 }) {
   return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <div className="flex gap-2">
-        <Input id={id} readOnly value={value} className="font-mono" />
-        <CopyButton text={value} ariaLabel={copyLabel} />
-      </div>
+    <div className="flex items-center gap-4">
+      <span className="w-48 shrink-0 text-sm leading-5 font-semibold">
+        {label}
+      </span>
+      <code className="text-muted-foreground min-w-0 flex-1 text-sm break-all">
+        {display}
+      </code>
+      <CopyButton text={value} ariaLabel={copyLabel} size="sm" />
     </div>
   )
 }
@@ -35,16 +36,15 @@ export function EndpointDetails({
   baseUrl: string
 }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="flex flex-col gap-3">
       <DetailRow
-        id="api-endpoint"
         label="Endpoint"
         value={`${baseUrl}${CHAT_API_PATH}`}
+        display={`POST ${baseUrl}${CHAT_API_PATH}`}
         copyLabel="Copy endpoint"
       />
       <DetailRow
-        id="api-chatbot-id"
-        label="Chatbot ID"
+        label="Chatbot ID (course_name)"
         value={courseName}
         copyLabel="Copy chatbot ID"
       />

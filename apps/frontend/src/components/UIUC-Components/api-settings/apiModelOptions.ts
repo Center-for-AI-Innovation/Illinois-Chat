@@ -20,6 +20,7 @@ export function getApiModelOptions(
   llmProviders: AllLLMProviders | undefined,
 ): ModelOptionGroup[] {
   if (!llmProviders) return []
+  const defaultId = findDefaultModel(llmProviders)?.id
   return Object.entries(llmProviders).flatMap(([provider, config]) =>
     config?.enabled && config.models && provider !== 'WebLLM'
       ? [
@@ -29,7 +30,10 @@ export function getApiModelOptions(
               .filter((model: AnySupportedModel) => model.enabled)
               .map((model: AnySupportedModel) => ({
                 value: model.id,
-                label: model.name,
+                label:
+                  model.id === defaultId
+                    ? `${model.name} (chatbot default)`
+                    : model.name,
               })),
           },
         ]

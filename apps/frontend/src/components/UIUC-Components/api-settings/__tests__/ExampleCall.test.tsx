@@ -54,4 +54,20 @@ describe('ExampleCall', () => {
     rerender(<ExampleCall options={options} />)
     expect(copy().disabled).toBe(false)
   })
+
+  it('disables Copy while the chunk count is invalid', () => {
+    render(<ExampleCall options={options} copyDisabled />)
+    expect(
+      (
+        screen.getByRole('button', {
+          name: /copy to clipboard/i,
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true)
+  })
+
+  it('reminds the reader to replace the key placeholder', () => {
+    render(<ExampleCall options={options} />)
+    expect(screen.getByText(/replace YOUR-API-KEY/i)).toBeTruthy()
+  })
 })

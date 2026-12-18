@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
-import { apiKeyQueryKey } from './useFetchApiKey'
+import { API_KEY_QUERY_PREFIX } from './useFetchApiKey'
 import { toRequestError } from './requestError'
 
 export async function generateApiKey(courseName: string): Promise<string> {
@@ -26,7 +26,12 @@ export function useGenerateApiKey(courseName: string) {
   return useMutation({
     mutationFn: () => generateApiKey(courseName),
     onSuccess: (apiKey) => {
-      queryClient.setQueryData(apiKeyQueryKey(courseName), apiKey)
+      // Same key for every chatbot: update all cached entries.
+      queryClient.setQueriesData({ queryKey: API_KEY_QUERY_PREFIX }, apiKey)
+    },
+    // e.g. 409 when another tab already created the key: show the real state.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: API_KEY_QUERY_PREFIX })
     },
   })
 }

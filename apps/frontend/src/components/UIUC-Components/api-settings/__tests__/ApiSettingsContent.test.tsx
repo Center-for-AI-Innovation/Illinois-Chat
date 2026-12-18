@@ -79,7 +79,7 @@ describe('ApiSettingsContent', () => {
     await waitFor(() => expect(snippet()).toContain('"model": "gpt-a"'))
     await waitFor(() => expect(snippet()).toContain('Be brief'))
 
-    const topN = screen.getByLabelText(/chunks/i)
+    const topN = screen.getByLabelText(/chunks to retrieve/i)
     await userEvent.clear(topN)
     await userEvent.type(topN, '150')
     expect(snippet()).toContain('"top_n": 150')

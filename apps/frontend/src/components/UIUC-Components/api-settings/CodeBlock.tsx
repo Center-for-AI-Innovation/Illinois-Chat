@@ -1,18 +1,21 @@
 import { CopyButton } from './CopyButton'
 
-// A read-only code area. Its only action is Copy to clipboard.
+// A read-only code area with a header bar. Its only action is Copy to clipboard.
 export function CodeBlock({
   code,
+  language,
   disabled,
-  label = 'Code snippet',
 }: {
   code: string
+  language: string
   disabled?: boolean
-  label?: string
 }) {
   return (
-    <div className="bg-muted/50 relative rounded-lg border">
-      <div className="absolute top-2 right-2">
+    <div className="bg-muted/50 overflow-hidden rounded-[14px] border">
+      <div className="bg-muted flex items-center justify-between border-b px-3 py-1.5">
+        <span className="text-muted-foreground text-xs font-medium">
+          {language}
+        </span>
         <CopyButton
           text={code}
           label="Copy to clipboard"
@@ -23,9 +26,10 @@ export function CodeBlock({
         />
       </div>
       <pre
-        aria-label={label}
+        role="region"
+        aria-label="Code snippet"
         tabIndex={0}
-        className="overflow-x-auto p-4 pt-12 font-mono text-sm leading-6"
+        className="overflow-x-auto p-4 font-mono text-xs leading-4"
       >
         <code>{code}</code>
       </pre>

@@ -23,12 +23,18 @@ import {
   type RequestBuilderState,
 } from './useRequestBuilderState'
 
+export type ModelsStatus = 'loading' | 'error' | 'ready'
+
+const helper = 'text-muted-foreground text-sm leading-5'
+
 export function RequestBuilderOptions({
   state,
   modelGroups,
+  modelsStatus = 'ready',
 }: {
   state: RequestBuilderState
   modelGroups: ModelOptionGroup[]
+  modelsStatus?: ModelsStatus
 }) {
   const selectedModel =
     modelGroups
@@ -37,13 +43,16 @@ export function RequestBuilderOptions({
   const dimmed = state.retrievalOnly
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_160px]">
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <Label htmlFor="api-model">Model</Label>
           <Combobox
             items={modelGroups}
             value={selectedModel}
+            isItemEqualToValue={(item: ModelOption, val: ModelOption) =>
+              item.value === val.value
+            }
             onValueChange={(item: ModelOption | null) =>
               state.setModel(item?.value ?? '')
             }
@@ -52,7 +61,11 @@ export function RequestBuilderOptions({
               <ComboboxInput
                 id="api-model"
                 aria-label="Model"
-                placeholder="Select a model"
+                placeholder={
+                  modelsStatus === 'loading'
+                    ? 'Loading models…'
+                    : 'Select a model'
+                }
               />
               <ComboboxTrigger aria-label="Open model list" />
             </ComboboxInputGroup>
@@ -78,12 +91,20 @@ export function RequestBuilderOptions({
               </ComboboxList>
             </ComboboxContent>
           </Combobox>
-          {!state.model && (
+          {modelsStatus === 'error' ? (
+            <p role="alert" className="text-destructive text-sm">
+              Could not load the models for this chatbot.
+            </p>
+          ) : modelsStatus === 'ready' && !state.model ? (
             <p className="text-destructive text-sm">Pick a model</p>
+          ) : (
+            <p className={helper}>
+              Model enabled for this chatbot. Defaults to its default model.
+            </p>
           )}
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="api-top-n">Chunks (top_n)</Label>
+          <Label htmlFor="api-top-n">Chunks to retrieve</Label>
           <Input
             id="api-top-n"
             type="number"
@@ -92,14 +113,22 @@ export function RequestBuilderOptions({
             max={MAX_TOP_N}
             step={1}
             value={state.topNInput}
-            aria-invalid={state.topNError !== null}
-            aria-describedby={state.topNError ? 'api-top-n-error' : undefined}
+            aria-invalid={state.topNError ? true : undefined}
+            aria-describedby="api-top-n-help"
             onChange={(e) => state.setTopNInput(e.currentTarget.value)}
             onBlur={state.commitTopN}
           />
-          {state.topNError && (
-            <p id="api-top-n-error" className="text-destructive text-sm">
+          {state.topNError ? (
+            <p
+              id="api-top-n-help"
+              role="alert"
+              className="text-destructive text-sm"
+            >
               {state.topNError}
+            </p>
+          ) : (
+            <p id="api-top-n-help" className={helper}>
+              Max number of document chunks retrieved by RAG pipeline.
             </p>
           )}
         </div>
@@ -113,9 +142,7 @@ export function RequestBuilderOptions({
           value={state.systemPrompt}
           onChange={(e) => state.setSystemPrompt(e.currentTarget.value)}
         />
-        <p className="text-muted-foreground text-sm">
-          Sent as the system message.
-        </p>
+        <p className={helper}>Sent as the system message.</p>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -126,6 +153,14 @@ export function RequestBuilderOptions({
           value={state.userQuery}
           onChange={(e) => state.setUserQuery(e.currentTarget.value)}
         />
+        <a
+          href="https://docs.chat.illinois.edu/api/chat/#image-input"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${helper} hover:text-foreground w-fit underline-offset-4 hover:underline`}
+        >
+          Sending images? Using image inputs →
+        </a>
       </div>
 
       <div
@@ -133,7 +168,7 @@ export function RequestBuilderOptions({
       >
         <div className="flex items-center justify-between">
           <Label htmlFor="api-temperature">Temperature</Label>
-          <span className="text-sm tabular-nums">
+          <span className="text-sm font-semibold tabular-nums">
             {state.temperature.toFixed(1)}
           </span>
         </div>
@@ -151,21 +186,27 @@ export function RequestBuilderOptions({
             )
           }
         />
+        <p className={helper}>
+          Lower is more focused and repeatable; higher is more varied. 0 to 1.
+        </p>
       </div>
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:gap-8">
+      <div className="grid gap-4 sm:grid-cols-2">
         <SwitchField
+          type="box"
           label="Retrieval Only"
-          description="Returns the matching document chunks without calling the model."
+          description="Retrieval Only bypasses the LLM call, making it free to retrieve relevant documents that match your prompt."
           checked={state.retrievalOnly}
           onCheckedChange={state.setRetrievalOnly}
         />
         <SwitchField
+          type="box"
           label="Stream Response"
+          description="Streams the answer one token at a time."
           checked={state.stream}
           onCheckedChange={state.setStream}
           disabled={dimmed}
-          className={dimmed ? 'opacity-50' : undefined}
+          className={dimmed ? 'opacity-50' : 'bg-muted/50'}
         />
       </div>
     </div>

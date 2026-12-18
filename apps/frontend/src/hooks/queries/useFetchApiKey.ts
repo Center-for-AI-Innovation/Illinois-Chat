@@ -2,6 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 
 import { toRequestError } from './requestError'
 
+// The key belongs to the account, so every chatbot's entry holds the same value.
+// Invalidate or update the ['apiKey'] prefix, not one course.
+export const API_KEY_QUERY_PREFIX = ['apiKey'] as const
 export const apiKeyQueryKey = (courseName: string) =>
   ['apiKey', courseName] as const
 
