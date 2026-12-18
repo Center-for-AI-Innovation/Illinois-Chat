@@ -24,45 +24,22 @@ vi.mock('~/components/UIUC-Components/navbars/Navbar', () => ({
   default: () => <div data-testid="navbar" />,
 }))
 
-vi.mock('@/components/Chatbar/Chatbar', async () => {
-  const React = await import('react')
-  const { useContext, useEffect } = React
-  const { default: HomeContext } =
-    await import('~/components/home/home.context')
-
-  type ChatbarCtx = {
-    state?: { folders?: Array<{ id: string }> }
-    handleUpdateFolder: (id: string, name: string) => void
-    handleDeleteFolder: (id: string) => void
-    handleCreateFolder: (name: string, type: string) => void
-  }
-
-  return {
-    Chatbar: () => {
-      const ctx = useContext(
-        HomeContext as unknown as React.Context<unknown>,
-      ) as ChatbarCtx
-      useEffect(() => {
-        const folderId = ctx?.state?.folders?.[0]?.id
-        if (folderId) {
-          ctx.handleUpdateFolder(folderId, 'Renamed')
-          ctx.handleDeleteFolder(folderId)
-        }
-        ctx.handleCreateFolder('New Folder', 'chat')
-      }, [ctx?.state?.folders?.length])
-      return React.createElement('div', { 'data-testid': 'chatbar' })
-    },
-  }
-})
-
-vi.mock('@/components/Chat/Chat', async () => {
+// WorkspaceChat is the one child of Home that uses HomeContext: the mock calls
+// the conversation and folder handlers that Home gives it.
+vi.mock('@/components/ai-elements/workspace/WorkspaceChat', async () => {
   const React = await import('react')
   const { useContext, useEffect } = React
   const { default: HomeContext } =
     await import('~/components/home/home.context')
 
   type ChatCtx = {
-    state?: { selectedConversation?: { id: string } }
+    state?: {
+      selectedConversation?: { id: string }
+      folders?: Array<{ id: string }>
+    }
+    handleUpdateFolder: (id: string, name: string) => void
+    handleDeleteFolder: (id: string) => void
+    handleCreateFolder: (name: string, type: string) => void
     handleUpdateConversation: (
       conversation: unknown,
       data: { key: string; value: unknown },
@@ -81,10 +58,18 @@ vi.mock('@/components/Chat/Chat', async () => {
   }
 
   return {
-    Chat: (props: { courseName?: string }) => {
+    WorkspaceChat: (props: { courseName?: string }) => {
       const ctx = useContext(
         HomeContext as unknown as React.Context<unknown>,
       ) as ChatCtx
+      useEffect(() => {
+        const folderId = ctx?.state?.folders?.[0]?.id
+        if (folderId) {
+          ctx.handleUpdateFolder(folderId, 'Renamed')
+          ctx.handleDeleteFolder(folderId)
+        }
+        ctx.handleCreateFolder('New Folder', 'chat')
+      }, [ctx?.state?.folders?.length])
       useEffect(() => {
         const convo = ctx?.state?.selectedConversation
         if (!convo) return
@@ -184,7 +169,6 @@ describe('pages/api/home/home (shared Home component)', () => {
     )
 
     await screen.findByTestId('chat')
-    await screen.findByTestId('chatbar')
 
     // WCAG 2.4.1: page must have an H1 element
     const h1s = screen.getAllByRole('heading', { level: 1 })
@@ -330,7 +314,6 @@ describe('pages/api/home/home (shared Home component)', () => {
     )
 
     await screen.findByTestId('chat')
-    await screen.findByTestId('chatbar')
 
     fetchSpy.mockRestore()
   })

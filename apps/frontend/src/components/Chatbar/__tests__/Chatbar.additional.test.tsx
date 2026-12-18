@@ -666,5 +666,7 @@ describe('Chatbar – additional coverage', () => {
     await user.click(editBtn)
 
     expect(handleNewConversation).toHaveBeenCalled()
+    // Let the delayed focus of the chat input run before the test ends.
+    await new Promise((resolve) => setTimeout(resolve, 150))
   })
 })
