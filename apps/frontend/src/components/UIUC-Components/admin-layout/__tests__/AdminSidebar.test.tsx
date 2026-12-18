@@ -192,6 +192,18 @@ describe('AdminSidebar', () => {
     })
   })
 
+  it('only scrolls when the current page item is clicked and there is no hash', async () => {
+    const user = userEvent.setup()
+    const replace = vi.fn()
+    window.location.hash = ''
+    renderSidebar('/[course_name]/ai-models', replace)
+
+    await user.click(screen.getByRole('link', { name: 'AI Models (LLMs)' }))
+
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
+    expect(replace).not.toHaveBeenCalled()
+  })
+
   it('lets links to other pages navigate normally, without preventDefault', () => {
     renderSidebar('/[course_name]/tools')
     const link = screen.getByRole('link', { name: 'AI Models (LLMs)' })
