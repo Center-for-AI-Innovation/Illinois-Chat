@@ -278,6 +278,10 @@ services:
       EMBEDDING_API_BASE: ${EMBEDDING_API_BASE:-http://host.docker.internal:11434/v1}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-Qwen/Qwen3-Embedding-8B}
       NCSA_HOSTED_API_KEY: ${NCSA_HOSTED_API_KEY:-}
+      # Server-side PostHog events from API routes. Empty (or the not_a_key
+      # placeholder) falls back to the NEXT_PUBLIC_POSTHOG_* build args.
+      POSTHOG_API_KEY: ${POSTHOG_API_KEY:-}
+      POSTHOG_HOST: ${POSTHOG_HOST:-}
     depends_on:
       keycloak:
         condition: service_healthy

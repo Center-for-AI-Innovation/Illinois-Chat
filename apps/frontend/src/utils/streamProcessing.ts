@@ -1,5 +1,4 @@
 import { type NextApiRequest, type NextApiResponse } from 'next'
-import posthog from 'posthog-js'
 import { v4 as uuidv4 } from 'uuid'
 import { runBedrockChat } from '~/app/utils/bedrock'
 import { runGeminiChat } from '~/utils/modelProviders/routes/gemini'
@@ -21,6 +20,7 @@ import {
 import { type CourseMetadata } from '~/types/courseMetadata'
 import { getBaseUrl } from '~/utils/apiUtils'
 import { getLogger } from '~/utils/server/log'
+import { captureServerEvent, posthogDistinctId } from '~/utils/server/posthog'
 import { createLogConversationPayload } from '@/hooks/__internal__/conversation'
 import {
   type AllLLMProviders,
@@ -703,11 +703,15 @@ export async function updateConversationInDatabase(
     )
   }
 
-  posthog.capture('stream_api_conversation_updated', {
-    distinct_id: req.headers['x-forwarded-for'] || req.socket.remoteAddress,
-    conversation_id: conversation.id,
-    user_id: conversation.userEmail,
-  })
+  captureServerEvent(
+    'stream_api_conversation_updated',
+    posthogDistinctId(conversation.userEmail, req.headers),
+    {
+      conversation_id: conversation.id,
+      user_id: conversation.userEmail,
+      course_name,
+    },
+  )
 }
 
 /**
@@ -812,16 +816,16 @@ export const routeModelRequest = async (
     throw new Error('Conversation model is undefined or missing "id" property.')
   }
 
-  posthog.capture('LLM Invoked', {
-    distinct_id: selectedConversation.userEmail
-      ? selectedConversation.userEmail
-      : 'anonymous',
-    user_id: selectedConversation.userEmail
-      ? selectedConversation.userEmail
-      : 'anonymous',
-    conversation_id: selectedConversation.id,
-    model_id: selectedConversation.model.id,
-  })
+  captureServerEvent(
+    'LLM Invoked',
+    posthogDistinctId(selectedConversation.userEmail),
+    {
+      user_id: selectedConversation.userEmail || 'anonymous',
+      conversation_id: selectedConversation.id,
+      model_id: selectedConversation.model.id,
+      course_name: chatBody.course_name,
+    },
+  )
 
   if (
     chatBody?.llmProviders?.OpenAICompatible?.enabled &&

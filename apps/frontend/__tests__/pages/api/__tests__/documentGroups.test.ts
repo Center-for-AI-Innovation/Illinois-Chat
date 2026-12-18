@@ -10,15 +10,10 @@ const hoisted = vi.hoisted(() => ({
   removeDocGroup: vi.fn(),
   updateDocGroupStatus: vi.fn(),
   updateDocGroupsInVectorStore: vi.fn(),
-  capture: vi.fn(),
 }))
 
 vi.mock('~/server/authorization', () => ({
   withCourseAccessFromRequest: () => (h: any) => h,
-}))
-
-vi.mock('posthog-js', () => ({
-  default: { capture: hoisted.capture },
 }))
 
 vi.mock('~/db/dbHelpers', () => ({

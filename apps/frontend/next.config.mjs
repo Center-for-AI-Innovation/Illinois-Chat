@@ -34,6 +34,9 @@ const config = {
       perf_hooks: { browser: './empty-module.js' },
       // Bare `async_hooks` import in src/utils/server/requestContext.ts.
       async_hooks: { browser: './empty-module.js' },
+      // Server PostHog client (src/utils/server/posthog.ts); it has no
+      // browser build and the module checks for the stub.
+      'posthog-node': { browser: './empty-module.js' },
       // package.json's `browser` field stubs these for webpack; Turbopack
       // doesn't honor it, so they're restated here.
       fs: { browser: './empty-module.js' },
@@ -67,6 +70,13 @@ const config = {
         // src/utils/server/requestContext.ts (AsyncLocalStorage); it falls
         // back to no request context when the stub is empty.
         async_hooks: false,
+      }
+      // src/utils/server/posthog.ts reaches the browser graph through
+      // streamProcessing.ts. posthog-node resolves (to its Node build), so a
+      // fallback never applies; alias it away. The module is a no-op then.
+      config.resolve.alias = {
+        ...config.resolve?.alias,
+        'posthog-node': false,
       }
 
       // mathjax-full falls back to eval('require') for its version unless this is defined.

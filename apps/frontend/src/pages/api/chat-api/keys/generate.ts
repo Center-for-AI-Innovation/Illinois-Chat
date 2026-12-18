@@ -2,12 +2,12 @@
 
 import { eq } from 'drizzle-orm'
 import type { NextApiResponse } from 'next'
-import posthog from 'posthog-js'
 import { v4 as uuidv4 } from 'uuid'
 import { apiKeys, db } from '~/db/dbClient'
 import { withCourseOwnerOrAdminAccess } from '~/server/authorization'
 import type { AuthenticatedRequest } from '~/utils/authMiddleware'
 import { getLogger } from '~/utils/server/log'
+import { captureServerEvent } from '~/utils/server/posthog'
 
 const log = getLogger('api.keys.generate')
 type ApiResponse = {
@@ -106,10 +106,7 @@ async function handler(
       }
     }
 
-    posthog.capture('api_key_generated', {
-      email,
-      apiKey,
-    })
+    captureServerEvent('api_key_generated', email)
     log.debug('API key generation successful', { user: userId })
     return res.status(200).json({
       message: 'API key generated successfully',
@@ -117,7 +114,7 @@ async function handler(
     })
   } catch (error) {
     log.error('could not generate an API key', { user: req.user?.sub }, error)
-    posthog.capture('api_key_generation_failed', {
+    captureServerEvent('api_key_generation_failed', req.user?.email, {
       error: (error as Error).message,
     })
     return res.status(500).json({ error: 'Internal server error' })

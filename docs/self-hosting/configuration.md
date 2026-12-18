@@ -187,8 +187,8 @@ Read by `docker-compose.sim.yaml`, which both start scripts load unless `--no-si
 
 | Variable | Read by | Required or default | In template |
 | --- | --- | --- | --- |
-| `POSTHOG_API_KEY` | full (backend, worker), dev, worker | `not_a_key` (backend), empty (worker); only used when `POSTHOG_HOST` is set | root, worker |
-| `POSTHOG_HOST` | full (backend, worker), dev, worker | empty; backend and worker send no PostHog events | root, backend, worker |
+| `POSTHOG_API_KEY` | full (backend, worker, frontend), dev, worker | `not_a_key` (backend), empty (worker, frontend); only used when `POSTHOG_HOST` is set | root, worker |
+| `POSTHOG_HOST` | full (backend, worker, frontend), dev, worker | empty; backend and worker send no PostHog events. The frontend API routes fall back to `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` when these are empty or `not_a_key`, and send nothing if those are empty too | root, backend, worker |
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | dev | empty; not passed by Compose | root |
 | `NOMIC_API_KEY` | dev | empty; not passed by Compose | root |
 | `SENTRY_DSN` | dev | empty; not passed by Compose | root |
