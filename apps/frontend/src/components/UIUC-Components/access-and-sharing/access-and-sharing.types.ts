@@ -1,9 +1,6 @@
 export type ListKind = 'members' | 'admins'
 
-export type AddFailureReason =
-  | 'invalid'
-  | 'already-member'
-  | 'already-admin'
+export type AddFailureReason = 'invalid' | 'already-member' | 'already-admin'
 
 export interface AddFailure {
   /** The text as typed, so it can stay in the input. */
