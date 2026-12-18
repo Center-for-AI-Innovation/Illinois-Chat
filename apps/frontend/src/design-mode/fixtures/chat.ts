@@ -68,7 +68,7 @@ export function makeConversations(
     userEmail: email ?? undefined,
     projectName: courseName,
   }
-  return [
+  const conversations: Conversation[] = [
     {
       ...base,
       id: 'design-conv-1',
@@ -127,4 +127,64 @@ export function makeConversations(
       ],
     },
   ]
+
+  if (courseName === 'CS101') {
+    const answer = `**MP2 is due Friday, December 11 at 11:59 PM CT.** For a refresher on recursion, start with the factorial example on page 4 of **Lecture 07**.
+
+If you're still stuck, bring your code to **Thursday's TA office hours** from 2 to 4 PM CT in Siebel 0216.`
+
+    conversations.unshift({
+      ...base,
+      id: 'design-cs101-sim-tools',
+      name: 'MP2 study plan · Sim.ai tools',
+      createdAt: '2026-12-09T16:00:00Z',
+      updatedAt: '2026-12-09T16:01:00Z',
+      messages: [
+        {
+          id: 'mp2-question',
+          role: 'user',
+          content:
+            'When is MP2 due? I need to review recursion. Can you find the lecture notes and check office hours for Thursday?',
+        },
+        {
+          id: 'mp2-answer',
+          role: 'assistant',
+          content: answer,
+          uiParts: [
+            {
+              type: 'tool-sim_check_assignment_deadlines',
+              toolCallId: 'mp2-deadlines',
+              state: 'output-available',
+              input: {},
+              output: { assignment: 'MP2', due: '2026-12-11T23:59:00-06:00' },
+            },
+            {
+              type: 'tool-sim_search_lecture_notes',
+              toolCallId: 'mp2-notes',
+              state: 'output-available',
+              input: { topic: 'recursion' },
+              output: {
+                file: 'Lecture 07 - Recursion.pdf',
+                page: 4,
+                example: 'Recursive factorial',
+              },
+            },
+            {
+              type: 'tool-sim_find_office_hours',
+              toolCallId: 'mp2-hours',
+              state: 'output-available',
+              input: { day: 'Thursday' },
+              output: {
+                host: 'CS 101 TA',
+                time: 'Thursday, 2–4 PM CT',
+                location: 'Siebel 0216',
+              },
+            },
+            { type: 'text', text: answer },
+          ],
+        },
+      ],
+    })
+  }
+  return conversations
 }
