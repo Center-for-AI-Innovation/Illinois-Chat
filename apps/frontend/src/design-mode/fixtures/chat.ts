@@ -185,6 +185,69 @@ If you're still stuck, bring your code to **Thursday's TA office hours** from 2 
         },
       ],
     })
+
+    const failureReply =
+      "The office hours calendar timed out, so I couldn't confirm Friday's schedule. Please check the course calendar or ask me to try again."
+    conversations.unshift(
+      {
+        ...base,
+        id: 'design-cs101-sim-running',
+        name: 'Sim.ai running · Lecture search',
+        createdAt: '2026-12-09T16:05:00Z',
+        updatedAt: '2026-12-09T16:05:00Z',
+        messages: [
+          {
+            id: 'lecture-search-question',
+            role: 'user',
+            content: 'Which lecture covers binary search?',
+          },
+          {
+            id: 'lecture-search-running',
+            role: 'assistant',
+            content: '',
+            // Keep the saved preview in progress without starting a request.
+            uiParts: [
+              {
+                type: 'tool-sim_search_lecture_notes',
+                toolCallId: 'lecture-search',
+                state: 'input-available',
+                input: { topic: 'binary search' },
+              },
+            ],
+          },
+        ],
+      },
+      {
+        ...base,
+        id: 'design-cs101-sim-failed',
+        name: 'Sim.ai failed · Office hours',
+        createdAt: '2026-12-09T16:03:00Z',
+        updatedAt: '2026-12-09T16:04:00Z',
+        messages: [
+          {
+            id: 'office-hours-question',
+            role: 'user',
+            content: 'Are there any TA office hours on Friday?',
+          },
+          {
+            id: 'office-hours-failed',
+            role: 'assistant',
+            content: failureReply,
+            uiParts: [
+              {
+                type: 'tool-sim_find_office_hours',
+                toolCallId: 'friday-office-hours',
+                state: 'output-error',
+                input: { day: 'Friday' },
+                errorText:
+                  'The course calendar did not respond within 30 seconds.',
+              },
+              { type: 'text', text: failureReply },
+            ],
+          },
+        ],
+      },
+    )
   }
   return conversations
 }
