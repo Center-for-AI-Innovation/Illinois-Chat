@@ -1,6 +1,6 @@
 import { cva } from 'class-variance-authority'
 import { Lock, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 
 import { Badge } from '@/components/shadcn/ui/badge'
 import { useDebounce } from '~/hooks/useDebounce'
@@ -11,6 +11,7 @@ import {
   MAX_GENERAL_TAG_LENGTH,
 } from '~/types/chatbotTags'
 import {
+  optionKey,
   TagSuggestionsPopover,
   type SuggestionOption,
 } from './TagSuggestionsPopover'
@@ -53,6 +54,9 @@ export function TagInput({
 }) {
   const [text, setText] = useState('')
   const [focused, setFocused] = useState(false)
+  // Null means the default: the top selectable row.
+  const [activeKey, setActiveKey] = useState<string | null>(null)
+  const listboxId = useId()
   const limitReached = tags.length >= MAX_CHATBOT_TAGS
   const error = validateTagText(text)
   const trimmed = text.trim()
@@ -77,37 +81,56 @@ export function TagInput({
       : []
     const has = (v: string) =>
       tags.some((t) => t.toLowerCase() === v.toLowerCase())
+    const isExact = (v: string) => v.toLowerCase() === trimmed.toLowerCase()
+    // Exact match first so Enter can't swap "AI" for a more popular "AI Tutor".
     const ranked = [...suggestions]
-      .sort((a, b) => b.usage_count - a.usage_count)
+      .sort(
+        (a, b) =>
+          Number(isExact(b.value)) - Number(isExact(a.value)) ||
+          b.usage_count - a.usage_count,
+      )
       .map<SuggestionOption>((s) => ({
         value: s.value,
         usageCount: s.usage_count,
         added: has(s.value),
-        caseNote:
-          !!trimmed &&
-          s.value.toLowerCase() === trimmed.toLowerCase() &&
-          s.value !== trimmed,
+        caseNote: !!trimmed && isExact(s.value) && s.value !== trimmed,
       }))
-    const exact = suggestions.some(
-      (s) => s.value.toLowerCase() === trimmed.toLowerCase(),
-    )
+    const exact = suggestions.some((s) => isExact(s.value))
     if (trimmed && !exact && !has(trimmed)) {
       ranked.push({ value: trimmed, added: false, isNew: true })
     }
     return ranked
   }, [rawSuggestions, fresh, tags, trimmed])
 
+  const selectable = options.filter((o) => !o.added)
+  const active =
+    selectable.find((o) => optionKey(o) === activeKey) ?? selectable[0]
+  const showPopover = focused && !limitReached && !error
+
+  const changeText = (value: string) => {
+    setText(value)
+    setActiveKey(null)
+  }
+
   const pick = (value: string) => {
     onAdd(value)
-    setText('')
+    changeText('')
   }
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
-      if (error || !trimmed) return
-      const first = options.find((o) => !o.added)
-      if (first) pick(first.value)
+      if (!active) return
+      const step = e.key === 'ArrowDown' ? 1 : -1
+      const i = selectable.indexOf(active)
+      const next =
+        selectable[(i + step + selectable.length) % selectable.length]!
+      setActiveKey(optionKey(next))
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      // With an empty input, only a row chosen with the arrow keys is added.
+      if (error || (!trimmed && activeKey === null)) return
+      if (active) pick(active.value)
     } else if (e.key === 'Backspace' && !text && tags.length) {
       onRemove(tags[tags.length - 1]!)
     }
@@ -134,17 +157,29 @@ export function TagInput({
             </Badge>
           ))}
           <input
+            role="combobox"
             aria-label="Add a tag"
             aria-invalid={!!error}
+            aria-expanded={showPopover}
+            aria-controls={listboxId}
+            aria-autocomplete="list"
+            aria-activedescendant={
+              showPopover && active
+                ? `${listboxId}-${optionKey(active)}`
+                : undefined
+            }
             className="min-w-24 flex-1 border-0 bg-transparent text-sm shadow-none ring-0! outline-none! focus:ring-0! focus-visible:ring-0! focus-visible:outline-none!"
             value={text}
             disabled={limitReached}
             placeholder={
               limitReached ? 'Tag limit reached' : 'Add a tag and press Enter'
             }
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => changeText(e.target.value)}
             onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
+            onBlur={() => {
+              setFocused(false)
+              setActiveKey(null)
+            }}
             onKeyDown={onKeyDown}
           />
           {text && (
@@ -152,18 +187,21 @@ export function TagInput({
               type="button"
               aria-label="Clear input"
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setText('')}
+              onClick={() => changeText('')}
               className="cursor-pointer"
             >
               <X className="size-4" />
             </button>
           )}
         </div>
-        {focused && !limitReached && !error && (
+        {showPopover && (
           <TagSuggestionsPopover
+            id={listboxId}
             heading={heading}
             options={options}
+            activeKey={active ? optionKey(active) : null}
             onPick={pick}
+            onHover={setActiveKey}
           />
         )}
       </div>

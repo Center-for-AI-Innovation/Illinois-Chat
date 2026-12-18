@@ -49,6 +49,68 @@ describe('TagInput states', () => {
     expect(onAdd).toHaveBeenCalledWith('Physics')
   })
 
+  it('Enter prefers an exact match over a more popular prefix match', async () => {
+    search.mockReturnValue({
+      data: [
+        { value: 'AI Tutor', usage_count: 10 },
+        { value: 'AI', usage_count: 2 },
+      ],
+    })
+    const { input, onAdd } = renderInput()
+    await userEvent.type(input, 'ai')
+    const top = screen.getAllByRole('option')[0]!
+    expect(top).toHaveTextContent('AI')
+    expect(top).toHaveAttribute('aria-selected', 'true')
+    await userEvent.type(input, '{Enter}')
+    expect(onAdd).toHaveBeenCalledWith('AI')
+  })
+
+  it('arrow keys move the highlight, so Create new tag is reachable', async () => {
+    search.mockReturnValue({ data: [{ value: 'AI Tutor', usage_count: 10 }] })
+    const { input, onAdd } = renderInput()
+    await userEvent.type(input, 'AI')
+    const create = screen.getByRole('option', { name: /Create new tag/ })
+    await userEvent.keyboard('{ArrowDown}')
+    expect(create).toHaveAttribute('aria-selected', 'true')
+    expect(input).toHaveAttribute('aria-activedescendant', create.id)
+    await userEvent.keyboard('{Enter}')
+    expect(onAdd).toHaveBeenCalledWith('AI')
+  })
+
+  it('arrow keys wrap and skip tags already added', async () => {
+    search.mockReturnValue({
+      data: [
+        { value: 'Physics', usage_count: 9 },
+        { value: 'python', usage_count: 3 },
+        { value: 'pytorch', usage_count: 1 },
+      ],
+    })
+    const { input, onAdd } = renderInput(['python'])
+    await userEvent.click(input)
+    await userEvent.keyboard('{ArrowDown}')
+    expect(screen.getByRole('option', { name: /pytorch/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    expect(onAdd).toHaveBeenCalledWith('Physics')
+  })
+
+  it('Enter on an empty input does nothing until a row is chosen', async () => {
+    const { input, onAdd } = renderInput()
+    await userEvent.click(input)
+    await userEvent.keyboard('{Enter}')
+    expect(onAdd).not.toHaveBeenCalled()
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    expect(onAdd).toHaveBeenCalledWith('python')
+  })
+
+  it('typing resets the highlight to the top row', async () => {
+    const { input, onAdd } = renderInput()
+    await userEvent.type(input, 'p{ArrowDown}h{Enter}')
+    expect(onAdd).toHaveBeenCalledWith('Physics')
+  })
+
   it('Enter before results arrive creates the typed tag, not a stale suggestion', async () => {
     // The debounced text still lags what was typed (previous results shown).
     debounce.mockImplementation(() => '')
