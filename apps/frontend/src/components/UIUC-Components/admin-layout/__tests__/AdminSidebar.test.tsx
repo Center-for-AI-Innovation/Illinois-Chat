@@ -41,6 +41,24 @@ describe('AdminSidebar', () => {
     window.location.hash = ''
   })
 
+  it('lists User Access and Sharing after Project Data, with its sections as sub-items', () => {
+    const paths = ADMIN_SETTINGS_PAGES.map((p) => p.path)
+    expect(paths.slice(0, 3)).toEqual([
+      'project-data',
+      'access-and-sharing',
+      'ai-models',
+    ])
+    const accessPage = ADMIN_SETTINGS_PAGES.find(
+      (p) => p.path === 'access-and-sharing',
+    )
+    expect(accessPage).toMatchObject({ title: 'User Access and Sharing' })
+    expect(accessPage!.sections?.map((s) => s.id)).toEqual([
+      'access-settings',
+      'members',
+      'admins',
+    ])
+  })
+
   it('lists every registered page with a course-scoped link', () => {
     renderSidebar('/[course_name]/dashboard')
 
@@ -172,6 +190,18 @@ describe('AdminSidebar', () => {
       shallow: true,
       scroll: false,
     })
+  })
+
+  it('only scrolls when the current page item is clicked and there is no hash', async () => {
+    const user = userEvent.setup()
+    const replace = vi.fn()
+    window.location.hash = ''
+    renderSidebar('/[course_name]/ai-models', replace)
+
+    await user.click(screen.getByRole('link', { name: 'AI Models (LLMs)' }))
+
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
+    expect(replace).not.toHaveBeenCalled()
   })
 
   it('lets links to other pages navigate normally, without preventDefault', () => {
