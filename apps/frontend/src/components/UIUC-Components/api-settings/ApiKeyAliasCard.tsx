@@ -82,7 +82,7 @@ export function ApiKeyAliasCard({ courseName }: { courseName: string }) {
 
       {isLoading ? (
         <Skeleton className="h-8 w-full" />
-      ) : isError ? (
+      ) : isError && !apiKey ? (
         <div role="alert" className="flex items-center gap-3 text-sm">
           <span className="text-destructive">Could not load your API key.</span>
           <Button
@@ -110,6 +110,21 @@ export function ApiKeyAliasCard({ courseName }: { courseName: string }) {
               size="sm"
             />
           </div>
+          {isError && (
+            <div role="alert" className="flex items-center gap-3 text-sm">
+              <span className="text-destructive">
+                Couldn&apos;t refresh your API key. It may be out of date.
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void refetch()}
+              >
+                Try again
+              </Button>
+            </div>
+          )}
           <p className="text-muted-foreground text-sm leading-5">
             To rotate or delete this key, go to Account settings. Changes there
             apply to all your chatbots.

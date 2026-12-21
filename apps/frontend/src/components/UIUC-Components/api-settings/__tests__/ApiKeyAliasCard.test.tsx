@@ -12,11 +12,12 @@ function renderCard() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <ApiKeyAliasCard courseName="my-bot" />
     </QueryClientProvider>,
   )
+  return { ...view, client }
 }
 
 function mockApi(initialKey: string | null) {
@@ -87,6 +88,22 @@ describe('ApiKeyAliasCard', () => {
       fetchMock.mock.calls.some(([, init]) => init?.method === 'POST'),
     ).toBe(true)
     expect(screen.queryByRole('button', { name: /generate/i })).toBeNull()
+  })
+
+  it('keeps the cached key and warns when a refetch fails', async () => {
+    mockApi(KEY)
+    const { client } = renderCard()
+    await screen.findByLabelText(/your api key \(masked\)/i)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: false, json: async () => ({ error: 'boom' }) })),
+    )
+    await client.refetchQueries()
+    expect(
+      await screen.findByText(/couldn't refresh your api key/i),
+    ).toBeTruthy()
+    expect(screen.getByLabelText(/your api key \(masked\)/i)).toBeTruthy()
+    expect(screen.queryByText(/could not load your api key/i)).toBeNull()
   })
 
   it('never reveals a short or malformed key in the mask', () => {
