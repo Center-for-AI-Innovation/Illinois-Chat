@@ -303,6 +303,12 @@ html[data-admin-layout] .app-skip-nav {
   --font-montserrat-heading: 'Montserrat', sans-serif;
   --ring: #a3a3a3;
 
+  --chart-1: #ea580c;
+  --chart-2: #0d9488;
+  --chart-3: #164e63;
+  --chart-4: #fbbf24;
+  --chart-5: #f59e0b;
+
   --padding: 1rem;
   --padding-xs: calc(var(--padding) * 0.1);
   --padding-sm: calc(var(--padding) * 0.25);
@@ -586,6 +592,12 @@ html[data-input-modality='keyboard']
 /* use existing formulas dark/light as described above as much as possible and only change the primary colors as needed */
 .dark {
   color-scheme: dark;
+
+  --chart-1: #fb923c;
+  --chart-2: #2dd4bf;
+  --chart-3: #67e8f9;
+  --chart-4: #fcd34d;
+  --chart-5: #fbbf24;
 
   --foreground: #fafafa;
   --background: #081735;
