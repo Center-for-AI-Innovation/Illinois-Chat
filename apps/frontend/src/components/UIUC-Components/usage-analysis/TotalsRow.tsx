@@ -1,7 +1,6 @@
 import { MessageSquare, MessagesSquare, Users } from 'lucide-react'
 
 import { formatDelta } from './formatDelta'
-import { RANGE_TOTALS_ENABLED } from './range-totals'
 import { StatCard } from './StatCard'
 
 export interface TotalsCounts {
@@ -13,7 +12,7 @@ export interface TotalsCounts {
 export interface TotalsRowProps {
   /** Conversations in the selected range (from getConversationStats). */
   conversations: number
-  /** People and Messages: all time until RANGE_TOTALS_ENABLED. */
+  /** People and Messages in the selected range. */
   people: number
   messages: number
   /** Previous period of equal length; null for All time. */
@@ -36,7 +35,6 @@ export function TotalsRow({
   allTime,
   since,
 }: TotalsRowProps) {
-  const showRangeDeltas = RANGE_TOTALS_ENABLED && previous != null
   const allTimeLine =
     allTime.conversations === 0 &&
     allTime.people === 0 &&
@@ -57,21 +55,13 @@ export function TotalsRow({
           label="People"
           value={people}
           icon={<Users className="size-4" />}
-          delta={
-            showRangeDeltas
-              ? formatDelta(people, previous?.people, period)
-              : null
-          }
+          delta={formatDelta(people, previous?.people, period)}
         />
         <StatCard
           label="Messages"
           value={messages}
           icon={<MessagesSquare className="size-4" />}
-          delta={
-            showRangeDeltas
-              ? formatDelta(messages, previous?.messages, period)
-              : null
-          }
+          delta={formatDelta(messages, previous?.messages, period)}
         />
       </div>
       <p className="text-sm leading-5 text-(--foreground-subtle)">

@@ -15,6 +15,38 @@ describe('downloadConversationHistory', () => {
     })
   })
 
+  it('forwards the date range as query params, and omits it for all time', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ message: 'ok' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    )
+
+    await downloadConversationHistory('CS101', {
+      from: '2026-03-01T00:00:00-06:00',
+      to: '2026-03-30T00:00:00-05:00',
+    })
+    const rangedUrl = new URL(
+      String(fetchSpy.mock.calls.at(-1)![0]),
+      'http://localhost',
+    )
+    expect(rangedUrl.pathname).toBe('/api/UIUC-api/downloadConvoHistory')
+    expect(rangedUrl.searchParams.get('course_name')).toBe('CS101')
+    expect(rangedUrl.searchParams.get('from_date')).toBe(
+      '2026-03-01T00:00:00-06:00',
+    )
+    expect(rangedUrl.searchParams.get('to_date')).toBe(
+      '2026-03-30T00:00:00-05:00',
+    )
+
+    await downloadConversationHistory('CS101', {})
+    expect(String(fetchSpy.mock.calls.at(-1)![0])).toBe(
+      '/api/UIUC-api/downloadConvoHistory?course_name=CS101',
+    )
+    fetchSpy.mockRestore()
+  })
+
   it('returns message for JSON responses', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response(JSON.stringify({ message: 'ok' }), {

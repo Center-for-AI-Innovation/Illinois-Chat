@@ -4,6 +4,7 @@ import { withAuth, type AuthenticatedRequest } from '~/utils/authMiddleware'
 import { getBackendUrl } from '~/utils/apiUtils'
 import { withCourseOwnerOrAdminAccess } from '~/server/authorization'
 import { getLogger } from '~/utils/server/log'
+import { isValidDateParam } from '~/utils/server/dateParam'
 import { requestIdHeaders } from '~/utils/server/backendFetch'
 
 const log = getLogger('api.downloadConvoHistory')
@@ -16,7 +17,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
-  const { course_name } = req.query
+  const { course_name, from_date, to_date } = req.query
 
   if (!course_name || typeof course_name !== 'string') {
     return res.status(400).json({
@@ -24,10 +25,20 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
     })
   }
 
+  if (!isValidDateParam(from_date) || !isValidDateParam(to_date)) {
+    return res.status(400).json({
+      error: 'from_date and to_date must be ISO 8601 dates or datetimes',
+    })
+  }
+
   try {
     const backendUrl = `${getBackendUrl()}/export-convo-history`
     const response = await axios.get(backendUrl, {
-      params: { course_name },
+      params: {
+        course_name,
+        ...(typeof from_date === 'string' && from_date ? { from_date } : {}),
+        ...(typeof to_date === 'string' && to_date ? { to_date } : {}),
+      },
       responseType: 'arraybuffer',
       headers: requestIdHeaders(),
     })

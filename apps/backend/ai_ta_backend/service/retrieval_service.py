@@ -996,7 +996,7 @@ class RetrievalService:
                 "total_count": 0,
             }
 
-    def getProjectStats(self, project_name: str) -> ProjectStats:
+    def getProjectStats(self, project_name: str, from_date: str = "", to_date: str = "") -> ProjectStats:
         """
         Get statistics for a project.
 
@@ -1013,7 +1013,7 @@ class RetrievalService:
                 - avg_messages_per_conversation (float): Average messages per conversation
         """
         # Project stats live on the host main DB, not on a project's external DB.
-        return self.conn_manager.get_sql_db().getProjectStats(project_name)
+        return self.conn_manager.get_sql_db().getProjectStats(project_name, from_date, to_date)
 
     def getWeeklyTrends(self, project_name: str) -> List[WeeklyMetric]:
         """
@@ -1029,7 +1029,7 @@ class RetrievalService:
         # Weekly trends are computed from host conversation/message tables.
         return self.conn_manager.get_sql_db().getWeeklyTrends(project_name)
 
-    def getModelUsageCounts(self, project_name: str) -> List[ModelUsage]:
+    def getModelUsageCounts(self, project_name: str, from_date: str = "", to_date: str = "") -> List[ModelUsage]:
         """
         Get counts of different models used in conversations for a project.
 
@@ -1042,7 +1042,7 @@ class RetrievalService:
         """
         try:
             # Model usage counts are computed from host conversation/message tables.
-            return self.conn_manager.get_sql_db().getModelUsageCounts(project_name)
+            return self.conn_manager.get_sql_db().getModelUsageCounts(project_name, from_date, to_date)
 
         except Exception as e:
             logger.exception("fetching model usage counts failed course=%s", project_name)

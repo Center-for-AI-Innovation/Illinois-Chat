@@ -23,12 +23,15 @@ export function UsageAnalysisHeader({
   selection,
   onSelectionChange,
   conversationCount,
+  exportRange,
 }: {
   courseName: string
   selection: UsageRangeSelection
   onSelectionChange: (selection: UsageRangeSelection) => void
   /** Conversations in the selected range; Export is disabled at 0. */
   conversationCount: number
+  /** Selected range (undefined for All time); Export downloads only this range. */
+  exportRange?: { from?: string; to?: string }
 }) {
   const [customOpen, setCustomOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
@@ -36,7 +39,7 @@ export function UsageAnalysisHeader({
   const handleExport = async () => {
     setExporting(true)
     try {
-      const result = await downloadConversationHistory(courseName)
+      const result = await downloadConversationHistory(courseName, exportRange)
       toast(result.message)
     } finally {
       setExporting(false)

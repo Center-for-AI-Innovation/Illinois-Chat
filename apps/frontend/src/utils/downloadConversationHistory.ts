@@ -5,10 +5,14 @@ interface DownloadResult {
 // Client-side function for downloading conversation history
 export const downloadConversationHistory = async (
   courseName: string,
+  range?: { from?: string; to?: string },
 ): Promise<DownloadResult> => {
   try {
+    const params = new URLSearchParams({ course_name: courseName })
+    if (range?.from) params.set('from_date', range.from)
+    if (range?.to) params.set('to_date', range.to)
     const response = await fetch(
-      `/api/UIUC-api/downloadConvoHistory?course_name=${courseName}`,
+      `/api/UIUC-api/downloadConvoHistory?${params.toString()}`,
       { method: 'GET' },
     )
 

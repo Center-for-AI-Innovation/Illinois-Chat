@@ -1,12 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
-const flag = vi.hoisted(() => ({ enabled: false }))
-vi.mock('../range-totals', () => ({
-  get RANGE_TOTALS_ENABLED() {
-    return flag.enabled
-  },
-}))
+import { describe, expect, it } from 'vitest'
 
 import { TotalsRow } from '../TotalsRow'
 
@@ -20,25 +13,15 @@ const base = {
   since: 'Aug 26, 2026',
 }
 
-afterEach(() => {
-  flag.enabled = false
-})
-
 describe('TotalsRow', () => {
-  it('shows the conversations delta and hides People and Messages deltas while range totals are off', () => {
+  it('shows a delta on all three cards', () => {
     render(<TotalsRow {...base} />)
     expect(screen.getByText('↑ 20% vs. previous 30 days')).toBeTruthy()
-    expect(screen.getAllByText(/previous 30 days/).length).toBe(1)
-  })
-
-  it('shows all three deltas when range totals are on', () => {
-    flag.enabled = true
-    render(<TotalsRow {...base} />)
-    expect(screen.getAllByText(/previous 30 days/).length).toBe(3)
+    expect(screen.getByText('↑ 50% vs. previous 30 days')).toBeTruthy()
+    expect(screen.getByText('↑ 100% vs. previous 30 days')).toBeTruthy()
   })
 
   it('hides every delta for All time', () => {
-    flag.enabled = true
     render(<TotalsRow {...base} previous={null} period={null} />)
     expect(screen.queryByText(/previous/)).toBeNull()
   })

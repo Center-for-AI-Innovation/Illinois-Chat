@@ -58,6 +58,51 @@ describe('UIUC-api/downloadConvoHistory', () => {
     expect(res2.send).toHaveBeenCalled()
   })
 
+  it('forwards from_date and to_date to the backend, and omits them when absent', async () => {
+    hoisted.axiosGet.mockResolvedValue({
+      headers: { 'content-type': 'application/zip' },
+      data: Buffer.from('zip'),
+    })
+    await handler(
+      createMockReq({
+        method: 'GET',
+        query: {
+          course_name: 'CS101',
+          from_date: '2026-03-01T00:00:00-06:00',
+          to_date: '2026-03-30T00:00:00-05:00',
+        },
+      }) as any,
+      createMockRes() as any,
+    )
+    expect(hoisted.axiosGet.mock.calls.at(-1)![1].params).toEqual({
+      course_name: 'CS101',
+      from_date: '2026-03-01T00:00:00-06:00',
+      to_date: '2026-03-30T00:00:00-05:00',
+    })
+
+    await handler(
+      createMockReq({ method: 'GET', query: { course_name: 'CS101' } }) as any,
+      createMockRes() as any,
+    )
+    expect(hoisted.axiosGet.mock.calls.at(-1)![1].params).toEqual({
+      course_name: 'CS101',
+    })
+    hoisted.axiosGet.mockReset()
+  })
+
+  it('returns 400 for an invalid from_date or to_date', async () => {
+    hoisted.axiosGet.mockReset()
+    for (const query of [
+      { course_name: 'CS101', from_date: 'nope' },
+      { course_name: 'CS101', to_date: '2026-13-45' },
+    ]) {
+      const res = createMockRes()
+      await handler(createMockReq({ method: 'GET', query }) as any, res as any)
+      expect(res.status).toHaveBeenCalledWith(400)
+    }
+    expect(hoisted.axiosGet).not.toHaveBeenCalled()
+  })
+
   it('handles JSON response that is not the S3 download case', async () => {
     hoisted.axiosGet.mockResolvedValueOnce({
       headers: { 'content-type': 'application/json' },

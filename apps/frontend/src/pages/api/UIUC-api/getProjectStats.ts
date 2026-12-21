@@ -4,12 +4,13 @@ import { withAuth, type AuthenticatedRequest } from '~/utils/authMiddleware'
 import { getBackendUrl } from '~/utils/apiUtils'
 import { withCourseOwnerOrAdminAccess } from '~/server/authorization'
 import { getLogger } from '~/utils/server/log'
+import { isValidDateParam } from '~/utils/server/dateParam'
 import { backendFetch, statusForBrowser } from '~/utils/server/backendFetch'
 
 const log = getLogger('api.getProjectStats')
 
 async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
-  const { project_name } = req.body
+  const { project_name, from_date, to_date } = req.body
 
   if (!project_name) {
     return res
@@ -17,10 +18,19 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
       .json({ error: 'Missing required project_name parameter' })
   }
 
+  if (!isValidDateParam(from_date) || !isValidDateParam(to_date)) {
+    return res.status(400).json({
+      error: 'from_date and to_date must be ISO 8601 dates or datetimes',
+    })
+  }
+
   try {
-    const response = await backendFetch(
-      `${getBackendUrl()}/getProjectStats?project_name=${project_name}`,
-    )
+    const url = new URL(`${getBackendUrl()}/getProjectStats`)
+    url.searchParams.append('project_name', project_name)
+    if (from_date) url.searchParams.append('from_date', from_date)
+    if (to_date) url.searchParams.append('to_date', to_date)
+
+    const response = await backendFetch(url.toString())
 
     if (!response.ok) {
       log.error('backend project stats request failed', {
