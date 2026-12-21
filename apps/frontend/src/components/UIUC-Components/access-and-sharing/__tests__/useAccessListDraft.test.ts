@@ -221,6 +221,20 @@ describe('useAccessListDraft', () => {
     })
   })
 
+  it('promoting an unsaved member leaves nothing pending in Members', () => {
+    const { result } = setup()
+    act(() => {
+      result.current.add('members', 'n@illinois.edu')
+    })
+    act(() => result.current.promote('n@illinois.edu'))
+    expect(result.current.payloadFor('members')).toEqual({})
+    expect(result.current.changeCount('members')).toBe(0)
+
+    act(() => result.current.reset('admins'))
+    expect(result.current.isDirty).toBe(false)
+    expect(result.current.changeCount('members')).toBe(0)
+  })
+
   it('reset(kind) keeps the other list pending', () => {
     const { result } = setup()
     act(() => {

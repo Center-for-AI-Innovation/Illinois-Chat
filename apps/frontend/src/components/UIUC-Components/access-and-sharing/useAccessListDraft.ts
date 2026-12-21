@@ -43,10 +43,12 @@ export function useAccessListDraft({
   admins,
   superAdmins = [],
 }: Options) {
+  // Users added this session, by list kind.
   const [added, setAdded] = useState<Record<ListKind, string[]>>({
     members: [],
     admins: [],
   })
+  // Users removed this session, by list kind.
   const [removed, setRemoved] = useState<Record<ListKind, string[]>>({
     members: [],
     admins: [],
@@ -201,8 +203,9 @@ export function useAccessListDraft({
   const promote = useCallback((email: string) => {
     const e = norm(email)
     setPromoted((p) => (p.includes(e) ? p : [...p, e]))
+    // An unsaved member moves to Admins outright, so no Members save picks them up.
     setAdded((a) => ({
-      ...a,
+      members: a.members.filter((x) => x !== e),
       admins: a.admins.includes(e) ? a.admins : [...a.admins, e],
     }))
   }, [])
