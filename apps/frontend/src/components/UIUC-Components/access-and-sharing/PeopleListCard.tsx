@@ -52,7 +52,7 @@ interface Props {
   changeCount: number
   /** This list is being saved. */
   saving: boolean
-  /** Update must wait: this list is saving, or a save would clash. */
+  /** Update must wait: a save is running on the page. */
   busy: boolean
   saveFailed: boolean
   /** Row to flash because the person was typed again. */

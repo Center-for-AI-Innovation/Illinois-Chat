@@ -70,8 +70,11 @@ export function accessLevelOf(m: {
 export function AccessControlCard({
   level,
   onChange,
+  busy = false,
 }: {
   level: AccessLevel
+  /** A save is running on the page. */
+  busy?: boolean
   /** Resolves false when the save failed. */
   onChange: (level: AccessLevel) => Promise<boolean>
 }) {
@@ -113,7 +116,7 @@ export function AccessControlCard({
           <Select
             value={level}
             onValueChange={(v) => void change(v as AccessLevel)}
-            disabled={saving}
+            disabled={saving || busy}
           >
             <SelectTrigger aria-label="Change access" className="w-[160px]">
               <SelectValue>Change access</SelectValue>
@@ -137,6 +140,7 @@ export function AccessControlCard({
                 variant="outline"
                 size="sm"
                 className="mt-2"
+                disabled={saving || busy}
                 onClick={() => void change(failed)}
               >
                 Try again

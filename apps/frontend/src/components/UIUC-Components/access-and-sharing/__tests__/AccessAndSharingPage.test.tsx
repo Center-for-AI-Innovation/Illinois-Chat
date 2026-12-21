@@ -203,6 +203,31 @@ describe('AccessAndSharingPage', () => {
     )
   })
 
+  it('disables every save while one is running', async () => {
+    let finish!: (ok: boolean) => void
+    state.call.mockReturnValue(new Promise((r) => (finish = r)))
+    renderPage()
+    const members = within(card('Members'))
+    const admins = within(card('Administrators'))
+    await userEvent.type(
+      members.getByLabelText('Add members by email'),
+      'new@illinois.edu{Enter}',
+    )
+    await userEvent.type(
+      admins.getByLabelText('Add admins by email'),
+      'boss@illinois.edu{Enter}',
+    )
+    await userEvent.click(members.getByRole('button', { name: 'Update' }))
+    expect(admins.getByRole('button', { name: 'Update' })).toBeDisabled()
+    expect(screen.getByLabelText('Change access')).toBeDisabled()
+
+    finish(true)
+    await waitFor(() =>
+      expect(admins.getByRole('button', { name: 'Update' })).toBeEnabled(),
+    )
+    expect(screen.getByLabelText('Change access')).toBeEnabled()
+  })
+
   it('keeps the input and shows the reason for an invalid email', async () => {
     renderPage()
     const members = within(card('Members'))

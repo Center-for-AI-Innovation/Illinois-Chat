@@ -71,7 +71,8 @@ export function AccessAndSharingPage({ courseName }: { courseName: string }) {
   })
   const guard = useUnsavedChangesGuard(draft.isDirty)
 
-  const [saving, setSaving] = useState<ListKind | null>(null)
+  // Any save disables every Update: parallel saves overwrite each other's fields.
+  const [saving, setSaving] = useState<ListKind | 'access' | null>(null)
   const [failedFrom, setFailedFrom] = useState<ListKind | null>(null)
   const [highlight, setHighlight] = useState<
     { kind: ListKind; email: string } | undefined
@@ -84,12 +85,14 @@ export function AccessAndSharingPage({ courseName }: { courseName: string }) {
 
   const changeAccess = async (level: AccessLevel) => {
     const fields = ACCESS_OPTIONS.find((o) => o.level === level)!.fields
+    setSaving('access')
     const ok = await saveCourseFields({
       courseName,
       fields,
       refetch,
       queryClient,
     })
+    setSaving(null)
     if (ok) showSuccessToast('Access updated', 'Access updated')
     return ok
   }
@@ -130,16 +133,13 @@ export function AccessAndSharingPage({ courseName }: { courseName: string }) {
   const level = metadata ? accessLevelOf(metadata) : 'private'
   const failedLoad = metadataQuery.isError && !loaded
 
-  // Only an admin save with a promotion also writes Members.
-  const promoting = !!draft.payloadFor('admins').approved_emails_list
-
   const peopleProps = (kind: ListKind) => ({
     kind,
     names,
     rows: draft.rows(kind),
     changeCount: draft.changeCount(kind),
     saving: saving === kind,
-    busy: saving === kind || (saving !== null && promoting),
+    busy: saving !== null,
     saveFailed: failedFrom === kind,
     highlight: highlight?.email,
     unavailable: !loaded,
@@ -191,7 +191,11 @@ export function AccessAndSharingPage({ courseName }: { courseName: string }) {
           </h2>
           <ChatbotLinkCard courseName={courseName} />
           {loaded && (
-            <AccessControlCard level={level} onChange={changeAccess} />
+            <AccessControlCard
+              level={level}
+              onChange={changeAccess}
+              busy={saving !== null}
+            />
           )}
         </section>
 
