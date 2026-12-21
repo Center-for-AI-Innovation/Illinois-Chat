@@ -9,13 +9,18 @@ vi.mock('sonner', () => ({ toast: vi.fn() }))
 
 import { UsageAnalysisHeader } from '../UsageAnalysisHeader'
 
-function setup(count: number, onChange = vi.fn()) {
+function setup(
+  count: number,
+  onChange = vi.fn(),
+  exportRange?: { from?: string; to?: string },
+) {
   render(
     <UsageAnalysisHeader
       courseName="my-bot"
       selection={{ preset: 'last30' }}
       onSelectionChange={onChange}
       conversationCount={count}
+      exportRange={exportRange}
     />,
   )
   return onChange
@@ -42,7 +47,21 @@ describe('UsageAnalysisHeader', () => {
     const button = screen.getByRole('button', { name: /Export conversations/ })
     expect((button as HTMLButtonElement).disabled).toBe(false)
     fireEvent.click(button)
-    await waitFor(() => expect(download).toHaveBeenCalledWith('my-bot'))
+    await waitFor(() =>
+      expect(download).toHaveBeenCalledWith('my-bot', undefined),
+    )
+  })
+
+  it('exports only the selected range', async () => {
+    const range = {
+      from: '2026-03-01T00:00:00-06:00',
+      to: '2026-03-30T00:00:00-05:00',
+    }
+    setup(5, vi.fn(), range)
+    fireEvent.click(
+      screen.getByRole('button', { name: /Export conversations/ }),
+    )
+    await waitFor(() => expect(download).toHaveBeenCalledWith('my-bot', range))
   })
 
   it('disables Export when the range has no conversations', () => {

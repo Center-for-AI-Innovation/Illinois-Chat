@@ -646,9 +646,50 @@ class SQLDatabase:
             return [], 0
 
 
+    def _getProjectStatsForRange(self, project_name: str, from_dt, to_dt) -> ProjectStats:
+        """Project stats for a created_at range, computed from conversations/messages.
+
+        Bounds use the same edges as getConversationsCreatedAtByCourse: >= from, <= to
+        (to_dt is already shifted to the start of the next day by to_utc_datetime).
+        Messages are user messages only, matching the all-time project_stats trigger.
+        """
+        convo_filters = [models.Conversations.project_name == project_name]
+        if from_dt:
+            convo_filters.append(models.Conversations.created_at >= from_dt)
+        if to_dt:
+            convo_filters.append(models.Conversations.created_at <= to_dt)
+
+        convo_query = select(func.count(models.Conversations.id),
+                             func.count(func.distinct(models.Conversations.user_email))).where(*convo_filters)
+        message_query = (select(func.count(models.Messages.id)).select_from(models.Messages).join(
+            models.Conversations, models.Messages.conversation_id == models.Conversations.id).where(
+                *convo_filters, models.Messages.role == 'user'))
+
+        with self.get_session() as session:
+            total_conversations, unique_users = session.execute(convo_query).one()
+            total_messages = session.execute(message_query).scalar()
+
+        total_conversations = int(total_conversations or 0)
+        unique_users = int(unique_users or 0)
+        total_messages = int(total_messages or 0)
+        return ProjectStats(
+            total_messages=total_messages,
+            total_conversations=total_conversations,
+            unique_users=unique_users,
+            avg_conversations_per_user=float(round(total_conversations / unique_users, 2)) if unique_users else 0.0,
+            avg_messages_per_user=float(round(total_messages / unique_users, 2)) if unique_users else 0.0,
+            avg_messages_per_conversation=float(round(total_messages / total_conversations, 2))
+            if total_conversations else 0.0)
+
+
     @_host_only
-    def getProjectStats(self, project_name: str) -> ProjectStats:
+    def getProjectStats(self, project_name: str, from_date: str = "", to_date: str = "") -> ProjectStats:
         try:
+            from_dt = to_utc_datetime(from_date)
+            to_dt = to_utc_datetime(to_date, end_of_day=True)
+            if from_dt or to_dt:
+                return self._getProjectStatsForRange(project_name, from_dt, to_dt)
+
             query = (
                 select(models.ProjectStats.total_messages, models.ProjectStats.total_conversations,
                        models.ProjectStats.unique_users)
@@ -716,22 +757,30 @@ class SQLDatabase:
 
 
     @_host_only
-    def getModelUsageCounts(self, project_name: str) -> List[ModelUsage]:
+    def getModelUsageCounts(self, project_name: str, from_date: str = "", to_date: str = "") -> List[ModelUsage]:
+        # count_models_by_project_v2 filters created_at >= start and < end; to_utc_datetime shifts
+        # to_date to the start of the next day, so the whole last day is included.
+        from_dt = to_utc_datetime(from_date)
+        to_dt = to_utc_datetime(to_date, end_of_day=True)
+        # The function takes naive timestamps; created_at is stored as naive UTC.
+        start = from_dt.replace(tzinfo=None) if from_dt else None
+        end = to_dt.replace(tzinfo=None) if to_dt else None
+
         with self.get_session() as session:
-            response = session.query(func.count_models_by_project(project_name)).all()
-            if response and hasattr(response, 'data'):
-                total_count = sum(item['count'] for item in response.data if item.get('model'))
+            rows = session.execute(
+                text("SELECT model, count FROM count_models_by_project_v2(:project_name, :start_date, :end_date)"), {
+                    "project_name": project_name,
+                    "start_date": start,
+                    "end_date": end
+                }).all()
 
-                model_counts = []
-                for item in response.data:
-                    if item.get('model'):
-                        percentage = round((item['count'] / total_count * 100), 2) if total_count > 0 else 0
-                        model_counts.append(
-                            ModelUsage(model_name=item['model'], count=item['count'], percentage=percentage))
-
-                return model_counts
-
-        return []
+        rows = [(r[0], int(r[1])) for r in rows if r[0]]
+        total_count = sum(count for _, count in rows)
+        return [
+            ModelUsage(model_name=model, count=count,
+                       percentage=round((count / total_count * 100), 2) if total_count > 0 else 0)
+            for model, count in rows
+        ]
 
 
     @_host_only

@@ -58,6 +58,38 @@ describe('UIUC-api/downloadConvoHistory', () => {
     expect(res2.send).toHaveBeenCalled()
   })
 
+  it('forwards from_date and to_date to the backend, and omits them when absent', async () => {
+    hoisted.axiosGet.mockResolvedValue({
+      headers: { 'content-type': 'application/zip' },
+      data: Buffer.from('zip'),
+    })
+    await handler(
+      createMockReq({
+        method: 'GET',
+        query: {
+          course_name: 'CS101',
+          from_date: '2026-03-01T00:00:00-06:00',
+          to_date: '2026-03-30T00:00:00-05:00',
+        },
+      }) as any,
+      createMockRes() as any,
+    )
+    expect(hoisted.axiosGet.mock.calls.at(-1)![1].params).toEqual({
+      course_name: 'CS101',
+      from_date: '2026-03-01T00:00:00-06:00',
+      to_date: '2026-03-30T00:00:00-05:00',
+    })
+
+    await handler(
+      createMockReq({ method: 'GET', query: { course_name: 'CS101' } }) as any,
+      createMockRes() as any,
+    )
+    expect(hoisted.axiosGet.mock.calls.at(-1)![1].params).toEqual({
+      course_name: 'CS101',
+    })
+    hoisted.axiosGet.mockReset()
+  })
+
   it('handles JSON response that is not the S3 download case', async () => {
     hoisted.axiosGet.mockResolvedValueOnce({
       headers: { 'content-type': 'application/json' },

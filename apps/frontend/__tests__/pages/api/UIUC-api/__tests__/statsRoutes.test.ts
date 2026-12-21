@@ -174,6 +174,46 @@ describe('UIUC-api stats routes', () => {
     fetchSpy.mockRestore()
   })
 
+  it('handlers forward from_date/to_date to the backend, and omit them when absent', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+    )
+    const lastUrl = () => new URL(String(fetchSpy.mock.calls.at(-1)![0]))
+    const from_date = '2026-03-01T00:00:00-06:00'
+    const to_date = '2026-03-30T00:00:00-05:00'
+
+    for (const [handler, path] of [
+      [getProjectStatsHandler, '/getProjectStats'],
+      [getModelUsageCountsHandler, '/getModelUsageCounts'],
+    ] as const) {
+      await handler(
+        createMockReq({
+          method: 'POST',
+          body: { project_name: 'CS101', from_date, to_date },
+        }) as any,
+        createMockRes() as any,
+      )
+      expect(lastUrl().pathname).toBe(path)
+      expect(lastUrl().searchParams.get('project_name')).toBe('CS101')
+      expect(lastUrl().searchParams.get('from_date')).toBe(from_date)
+      expect(lastUrl().searchParams.get('to_date')).toBe(to_date)
+
+      await handler(
+        createMockReq({
+          method: 'POST',
+          body: { project_name: 'CS101' },
+        }) as any,
+        createMockRes() as any,
+      )
+      expect(lastUrl().search).toBe('?project_name=CS101')
+    }
+    fetchSpy.mockRestore()
+  })
+
   it('handlers return 500 when fetch throws', async () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')

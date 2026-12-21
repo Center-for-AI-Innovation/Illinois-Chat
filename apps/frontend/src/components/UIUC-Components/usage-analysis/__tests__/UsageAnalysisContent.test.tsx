@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({
   conversationCalls: [] as unknown[][],
+  projectCalls: [] as unknown[][],
+  modelCalls: [] as unknown[][],
   total: 0,
 }))
 
@@ -23,19 +25,25 @@ vi.mock('~/hooks/queries/useFetchConversationStats', () => ({
   },
 }))
 vi.mock('~/hooks/queries/useFetchProjectStats', () => ({
-  useFetchProjectStats: () => ({
-    data: {
-      total_conversations: state.total,
-      total_messages: 0,
-      unique_users: 0,
-      avg_conversations_per_user: 0,
-      avg_messages_per_user: 0,
-      avg_messages_per_conversation: 0,
-    },
-  }),
+  useFetchProjectStats: (...args: unknown[]) => {
+    state.projectCalls.push(args)
+    return {
+      data: {
+        total_conversations: state.total,
+        total_messages: 0,
+        unique_users: 0,
+        avg_conversations_per_user: 0,
+        avg_messages_per_user: 0,
+        avg_messages_per_conversation: 0,
+      },
+    }
+  },
 }))
 vi.mock('~/hooks/queries/useFetchModelUsage', () => ({
-  useFetchModelUsage: () => ({ data: [] }),
+  useFetchModelUsage: (...args: unknown[]) => {
+    state.modelCalls.push(args)
+    return { data: [] }
+  },
 }))
 vi.mock('~/hooks/queries/useFetchCourseMetadata', () => ({
   useFetchCourseMetadata: () => ({ data: { is_private: false } }),
@@ -51,6 +59,8 @@ import { UsageAnalysisContent } from '../UsageAnalysisContent'
 
 beforeEach(() => {
   state.conversationCalls = []
+  state.projectCalls = []
+  state.modelCalls = []
 })
 
 describe('UsageAnalysisContent', () => {
@@ -99,5 +109,20 @@ describe('UsageAnalysisContent', () => {
       (c) => (c[1] as { from?: string } | undefined)?.from,
     )
     expect(withRange.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('passes the selected range to project stats, previous-period stats and model usage', () => {
+    state.total = 5
+    render(<UsageAnalysisContent courseName="bot" />)
+    const range = state.conversationCalls[0]![1] as { from: string; to: string }
+    expect(range.from).toBeTruthy()
+    // current range, previous period (enabled), then all time (no range)
+    expect(state.projectCalls[0]![1]).toEqual(range)
+    const previous = state.projectCalls[1]![1] as { from: string }
+    expect(previous.from).toBeTruthy()
+    expect(previous.from).not.toBe(range.from)
+    expect(state.projectCalls[1]![2]).toEqual({ enabled: true })
+    expect(state.projectCalls[2]![1]).toBeUndefined()
+    expect(state.modelCalls[0]![1]).toEqual(range)
   })
 })

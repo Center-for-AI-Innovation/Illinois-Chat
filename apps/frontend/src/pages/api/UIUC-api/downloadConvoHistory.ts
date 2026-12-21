@@ -16,7 +16,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
-  const { course_name } = req.query
+  const { course_name, from_date, to_date } = req.query
 
   if (!course_name || typeof course_name !== 'string') {
     return res.status(400).json({
@@ -27,7 +27,11 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
   try {
     const backendUrl = `${getBackendUrl()}/export-convo-history`
     const response = await axios.get(backendUrl, {
-      params: { course_name },
+      params: {
+        course_name,
+        ...(typeof from_date === 'string' && from_date ? { from_date } : {}),
+        ...(typeof to_date === 'string' && to_date ? { to_date } : {}),
+      },
       responseType: 'arraybuffer',
       headers: requestIdHeaders(),
     })

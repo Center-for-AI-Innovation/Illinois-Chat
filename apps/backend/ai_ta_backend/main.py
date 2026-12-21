@@ -903,7 +903,10 @@ def get_project_stats(service: RetrievalService) -> Response:
   if project_name == '':
     abort(400, description="Missing required parameter: 'project_name' must be provided.")
 
-  project_stats = service.getProjectStats(project_name)
+  from_date = request.args.get('from_date', default='', type=str)
+  to_date = request.args.get('to_date', default='', type=str)
+
+  project_stats = service.getProjectStats(project_name, from_date, to_date)
 
   response = jsonify(project_stats)
   response.headers.add('Access-Control-Allow-Origin', '*')
@@ -937,7 +940,10 @@ def get_model_usage_counts(service: RetrievalService) -> Response:
   if project_name == '':
     abort(400, description="Missing required parameter: 'project_name' must be provided.")
 
-  model_counts = service.getModelUsageCounts(project_name)
+  from_date = request.args.get('from_date', default='', type=str)
+  to_date = request.args.get('to_date', default='', type=str)
+
+  model_counts = service.getModelUsageCounts(project_name, from_date, to_date)
 
   response = jsonify(model_counts)
   response.headers.add('Access-Control-Allow-Origin', '*')

@@ -15,7 +15,7 @@ interface ModelUsage {
 export default withCourseOwnerOrAdminAccess()(handler)
 
 async function handler(req: any, res: any) {
-  const { project_name } = req.body
+  const { project_name, from_date, to_date } = req.body
 
   if (!project_name) {
     return res
@@ -24,9 +24,12 @@ async function handler(req: any, res: any) {
   }
 
   try {
-    const response = await backendFetch(
-      `${getBackendUrl()}/getModelUsageCounts?project_name=${project_name}`,
-    )
+    const url = new URL(`${getBackendUrl()}/getModelUsageCounts`)
+    url.searchParams.append('project_name', project_name)
+    if (from_date) url.searchParams.append('from_date', from_date)
+    if (to_date) url.searchParams.append('to_date', to_date)
+
+    const response = await backendFetch(url.toString())
 
     if (!response.ok) {
       const errorText = await response.text()

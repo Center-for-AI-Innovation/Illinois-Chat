@@ -12,7 +12,6 @@ import { ConversationsHistogram } from './ConversationsHistogram'
 import { EngagementCard } from './EngagementCard'
 import { buildHistogramSlots } from './histogram-slots'
 import { ModelsUsedCard } from './ModelsUsedCard'
-import { RANGE_TOTALS_ENABLED } from './range-totals'
 import { TotalsRow } from './TotalsRow'
 import { UsageAnalysisHeader } from './UsageAnalysisHeader'
 import { UsageEmptyState } from './UsageEmptyState'
@@ -39,16 +38,14 @@ export function UsageAnalysisContent({ courseName }: { courseName: string }) {
   // All time: the "since" date, and the start of the All time histogram.
   const allTimeConversations = useFetchConversationStats(courseName)
 
-  // Until range filters exist on these endpoints they are all-time.
-  const totalsRange = RANGE_TOTALS_ENABLED ? statsRange : undefined
-  const projectStats = useFetchProjectStats(courseName, totalsRange)
+  const projectStats = useFetchProjectStats(courseName, statsRange)
   const previousProject = useFetchProjectStats(
     courseName,
     range.previous ?? undefined,
-    { enabled: RANGE_TOTALS_ENABLED && range.previous != null },
+    { enabled: range.previous != null },
   )
   const allTimeProject = useFetchProjectStats(courseName)
-  const modelUsage = useFetchModelUsage(courseName, totalsRange)
+  const modelUsage = useFetchModelUsage(courseName, statsRange)
 
   const earliestDay = useMemo(() => {
     const keys = Object.keys(allTimeConversations.data?.per_day ?? {})
@@ -99,6 +96,7 @@ export function UsageAnalysisContent({ courseName }: { courseName: string }) {
         selection={selection}
         onSelectionChange={setSelection}
         conversationCount={total}
+        exportRange={statsRange}
       />
 
       {conversations.isError && (
