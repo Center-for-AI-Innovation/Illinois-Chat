@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 
+import { DEFAULT_SYSTEM_PROMPT } from '~/utils/app/const'
 import { type AllLLMProviders } from '~/utils/modelProviders/LLMProvider'
 import { getDefaultApiModelId } from './apiModelOptions'
 
 export const DEFAULT_TOP_N = 100
 export const MIN_TOP_N = 1
 export const MAX_TOP_N = 200
-export const DEFAULT_SYSTEM_PROMPT =
-  'You are a helpful AI assistant. Follow instructions carefully. Respond using markdown.'
 
 // Whole numbers from MIN_TOP_N to MAX_TOP_N. The 200 cap is a UI limit only.
 export function parseTopN(input: string): number | null {
