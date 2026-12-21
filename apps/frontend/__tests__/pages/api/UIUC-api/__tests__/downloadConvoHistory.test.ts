@@ -90,6 +90,19 @@ describe('UIUC-api/downloadConvoHistory', () => {
     hoisted.axiosGet.mockReset()
   })
 
+  it('returns 400 for an invalid from_date or to_date', async () => {
+    hoisted.axiosGet.mockReset()
+    for (const query of [
+      { course_name: 'CS101', from_date: 'nope' },
+      { course_name: 'CS101', to_date: '2026-13-45' },
+    ]) {
+      const res = createMockRes()
+      await handler(createMockReq({ method: 'GET', query }) as any, res as any)
+      expect(res.status).toHaveBeenCalledWith(400)
+    }
+    expect(hoisted.axiosGet).not.toHaveBeenCalled()
+  })
+
   it('handles JSON response that is not the S3 download case', async () => {
     hoisted.axiosGet.mockResolvedValueOnce({
       headers: { 'content-type': 'application/json' },

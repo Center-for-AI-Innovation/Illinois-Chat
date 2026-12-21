@@ -68,6 +68,7 @@ from ai_ta_backend.service.sentry_service import SentryService
 from ai_ta_backend.utils.email.send_transactional_email import send_email
 from ai_ta_backend.utils.pubmed_extraction import extractPubmedData
 from ai_ta_backend.utils.rerun_webcrawl_for_project import webscrape_documents
+from ai_ta_backend.utils.datetime_utils import to_utc_datetime
 from ai_ta_backend.rabbitmq.rmqueue import Queue
 from ai_ta_backend.rabbitmq.ingest_canvas import CanvasError, IngestCanvas
 
@@ -896,6 +897,15 @@ def pubmedExtraction():
   return response
 
 
+def _validate_date_params(*values: str) -> None:
+  """Abort with 400 when a from_date/to_date is not an ISO date or datetime."""
+  for value in values:
+    try:
+      to_utc_datetime(value)
+    except ValueError:
+      abort(400, description="Invalid date: 'from_date' and 'to_date' must be ISO 8601 dates or datetimes.")
+
+
 @app.route('/getProjectStats', methods=['GET'])
 def get_project_stats(service: RetrievalService) -> Response:
   project_name = request.args.get('project_name', default='', type=str)
@@ -905,6 +915,8 @@ def get_project_stats(service: RetrievalService) -> Response:
 
   from_date = request.args.get('from_date', default='', type=str)
   to_date = request.args.get('to_date', default='', type=str)
+
+  _validate_date_params(from_date, to_date)
 
   project_stats = service.getProjectStats(project_name, from_date, to_date)
 
@@ -942,6 +954,8 @@ def get_model_usage_counts(service: RetrievalService) -> Response:
 
   from_date = request.args.get('from_date', default='', type=str)
   to_date = request.args.get('to_date', default='', type=str)
+
+  _validate_date_params(from_date, to_date)
 
   model_counts = service.getModelUsageCounts(project_name, from_date, to_date)
 

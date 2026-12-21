@@ -758,15 +758,18 @@ class SQLDatabase:
 
     @_host_only
     def getModelUsageCounts(self, project_name: str, from_date: str = "", to_date: str = "") -> List[ModelUsage]:
-        # count_models_by_project_v2 filters created_at >= start and < end; to_utc_datetime shifts
-        # to_date to the start of the next day, so the whole last day is included.
+        # count_models_by_project_v2 takes timestamp-without-time-zone bounds and compares them to
+        # conversations.created_at (timestamptz); Postgres reads such a bound in the session
+        # TimeZone. So pin the session to UTC for this transaction and pass naive UTC bounds,
+        # which makes the range mean the same instants as _getProjectStatsForRange.
+        # to_utc_datetime shifts to_date to the start of the next day, so the last day is included.
         from_dt = to_utc_datetime(from_date)
         to_dt = to_utc_datetime(to_date, end_of_day=True)
-        # The function takes naive timestamps; created_at is stored as naive UTC.
         start = from_dt.replace(tzinfo=None) if from_dt else None
         end = to_dt.replace(tzinfo=None) if to_dt else None
 
         with self.get_session() as session:
+            session.execute(text("SET LOCAL TIME ZONE 'UTC'"))
             rows = session.execute(
                 text("SELECT model, count FROM count_models_by_project_v2(:project_name, :start_date, :end_date)"), {
                     "project_name": project_name,

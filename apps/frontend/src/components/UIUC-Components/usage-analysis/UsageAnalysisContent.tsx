@@ -60,9 +60,15 @@ export function UsageAnalysisContent({ courseName }: { courseName: string }) {
     return buildHistogramSlots(perDay, startDay, endDay, range.bucket)
   }, [conversations.data, isAllTime, earliestDay, range])
 
-  const isLoading = conversations.isLoading
+  const isLoading = conversations.isLoading || projectStats.isLoading
   const total = conversations.data?.total_count ?? 0
-  const hasConversations = total > 0
+  // The cards hidden by the empty state read project stats (conversations and
+  // messages tables), while the histogram and heatmap read the conversation
+  // monitor. Show the data when either source has any, so the page never
+  // shows the empty state next to non-zero People or Messages. Export uses the
+  // same check.
+  const rangeConversations = projectStats.data?.total_conversations ?? 0
+  const hasConversations = total > 0 || rangeConversations > 0
   const period = isAllTime ? null : range.label
 
   const totals = (
@@ -95,7 +101,7 @@ export function UsageAnalysisContent({ courseName }: { courseName: string }) {
         courseName={courseName}
         selection={selection}
         onSelectionChange={setSelection}
-        conversationCount={total}
+        conversationCount={Math.max(total, rangeConversations)}
         exportRange={statsRange}
       />
 

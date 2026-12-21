@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   projectCalls: [] as unknown[][],
   modelCalls: [] as unknown[][],
   total: 0,
+  projectConversations: undefined as number | undefined,
 }))
 
 vi.mock('~/hooks/queries/useFetchConversationStats', () => ({
@@ -29,7 +30,7 @@ vi.mock('~/hooks/queries/useFetchProjectStats', () => ({
     state.projectCalls.push(args)
     return {
       data: {
-        total_conversations: state.total,
+        total_conversations: state.projectConversations ?? state.total,
         total_messages: 0,
         unique_users: 0,
         avg_conversations_per_user: 0,
@@ -61,6 +62,7 @@ beforeEach(() => {
   state.conversationCalls = []
   state.projectCalls = []
   state.modelCalls = []
+  state.projectConversations = undefined
 })
 
 describe('UsageAnalysisContent', () => {
@@ -124,5 +126,20 @@ describe('UsageAnalysisContent', () => {
     expect(state.projectCalls[1]![2]).toEqual({ enabled: true })
     expect(state.projectCalls[2]![1]).toBeUndefined()
     expect(state.modelCalls[0]![1]).toEqual(range)
+  })
+
+  it('shows the data and enables Export when only project stats has conversations', () => {
+    state.total = 0
+    state.projectConversations = 4
+    render(<UsageAnalysisContent courseName="bot" />)
+    expect(screen.getByText('Engagement')).toBeTruthy()
+    expect(screen.queryByText(/No conversations in/)).toBeNull()
+    expect(
+      (
+        screen.getByRole('button', {
+          name: /Export conversations/,
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false)
   })
 })

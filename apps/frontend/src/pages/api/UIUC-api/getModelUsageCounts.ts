@@ -2,6 +2,7 @@ import { withAuth } from '~/utils/authMiddleware'
 import { getBackendUrl } from '~/utils/apiUtils'
 import { withCourseOwnerOrAdminAccess } from '~/server/authorization'
 import { getLogger } from '~/utils/server/log'
+import { isValidDateParam } from '~/utils/server/dateParam'
 import { backendFetch, statusForBrowser } from '~/utils/server/backendFetch'
 
 const log = getLogger('api.getModelUsageCounts')
@@ -21,6 +22,12 @@ async function handler(req: any, res: any) {
     return res
       .status(400)
       .json({ error: 'Missing required project_name parameter' })
+  }
+
+  if (!isValidDateParam(from_date) || !isValidDateParam(to_date)) {
+    return res.status(400).json({
+      error: 'from_date and to_date must be ISO 8601 dates or datetimes',
+    })
   }
 
   try {

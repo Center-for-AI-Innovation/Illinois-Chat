@@ -4,6 +4,7 @@ import { withAuth, type AuthenticatedRequest } from '~/utils/authMiddleware'
 import { getBackendUrl } from '~/utils/apiUtils'
 import { withCourseOwnerOrAdminAccess } from '~/server/authorization'
 import { getLogger } from '~/utils/server/log'
+import { isValidDateParam } from '~/utils/server/dateParam'
 import { requestIdHeaders } from '~/utils/server/backendFetch'
 
 const log = getLogger('api.downloadConvoHistory')
@@ -21,6 +22,12 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
   if (!course_name || typeof course_name !== 'string') {
     return res.status(400).json({
       error: 'course_name parameter is required',
+    })
+  }
+
+  if (!isValidDateParam(from_date) || !isValidDateParam(to_date)) {
+    return res.status(400).json({
+      error: 'from_date and to_date must be ISO 8601 dates or datetimes',
     })
   }
 

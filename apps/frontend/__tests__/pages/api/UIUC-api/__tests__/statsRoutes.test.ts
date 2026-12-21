@@ -214,6 +214,28 @@ describe('UIUC-api stats routes', () => {
     fetchSpy.mockRestore()
   })
 
+  it('handlers return 400 for an invalid from_date or to_date without calling the backend', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    for (const handler of [
+      getProjectStatsHandler,
+      getModelUsageCountsHandler,
+    ]) {
+      for (const body of [
+        { project_name: 'CS101', from_date: 'not-a-date' },
+        { project_name: 'CS101', to_date: ['2026-03-01'] },
+      ]) {
+        const res = createMockRes()
+        await handler(
+          createMockReq({ method: 'POST', body }) as any,
+          res as any,
+        )
+        expect(res.status).toHaveBeenCalledWith(400)
+      }
+    }
+    expect(fetchSpy).not.toHaveBeenCalled()
+    fetchSpy.mockRestore()
+  })
+
   it('handlers return 500 when fetch throws', async () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')

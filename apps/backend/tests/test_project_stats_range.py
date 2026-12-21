@@ -153,3 +153,18 @@ def test_endpoints_forward_dates():
     with main.app.test_request_context("/getModelUsageCounts?project_name=p"):
         main.get_model_usage_counts(service)
     service.getModelUsageCounts.assert_called_once_with("p", "", "")
+
+
+@pytest.mark.parametrize("path", ["/getProjectStats", "/getModelUsageCounts"])
+def test_invalid_dates_return_400(path):
+    from werkzeug.exceptions import BadRequest
+
+    from ai_ta_backend import main
+    service = MagicMock()
+    view = main.get_project_stats if path == "/getProjectStats" else main.get_model_usage_counts
+    for query in ("from_date=not-a-date", "to_date=2026-13-45"):
+        with main.app.test_request_context(f"{path}?project_name=p&{query}"):
+            with pytest.raises(BadRequest):
+                view(service)
+    service.getProjectStats.assert_not_called()
+    service.getModelUsageCounts.assert_not_called()
