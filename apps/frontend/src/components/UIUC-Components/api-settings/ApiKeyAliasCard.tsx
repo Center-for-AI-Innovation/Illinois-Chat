@@ -64,8 +64,8 @@ export function ApiKeyAliasCard({ courseName }: { courseName: string }) {
             </Badge>
           </div>
           <p className="text-muted-foreground max-w-[560px] text-sm leading-5">
-            One key for your whole account. It works with every chatbot you can
-            access, not just this one.
+            One key for your whole account. It works with every chatbot you own
+            or administer, not just this one.
           </p>
         </div>
         <Link
@@ -147,7 +147,7 @@ export function ApiKeyAliasCard({ courseName }: { courseName: string }) {
           </Button>
           <p className="text-muted-foreground max-w-[640px] text-sm leading-5">
             Creates one key for your account. You can then use it with any
-            chatbot you can access, and manage it in Account settings.
+            chatbot you own or administer, and manage it in Account settings.
           </p>
         </div>
       )}
