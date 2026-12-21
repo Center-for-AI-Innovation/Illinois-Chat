@@ -15,7 +15,7 @@ describe('EngagementCard', () => {
     )
     expect(screen.getByText('Engagement')).toBeTruthy()
     expect(screen.getByText('Averages for the selected range.')).toBeTruthy()
-    expect(screen.getByText('Conversations per person')).toBeTruthy()
+    expect(screen.getByText('conversations per person')).toBeTruthy()
     expect(screen.getByText('2.3')).toBeTruthy()
     expect(screen.getByText('10')).toBeTruthy()
     expect(screen.getByText('4.3')).toBeTruthy()

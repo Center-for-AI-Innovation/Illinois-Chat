@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { MessageSquareOff } from 'lucide-react'
+import { ChartColumn, Share2 } from 'lucide-react'
 
 import { Button } from '@/components/shadcn/ui/button'
 import {
@@ -31,22 +31,23 @@ export function UsageEmptyState({
   return (
     <>
       <Empty className="border border-dashed">
-        <EmptyHeader>
+        <EmptyHeader className="max-w-none">
           <EmptyMedia variant="icon">
-            <MessageSquareOff aria-hidden="true" />
+            <ChartColumn aria-hidden="true" />
           </EmptyMedia>
           <EmptyTitle>
             {isAllTime
               ? 'No conversations yet'
               : `No conversations in the ${rangeTitle}`}
           </EmptyTitle>
-          <EmptyDescription>
+          <EmptyDescription className="max-w-none md:whitespace-nowrap">
             Engagement, trends, chat times and model use appear here once people
             start chatting. Share the chatbot, or pick a longer range.
           </EmptyDescription>
         </EmptyHeader>
-        <EmptyContent className="flex-row justify-center">
+        <EmptyContent className="flex-col items-center">
           <Button disabled={!metadata} onClick={() => setShareOpen(true)}>
+            <Share2 aria-hidden="true" />
             Share chatbot
           </Button>
           {!isAllTime && (

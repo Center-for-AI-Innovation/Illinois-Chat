@@ -110,7 +110,7 @@ export function UsageAnalysisContent({ courseName }: { courseName: string }) {
         </Alert>
       )}
 
-      {isLoading ? (
+      {conversations.isError ? null : isLoading ? (
         <div className="flex flex-col gap-6">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {[0, 1, 2].map((i) => (

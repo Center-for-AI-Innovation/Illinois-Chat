@@ -24,12 +24,12 @@ export function EngagementCard({
 }) {
   const tiles = [
     {
-      label: 'Conversations per person',
+      label: 'conversations per person',
       value: stats?.avg_conversations_per_user,
     },
-    { label: 'Messages per person', value: stats?.avg_messages_per_user },
+    { label: 'messages per person', value: stats?.avg_messages_per_user },
     {
-      label: 'Messages per conversation',
+      label: 'messages per conversation',
       value: stats?.avg_messages_per_conversation,
     },
   ]
@@ -45,11 +45,11 @@ export function EngagementCard({
             key={tile.label}
             className="bg-muted flex flex-col gap-1 rounded-lg p-4"
           >
+            <span className="text-2xl leading-8 font-bold">
+              {formatAverage(tile.value)}
+            </span>
             <span className="text-sm leading-5 text-(--foreground-subtle)">
               {tile.label}
-            </span>
-            <span className="text-2xl leading-8 font-semibold">
-              {formatAverage(tile.value)}
             </span>
           </div>
         ))}

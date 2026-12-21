@@ -46,7 +46,7 @@ export function UsageAnalysisHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="flex flex-col gap-1">
-        <h1 className="text-foreground text-2xl leading-none font-semibold">
+        <h1 className="text-foreground text-3xl leading-none font-bold">
           Usage Analysis
         </h1>
         <p className="text-sm leading-5 text-(--foreground-subtle)">
