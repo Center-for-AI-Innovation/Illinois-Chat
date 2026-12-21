@@ -8,13 +8,14 @@ import {
   type PersonRow,
 } from './access-and-sharing.types'
 
-const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/
+const EMAIL_RE = /^[^\s@,;<>"'()]+@[^\s@,;<>"'()]+\.[^\s@,;<>"'()]*[a-z0-9]$/
 
 const norm = (s: string) => s.trim().toLowerCase()
 
 /** Splits typed or pasted text into tokens (commas, semicolons, whitespace). */
 export function splitEmails(text: string): string[] {
-  return text.split(/[\s,;]+/).filter(Boolean)
+  const bare = text.replace(/[^<>,;]*<([^<>]+)>/g, ' $1 ')
+  return bare.split(/[\s,;]+/).filter(Boolean)
 }
 
 interface Options {
