@@ -1,4 +1,4 @@
-import { type MouseEvent, useEffect, useState } from 'react'
+import { type MouseEvent, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { cva } from 'class-variance-authority'
@@ -48,6 +48,10 @@ import { useTheme } from '~/contexts/ThemeContext'
 import { ADMIN_HOME_PAGE, ADMIN_SETTINGS_PAGES } from './admin-pages'
 import { type AdminPage } from './admin-pages.types'
 import { readLocationHash, scrollContentToTop } from './adminScroll'
+import {
+  type ActiveSectionTracker,
+  trackActiveSection,
+} from './trackActiveSection'
 
 /** Current URL hash, read after mount (SSR has none) and kept in sync. */
 function useLocationHash() {
@@ -67,12 +71,15 @@ function useLocationHash() {
     }
   }, [router.events])
 
-  return hash
+  return [hash, setHash] as const
 }
 
 // Leave cmd/ctrl/shift/middle clicks to the browser (open in new tab, etc.).
 const isPlainClick = (e: MouseEvent) =>
   e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
+
+// leading-none plus truncate clips descenders; a real line height fixes it.
+const LABEL_LINE_HEIGHT = '[&>span:last-child]:leading-5'
 
 function PageItem({
   page,
@@ -80,12 +87,15 @@ function PageItem({
   activePath,
   hash,
   collapsed,
+  onScrollStart,
 }: {
   page: AdminPage
   courseName: string
   activePath: string
   hash: string
   collapsed: boolean
+  /** Called before a click-triggered scroll, so scroll tracking pauses. */
+  onScrollStart: () => void
 }) {
   const router = useRouter()
   const { isMobile, setOpenMobile } = useSidebar()
@@ -101,6 +111,7 @@ function PageItem({
     if (isMobile) setOpenMobile(false)
     if (!isCurrent || !isPlainClick(e)) return
     e.preventDefault()
+    onScrollStart()
     scrollContentToTop()
     void router.replace(href, undefined, { shallow: true, scroll: false })
   }
@@ -113,6 +124,7 @@ function PageItem({
         <SidebarMenuButton
           tooltip={page.title}
           isActive={isCurrent}
+          className={LABEL_LINE_HEIGHT}
           onClick={onClick}
           render={
             <Link href={href} aria-current={isCurrent ? 'page' : undefined} />
@@ -133,6 +145,7 @@ function PageItem({
     <Collapsible defaultOpen={isCurrent} render={<SidebarMenuItem />}>
       <SidebarMenuButton
         isActive={isCurrent}
+        className={LABEL_LINE_HEIGHT}
         onClick={onClick}
         render={
           <Link href={href} aria-current={isCurrent ? 'page' : undefined} />
@@ -156,8 +169,12 @@ function PageItem({
           {sections.map((section) => (
             <SidebarMenuSubItem key={section.id}>
               <SidebarMenuSubButton
+                className={LABEL_LINE_HEIGHT}
                 isActive={activeSection === section.id}
-                onClick={() => isMobile && setOpenMobile(false)}
+                onClick={(e) => {
+                  if (isMobile) setOpenMobile(false)
+                  if (isCurrent && isPlainClick(e)) onScrollStart()
+                }}
                 render={
                   <Link
                     href={`${href}#${section.id}`}
@@ -177,6 +194,7 @@ function PageItem({
   )
 }
 
+// Not ThemeToggle: the footer needs a labelled three-way radiogroup.
 const THEME_OPTIONS = [
   { value: 'light', label: 'Light', icon: Sun },
   { value: 'dark', label: 'Dark', icon: Moon },
@@ -238,13 +256,32 @@ function ThemeSwitcher({ collapsed }: { collapsed: boolean }) {
 
 function SidebarBody({ courseName }: { courseName: string }) {
   const router = useRouter()
-  const hash = useLocationHash()
+  const [hash, setHash] = useLocationHash()
   const { open, isMobile } = useSidebar()
   // The icon rail is desktop-only. The mobile Sheet shares this body, and
   // `open` there still carries the desktop state, so it must not apply.
   const collapsed = !open && !isMobile
   // "/[course_name]/ai-models" -> "ai-models"
   const activePath = router.pathname.split('/').pop() ?? ''
+
+  // Highlight follows the section scrolled to; clicks pause it (holdTracking).
+  const sections = ADMIN_SETTINGS_PAGES.find(
+    (page) => page.path === activePath,
+  )?.sections
+  const tracker = useRef<ActiveSectionTracker | null>(null)
+  useEffect(() => {
+    if (!sections?.length) return undefined
+    const t = trackActiveSection(
+      sections.map((section) => section.id),
+      setHash,
+    )
+    tracker.current = t
+    return () => {
+      t.stop()
+      tracker.current = null
+    }
+  }, [sections, setHash])
+  const holdTracking = () => tracker.current?.hold()
 
   return (
     <>
@@ -310,6 +347,7 @@ function SidebarBody({ courseName }: { courseName: string }) {
               activePath={activePath}
               hash={hash}
               collapsed={collapsed}
+              onScrollStart={holdTracking}
             />
           </SidebarMenu>
           <SidebarGroupLabel className="group-data-[collapsible=icon]:pointer-events-none">
@@ -324,6 +362,7 @@ function SidebarBody({ courseName }: { courseName: string }) {
                 activePath={activePath}
                 hash={hash}
                 collapsed={collapsed}
+                onScrollStart={holdTracking}
               />
             ))}
           </SidebarMenu>
@@ -372,7 +411,15 @@ export function AdminSidebar({ courseName }: { courseName: string }) {
       data-collapsible={open ? '' : 'icon'}
       className={cn('group', desktopSidebarVariants({ open }))}
     >
-      <SidebarBody courseName={courseName} />
+      {/* Fixed width so content clips instead of reflowing while collapsing. */}
+      <div
+        className={cn(
+          'flex h-full min-h-0 shrink-0 flex-col',
+          open ? 'w-(--sidebar-width)' : 'w-(--sidebar-width-icon)',
+        )}
+      >
+        <SidebarBody courseName={courseName} />
+      </div>
     </Sidebar>
   )
 }

@@ -1,14 +1,10 @@
 import { type QueryClient, useMutation } from '@tanstack/react-query'
 import { useAuth } from 'react-oidc-context'
-import {
-  type DocumentGroup,
-  type CourseDocument,
-} from '~/types/courseMaterials'
+import { type DocumentGroup } from '~/types/courseMaterials'
 
 export function useCreateDocumentGroup(
   course_name: string,
   queryClient: QueryClient,
-  page: number,
 ) {
   const auth = useAuth()
   const userId = auth.user?.profile.sub
@@ -28,7 +24,11 @@ export function useCreateDocumentGroup(
         }),
       })
       if (!response.ok) {
-        throw new Error('Failed to create document group')
+        // Surface the server's reason (409 duplicate, 403 access) to the UI.
+        const body = (await response.json().catch(() => null)) as {
+          error?: string
+        } | null
+        throw new Error(body?.error || 'Failed to create document group')
       }
       return response.json()
     },
@@ -36,74 +36,37 @@ export function useCreateDocumentGroup(
       await queryClient.cancelQueries({
         queryKey: ['documentGroups', course_name],
       })
-      await queryClient.cancelQueries({ queryKey: ['documents', course_name] })
       const previousDocumentGroups = queryClient.getQueryData<DocumentGroup[]>([
         'documentGroups',
         course_name,
       ])
 
+      // A new group is empty; documents are added to it later.
       queryClient.setQueryData(
         ['documentGroups', course_name],
-        (old: DocumentGroup[] | undefined) => {
-          // Perform the optimistic update
-          return [
-            ...(old || []),
-            {
-              name: doc_group_name,
-              enabled: true,
-              doc_count: 1,
-              course_name: course_name,
-            },
-          ]
-        },
+        (old: DocumentGroup[] | undefined) => [
+          ...(old || []),
+          {
+            name: doc_group_name,
+            enabled: true,
+            doc_count: 0,
+            course_name: course_name,
+          },
+        ],
       )
 
-      const previousDocuments = queryClient.getQueryData([
-        'documents',
-        course_name,
-        page,
-      ])
-      queryClient.setQueryData(
-        ['documents', course_name, page],
-        (
-          old:
-            | { final_docs: CourseDocument[]; total_count: number }
-            | undefined,
-        ) => {
-          if (!old) return
-          // Perform the optimistic update
-          const updatedDocuments = old?.final_docs.map((doc) => {
-            return {
-              ...doc,
-              doc_groups: [...(doc.doc_groups || []), doc_group_name],
-            }
-          })
-          return {
-            ...old,
-            final_docs: updatedDocuments,
-          }
-        },
-      )
-
-      return { previousDocumentGroups, previousDocuments }
+      return { previousDocumentGroups }
     },
     onError: (err, variables, context) => {
-      // Rollback on error
       queryClient.setQueryData(
         ['documentGroups', course_name],
         context?.previousDocumentGroups,
       )
-      queryClient.setQueryData(
-        ['documents', course_name, page],
-        context?.previousDocuments,
-      )
     },
     onSettled: () => {
-      // Refetch after mutation or error
       queryClient.invalidateQueries({
         queryKey: ['documentGroups', course_name],
       })
-      queryClient.invalidateQueries({ queryKey: ['documents', course_name] })
     },
   })
 }
