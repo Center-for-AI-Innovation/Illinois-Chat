@@ -119,7 +119,8 @@ export const uploadToS3 = async (
     )
     formData.append('file', file)
 
-    await fetch(url, { method: 'POST', body: formData })
+    const upload = await fetch(url, { method: 'POST', body: formData })
+    if (!upload.ok) throw new Error(`Storage upload failed: ${upload.status}`)
     console.debug('File uploaded to S3 successfully', { file_name: file.name })
     return fields.key
   } catch (error) {
