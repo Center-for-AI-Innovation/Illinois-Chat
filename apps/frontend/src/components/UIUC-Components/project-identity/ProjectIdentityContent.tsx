@@ -11,6 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/shadcn/ui/alert-dialog'
+import { useScrollToHashWhenReady } from '~/components/UIUC-Components/admin-layout/adminScroll'
 import { useUnsavedChangesGuard } from '~/hooks/useUnsavedChangesGuard'
 import { type CourseMetadata } from '~/types/courseMetadata'
 import { ExampleQuestionsCard } from './ExampleQuestionsCard'
@@ -61,6 +62,7 @@ export function ProjectIdentityContent({
   const isDirty = dirty.length > 0
   const changeCount = dirty.reduce((n, [, d]) => n + d.changeCount, 0)
   const guard = useUnsavedChangesGuard(isDirty)
+  useScrollToHashWhenReady(!!courseMetadata)
 
   const cardProps = courseMetadata
     ? { courseName: projectName, courseMetadata, onDraftChange }

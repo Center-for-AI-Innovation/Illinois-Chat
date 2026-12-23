@@ -86,6 +86,20 @@ describe('ProjectIdentityContent', () => {
     expect(page?.sections).toBe(PROJECT_IDENTITY_SECTIONS)
   })
 
+  it('opens a section link at its heading once the page has loaded', async () => {
+    const scrollIntoView = vi
+      .spyOn(HTMLElement.prototype, 'scrollIntoView')
+      .mockImplementation(() => {})
+    window.location.hash = '#example-questions'
+    mount()
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1))
+    expect(scrollIntoView.mock.contexts[0]).toBe(
+      screen.getByRole('heading', { level: 2, name: 'Example Questions' }),
+    )
+    scrollIntoView.mockRestore()
+    window.location.hash = ''
+  })
+
   it('description: saves on Update, keeps the value, disables Update again', async () => {
     mount()
     expect(updateBtn('Project Description')).toBeDisabled()
