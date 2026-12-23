@@ -3,14 +3,16 @@ import {
   ChartColumnBig,
   FileSpreadsheet,
   House,
-  LockOpen,
+  LockKeyholeOpen,
   MessageSquareCode,
+  PaintbrushVertical,
   SquareTerminal,
   Wrench,
 } from 'lucide-react'
 
 import { ACCESS_AND_SHARING_SECTIONS } from '~/components/UIUC-Components/access-and-sharing/access-and-sharing.sections'
 import { AI_MODELS_SECTIONS } from '~/components/UIUC-Components/ai-models/ai-models.sections'
+import { PROJECT_IDENTITY_SECTIONS } from '~/components/UIUC-Components/project-identity/project-identity.sections'
 import { PROJECT_DATA_SECTIONS } from '~/components/UIUC-Components/project-data/project-data.sections'
 import { type AdminPage } from './admin-pages.types'
 
@@ -30,10 +32,15 @@ export const ADMIN_SETTINGS_PAGES: AdminPage[] = [
     path: 'project-data',
     sections: PROJECT_DATA_SECTIONS,
   },
-  // Project Identity goes here in its own PR, following the Figma sidebar order.
+  {
+    title: 'Project Identity',
+    icon: PaintbrushVertical,
+    path: 'project-identity',
+    sections: PROJECT_IDENTITY_SECTIONS,
+  },
   {
     title: 'User Access and Sharing',
-    icon: LockOpen,
+    icon: LockKeyholeOpen,
     path: 'access-and-sharing',
     sections: ACCESS_AND_SHARING_SECTIONS,
   },

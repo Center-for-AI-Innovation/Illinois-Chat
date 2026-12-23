@@ -3,6 +3,7 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { FileSpreadsheet } from 'lucide-react'
 
 import { Separator } from '@/components/shadcn/ui/separator'
+import { useScrollToHashWhenReady } from '~/components/UIUC-Components/admin-layout/adminScroll'
 import { type CourseMetadata } from '~/types/courseMetadata'
 import UploadNotification from '../UploadNotification'
 import { useUploadNotifications } from '~/hooks/useUploadNotifications'
@@ -27,6 +28,7 @@ export function ProjectDataContent({
   const { uploadFiles, setUploadFiles, closeNotification } =
     useUploadNotifications()
   const queryClient = useQueryClient()
+  useScrollToHashWhenReady(!!courseMetadata)
   // Local only: the choice is not persisted.
   const [integrationsLayout, setIntegrationsLayout] =
     useState<IntegrationsLayout>('gallery')

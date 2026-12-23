@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { ThemeProvider } from '~/contexts/ThemeContext'
 import { AdminLayout } from '../AdminLayout'
@@ -15,6 +16,14 @@ vi.mock('~/hooks/queries/useFetchCourseMetadata', () => ({
 
 vi.mock('~/components/UIUC-Components/navbars/Navbar', () => ({
   default: () => <div data-testid="navbar" />,
+}))
+
+const fetchPresignedUrl = vi.hoisted(() =>
+  vi.fn(() => Promise.resolve('https://s3.test/logo.png')),
+)
+vi.mock('~/utils/apiUtils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/utils/apiUtils')>()),
+  fetchPresignedUrl,
 }))
 
 const superAdminState = vi.hoisted(() => ({
@@ -89,6 +98,26 @@ describe('AdminLayout', () => {
     expect(document.documentElement).toHaveAttribute('data-admin-layout')
     unmount()
     expect(document.documentElement).not.toHaveAttribute('data-admin-layout')
+  })
+
+  it("passes the project's logo to the sidebar", async () => {
+    globalThis.__TEST_ROUTER__ = { pathname: '/[course_name]/ai-models' }
+    metadataState.value = {
+      data: { course_owner: OWNER, banner_image_s3: 'CS101/logo.png' },
+      isLoading: false,
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ThemeProvider>
+          <AdminLayout courseName="CS101">
+            <p>content</p>
+          </AdminLayout>
+        </ThemeProvider>
+      </QueryClientProvider>,
+    )
+    await waitFor(() =>
+      expect(fetchPresignedUrl).toHaveBeenCalledWith('CS101/logo.png', 'CS101'),
+    )
   })
 
   describe('access check', () => {

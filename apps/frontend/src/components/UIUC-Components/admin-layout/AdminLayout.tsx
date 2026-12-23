@@ -21,9 +21,11 @@ import { SubPageHeader } from './SubPageHeader'
 // settings sidebar and a scrolling content area.
 function AdminShell({
   courseName,
+  logoKey,
   children,
 }: {
   courseName: string
+  logoKey?: string
   children: ReactNode
 }) {
   // Hides the app-level skip link; this layout renders its own.
@@ -51,7 +53,7 @@ function AdminShell({
           className="bg-background border-border relative min-h-0 overflow-hidden rounded-xl border shadow-sm"
         >
           <TooltipProvider>
-            <AdminSidebar courseName={courseName} />
+            <AdminSidebar courseName={courseName} logoKey={logoKey} />
           </TooltipProvider>
           <div className="flex min-w-0 flex-1 flex-col">
             <SubPageHeader courseName={courseName} />
@@ -137,5 +139,9 @@ export function AdminLayout({
     return <PermissionGate course_name={courseName} errorType={403} />
   }
 
-  return <AdminShell courseName={courseName}>{children}</AdminShell>
+  return (
+    <AdminShell courseName={courseName} logoKey={metadata?.banner_image_s3}>
+      {children}
+    </AdminShell>
+  )
 }

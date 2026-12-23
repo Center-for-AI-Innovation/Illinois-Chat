@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 
 vi.mock('../DocumentUploadSection', () => ({
   DocumentUploadSection: ({ courseMetadata }: { courseMetadata?: unknown }) => (
@@ -26,6 +26,7 @@ vi.mock('../../UploadNotification', () => ({ default: () => null }))
 
 import { ProjectDataContent } from '../ProjectDataContent'
 import { PROJECT_DATA_SECTIONS } from '../project-data.sections'
+import { type CourseMetadata } from '~/types/courseMetadata'
 
 describe('ProjectDataContent', () => {
   it('renders the header and one heading per section', () => {
@@ -62,6 +63,25 @@ describe('ProjectDataContent', () => {
       .closest('section')
     expect(section).toContainElement(screen.getByTestId('doc-groups-table'))
     expect(screen.getByTestId('doc-groups-table')).toHaveTextContent('CS101')
+  })
+
+  it('opens a section link at its heading once the metadata has loaded', async () => {
+    const scrollIntoView = vi
+      .spyOn(HTMLElement.prototype, 'scrollIntoView')
+      .mockImplementation(() => {})
+    window.location.hash = '#document-groups'
+    render(
+      <ProjectDataContent
+        projectName="CS101"
+        courseMetadata={{} as CourseMetadata}
+      />,
+    )
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1))
+    expect(scrollIntoView.mock.contexts[0]).toBe(
+      screen.getByRole('heading', { level: 2, name: 'Document Groups' }),
+    )
+    scrollIntoView.mockRestore()
+    window.location.hash = ''
   })
 
   it('puts the layout toggle in the Integrations heading row', () => {

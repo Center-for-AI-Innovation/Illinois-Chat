@@ -14,8 +14,8 @@ export type ChatbotProjectType = (typeof CHATBOT_PROJECT_TYPES)[number]
  * - `organization`: constrained at the UI to {@link COMMON_ORGANIZATIONS}, but
  *   accepted server-side as any non-empty string so the curated list can grow
  *   without breaking historic data. One per chatbot.
- * - `general`: free-text tags. Multiple allowed up to {@link MAX_CHATBOT_TAGS}
- *   total across all categories.
+ * - `general`: free-text tags. Multiple allowed, up to {@link MAX_CHATBOT_TAGS}
+ *   (the one-per-chatbot project type and organization tags don't count).
  */
 export type ChatbotTagCategory = 'projectType' | 'organization' | 'general'
 
@@ -101,6 +101,7 @@ export function sanitizeChatbotTags(raw: unknown): ChatbotTag[] {
   const seenSingletons = new Set<ChatbotTagCategory>()
   const seenKeys = new Set<string>()
   const result: ChatbotTag[] = []
+  let generalCount = 0
   for (const item of raw) {
     if (!isChatbotTag(item)) continue
     // One tag per category for project_type and organization; general allows many.
@@ -108,12 +109,15 @@ export function sanitizeChatbotTags(raw: unknown): ChatbotTag[] {
       if (seenSingletons.has(item.category)) continue
       seenSingletons.add(item.category)
     }
+    if (item.category === 'general' && generalCount >= MAX_CHATBOT_TAGS) {
+      continue
+    }
     const trimmed = item.value.trim()
     const key = `${item.category}:${trimmed.toLowerCase()}`
     if (seenKeys.has(key)) continue
     seenKeys.add(key)
+    if (item.category === 'general') generalCount += 1
     result.push({ category: item.category, value: trimmed })
-    if (result.length >= MAX_CHATBOT_TAGS) break
   }
   return result
 }

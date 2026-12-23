@@ -41,13 +41,14 @@ describe('AdminSidebar', () => {
     window.location.hash = ''
   })
 
-  it('lists User Access and Sharing after Project Data, with its sections as sub-items', () => {
+  it('lists Project Identity then User Access and Sharing after Project Data, with its sections as sub-items', () => {
     const paths = ADMIN_SETTINGS_PAGES.map((p) => p.path)
     expect(paths.slice(0, 3)).toEqual([
       'project-data',
+      'project-identity',
       'access-and-sharing',
-      'ai-models',
     ])
+    expect(paths.indexOf('ai-models')).toBe(3)
     const accessPage = ADMIN_SETTINGS_PAGES.find(
       (p) => p.path === 'access-and-sharing',
     )
@@ -166,12 +167,16 @@ describe('AdminSidebar', () => {
     expect(window.location.href).toBe(before)
   })
 
-  it('highlights a page that has sections when it is current', () => {
+  it('highlights the current page only while its section list is closed', async () => {
+    const user = userEvent.setup()
     renderSidebar('/[course_name]/ai-models')
+    const page = screen.getByRole('link', { name: 'AI Models (LLMs)' })
+    expect(page).not.toHaveAttribute('data-active')
 
-    expect(
-      screen.getByRole('link', { name: 'AI Models (LLMs)' }),
-    ).toHaveAttribute('data-active')
+    await user.click(
+      screen.getByRole('button', { name: 'Toggle AI Models (LLMs) sections' }),
+    )
+    expect(page).toHaveAttribute('data-active')
   })
 
   it('scrolls back to the top and clears the hash through the router when the current page item is clicked', async () => {

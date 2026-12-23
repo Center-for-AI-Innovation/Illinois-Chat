@@ -36,7 +36,7 @@ import { PeopleListCard } from './PeopleListCard'
 import { saveCourseFields } from './saveAccessLists'
 import { type ListKind } from './access-and-sharing.types'
 import { useAccessListDraft } from './useAccessListDraft'
-import { useUnsavedChangesGuard } from './useUnsavedChangesGuard'
+import { useUnsavedChangesGuard } from '~/hooks/useUnsavedChangesGuard'
 
 const EMPTY: string[] = []
 

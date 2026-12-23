@@ -33,6 +33,33 @@ describe('useUnsavedChangesGuard', () => {
   it('does nothing while there are no unsaved changes', () => {
     renderHook(() => useUnsavedChangesGuard(false))
     expect(router.beforePopState).not.toHaveBeenCalled()
+    expect(router.events.on).not.toHaveBeenCalled()
+  })
+
+  it('warns on reload or tab close only while dirty', () => {
+    const { rerender } = renderHook(
+      ({ dirty }) => useUnsavedChangesGuard(dirty),
+      { initialProps: { dirty: true } },
+    )
+    const unload = () => {
+      const ev = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(ev)
+      return ev.defaultPrevented
+    }
+    expect(unload()).toBe(true)
+    rerender({ dirty: false })
+    expect(unload()).toBe(false)
+  })
+
+  it('Keep editing stays on the page and keeps guarding', () => {
+    const { result } = renderHook(() => useUnsavedChangesGuard(true))
+    act(() => {
+      popHandler()({ as: '/test/dashboard' })
+    })
+    act(() => result.current.keepEditing())
+    expect(result.current.pendingUrl).toBeNull()
+    expect(window.history.back).not.toHaveBeenCalled()
+    expect(popHandler()({ as: '/test/dashboard' })).toBe(false)
   })
 
   it('on Back, puts the URL back and asks first', () => {

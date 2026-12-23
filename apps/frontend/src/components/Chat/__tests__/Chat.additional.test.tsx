@@ -1406,6 +1406,41 @@ describe('Chat (additional coverage)', () => {
     expect(screen.getByText(/Visit/i)).toBeTruthy()
   })
 
+  it('strips scripts from the greeting but keeps links and basic formatting', async () => {
+    const { Chat } = await import('../Chat')
+
+    const { container } = renderWithProviders(
+      <Chat
+        stopConversationRef={{ current: false }}
+        courseMetadata={
+          {
+            course_intro_message:
+              '<b>Hi</b> <img src=x onerror="alert(1)"><a class="fixed inset-0" href="javascript:alert(1)">bad</a> see https://example.com/a?b=1&c=2',
+          } as any
+        }
+        courseName="CS101"
+        currentEmail="me@example.com"
+        documentExists={false}
+      />,
+      {
+        homeState: defaultHomeState(defaultConversation({ messages: [] })),
+        homeContext: {
+          dispatch: vi.fn(),
+          handleUpdateConversation: vi.fn(),
+          handleFeedbackUpdate: vi.fn(),
+        },
+      },
+    )
+
+    const greeting = container.querySelector('.chat_welcome p')!
+    expect(greeting.querySelector('b')).toHaveTextContent('Hi')
+    expect(greeting.innerHTML).not.toMatch(/onerror|javascript:|fixed/)
+    const link = screen.getByRole('link', { name: 'example.com/a?b=1&c=2' })
+    expect(link).toHaveAttribute('href', 'https://example.com/a?b=1&c=2')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(link).toHaveClass('text-(--link)', 'hover:underline')
+  })
+
   // -----------------------------------------------------------------------
   // 28. First message path (no prior messages) uses query rewrite skip
   // -----------------------------------------------------------------------
