@@ -77,6 +77,21 @@ describe('TagInput states', () => {
     expect(onAdd).toHaveBeenCalledWith('AI')
   })
 
+  it('multi-word tags get whitespace-free ids that aria-activedescendant can reference', async () => {
+    search.mockReturnValue({
+      data: [{ value: 'machine learning', usage_count: 4 }],
+    })
+    const { input, onAdd } = renderInput()
+    await userEvent.type(input, 'machine')
+    const opt = screen.getByRole('option', { name: /machine learning/ })
+    expect(opt.id).not.toMatch(/\s/)
+    expect(opt).toHaveAttribute('tabindex', '-1')
+    expect(input.getAttribute('aria-activedescendant')).toBe(opt.id)
+    expect(document.getElementById(opt.id)).toBe(opt)
+    await userEvent.keyboard('{Enter}')
+    expect(onAdd).toHaveBeenCalledWith('machine learning')
+  })
+
   it('arrow keys wrap and skip tags already added', async () => {
     search.mockReturnValue({
       data: [

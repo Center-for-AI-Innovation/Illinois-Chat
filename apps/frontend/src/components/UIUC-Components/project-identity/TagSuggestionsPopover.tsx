@@ -14,6 +14,16 @@ export interface SuggestionOption {
 export const optionKey = (o: SuggestionOption) =>
   (o.isNew ? 'new:' : 'tag:') + o.value
 
+/**
+ * DOM id for an option. Tags may contain spaces, which are not valid in an id
+ * (and split aria-activedescendant), so every other character is encoded.
+ */
+export const optionDomId = (listboxId: string, o: SuggestionOption) =>
+  `${listboxId}-${optionKey(o).replace(
+    /[^A-Za-z0-9_-]/g,
+    (c) => `_${c.charCodeAt(0).toString(16)}_`,
+  )}`
+
 const optionVariants = cva(
   'flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-sm',
   {
@@ -63,7 +73,8 @@ export function TagSuggestionsPopover({
         return (
           <button
             key={key}
-            id={`${id}-${key}`}
+            id={optionDomId(id, o)}
+            tabIndex={-1}
             type="button"
             role="option"
             aria-selected={isActive}
