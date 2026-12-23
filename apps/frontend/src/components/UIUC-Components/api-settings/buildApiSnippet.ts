@@ -121,9 +121,9 @@ ${body(o, 'curl', '  ', esc)}
 
   if (language === 'python') {
     const reader = streaming
-      ? `for chunk in response.iter_lines():
-    if chunk:
-        print(chunk.decode())`
+      ? `response.encoding = 'utf-8'
+for chunk in response.iter_content(chunk_size=None, decode_unicode=True):
+    print(chunk, end='', flush=True)`
       : o.retrievalOnly
         ? `# The matching document chunks
 print(response.json().get('contexts'))`
