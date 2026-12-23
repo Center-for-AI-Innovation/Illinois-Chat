@@ -32,18 +32,17 @@ export const ADMIN_SETTINGS_PAGES: AdminPage[] = [
     path: 'project-data',
     sections: PROJECT_DATA_SECTIONS,
   },
-  // Project Identity goes here in its own PR, following the Figma sidebar order.
-  {
-    title: 'User Access and Sharing',
-    icon: LockOpen,
-    path: 'access-and-sharing',
-    sections: ACCESS_AND_SHARING_SECTIONS,
-  },
   {
     title: 'Project Identity',
     icon: PaintbrushVertical,
     path: 'project-identity',
     sections: PROJECT_IDENTITY_SECTIONS,
+  },
+  {
+    title: 'User Access and Sharing',
+    icon: LockOpen,
+    path: 'access-and-sharing',
+    sections: ACCESS_AND_SHARING_SECTIONS,
   },
   {
     title: 'AI Models (LLMs)',

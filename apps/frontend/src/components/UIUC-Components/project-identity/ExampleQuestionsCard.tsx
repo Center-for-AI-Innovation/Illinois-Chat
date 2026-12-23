@@ -22,9 +22,19 @@ export function ExampleQuestionsCard({
   onDraftChange: ReportDraft
 }) {
   const saved = courseMetadata.example_questions ?? []
-  const [draft, setDraft] = useState<string[] | null>(null)
-  const rows = draft ?? (saved.length ? saved : [''])
+  // `base` is what the saved list was when the draft started. A draft with
+  // only blank rows added (no real edit) is dropped once the saved list moves
+  // on, so the card follows newer saves again.
+  const [draft, setDraft] = useState<{ rows: string[]; base: string[] } | null>(
+    null,
+  )
   const savedClean = clean(saved)
+  const sameList = (a: string[], b: string[]) =>
+    a.length === b.length && a.every((q, i) => q === b[i])
+  const hasEdits = !!draft && !sameList(clean(draft.rows), draft.base)
+  const activeDraft =
+    draft && (hasEdits || sameList(draft.base, savedClean)) ? draft : null
+  const rows = activeDraft?.rows ?? (saved.length ? saved : [''])
   const draftClean = clean(rows)
   const isDirty =
     draftClean.length !== savedClean.length ||
@@ -38,15 +48,16 @@ export function ExampleQuestionsCard({
   })
 
   const setRows = (next: string[]) => {
-    const unchanged =
-      next.length === saved.length && next.every((q, i) => q === saved[i])
-    setDraft(unchanged ? null : next)
+    const unchanged = sameList(next, saved)
+    setDraft(
+      unchanged ? null : { rows: next, base: activeDraft?.base ?? savedClean },
+    )
   }
 
   const onUpdate = async () => {
     // Keep anything typed while the save was running.
     if (await save({ example_questions: draftClean }))
-      setDraft((d) => (d === draft ? null : d))
+      setDraft((d) => (d === activeDraft ? null : d))
   }
 
   return (
