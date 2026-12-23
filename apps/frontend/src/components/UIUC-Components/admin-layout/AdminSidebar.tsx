@@ -1,6 +1,7 @@
 import { type MouseEvent, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
+import { useQuery } from '@tanstack/react-query'
 import { cva } from 'class-variance-authority'
 import {
   ChevronRight,
@@ -11,7 +12,11 @@ import {
   Undo2,
 } from 'lucide-react'
 
-import { Avatar, AvatarImage } from '@/components/shadcn/ui/avatar'
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from '@/components/shadcn/ui/avatar'
 import { buttonVariants } from '@/components/shadcn/ui/button'
 import {
   Collapsible,
@@ -45,6 +50,8 @@ import {
 } from '@/components/shadcn/ui/toggle-group'
 import { cn } from '@/components/shadcn/lib/utils'
 import { useTheme } from '~/contexts/ThemeContext'
+import { fetchPresignedUrl } from '~/utils/apiUtils'
+import { DEFAULT_NAVBAR_LOGO_SRC } from '~/utils/platformSettings.schema'
 import { ADMIN_HOME_PAGE, ADMIN_SETTINGS_PAGES } from './admin-pages'
 import { type AdminPage } from './admin-pages.types'
 import { readLocationHash, scrollContentToTop } from './adminScroll'
@@ -281,7 +288,45 @@ function ThemeSwitcher({ collapsed }: { collapsed: boolean }) {
   )
 }
 
-function SidebarBody({ courseName }: { courseName: string }) {
+interface AdminSidebarProps {
+  courseName: string
+  /** Storage key of the project's uploaded logo; empty when it has none. */
+  logoKey?: string
+}
+
+function ProjectLogo({
+  courseName,
+  logoKey,
+}: {
+  courseName: string
+  logoKey: string
+}) {
+  const { data: logoUrl } = useQuery({
+    queryKey: ['bannerUrl', courseName, logoKey],
+    queryFn: async () => {
+      const url = await fetchPresignedUrl(logoKey, courseName)
+      if (!url) throw new Error('Failed to fetch logo URL')
+      return url
+    },
+    staleTime: 5 * 60 * 1000,
+  })
+
+  return (
+    <Avatar shape="square" className="bg-transparent">
+      <AvatarImage src={logoUrl} alt="" className="object-contain" />
+      <AvatarFallback delay={1000} className="bg-(--illinois-blue) p-1">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={DEFAULT_NAVBAR_LOGO_SRC}
+          alt=""
+          className="size-full object-contain"
+        />
+      </AvatarFallback>
+    </Avatar>
+  )
+}
+
+function SidebarBody({ courseName, logoKey }: AdminSidebarProps) {
   const router = useRouter()
   const [hash, setHash] = useLocationHash()
   const { open, isMobile } = useSidebar()
@@ -317,9 +362,17 @@ function SidebarBody({ courseName }: { courseName: string }) {
           the list, 4 px between list items. */}
       <SidebarHeader className={cn(collapsed && 'px-2 pt-3 pb-0')}>
         <div className={cn('flex items-center gap-2', !collapsed && 'p-2')}>
-          <Avatar shape="square" className="bg-(--illinois-blue) p-1">
-            <AvatarImage src="/media/logo_illinois.png" alt="" />
-          </Avatar>
+          {logoKey ? (
+            <ProjectLogo
+              key={logoKey}
+              courseName={courseName}
+              logoKey={logoKey}
+            />
+          ) : (
+            <Avatar shape="square" className="bg-(--illinois-blue) p-1">
+              <AvatarImage src={DEFAULT_NAVBAR_LOGO_SRC} alt="" />
+            </Avatar>
+          )}
           {!collapsed && (
             <span className="text-sidebar-foreground truncate text-sm leading-none font-semibold">
               {courseName}
@@ -416,13 +469,13 @@ const desktopSidebarVariants = cva(
 // Desktop: an in-panel column that the header trigger expands/collapses to a
 // 48 px icon rail.
 // Mobile: the shadcn Sidebar's built-in Sheet.
-export function AdminSidebar({ courseName }: { courseName: string }) {
+export function AdminSidebar({ courseName, logoKey }: AdminSidebarProps) {
   const { isMobile, open } = useSidebar()
 
   if (isMobile) {
     return (
       <Sidebar>
-        <SidebarBody courseName={courseName} />
+        <SidebarBody courseName={courseName} logoKey={logoKey} />
       </Sidebar>
     )
   }
@@ -444,7 +497,7 @@ export function AdminSidebar({ courseName }: { courseName: string }) {
           open ? 'w-(--sidebar-width)' : 'w-(--sidebar-width-icon)',
         )}
       >
-        <SidebarBody courseName={courseName} />
+        <SidebarBody courseName={courseName} logoKey={logoKey} />
       </div>
     </Sidebar>
   )
