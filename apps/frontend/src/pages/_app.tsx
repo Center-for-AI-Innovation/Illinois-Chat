@@ -17,12 +17,7 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { useRouter } from 'next/router'
 import posthog from 'posthog-js'
 import { PostHogProvider } from 'posthog-js/react'
-import {
-  useEffect,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 
 import { ThemeProvider } from '~/contexts/ThemeContext'
 import {
@@ -38,6 +33,7 @@ import type {
 } from '~/utils/platformSettings.schema'
 import { KeycloakProvider } from '../providers/KeycloakProvider'
 import { Toaster } from '@/components/shadcn/ui/sonner'
+import { source_sans } from '../../fonts'
 
 /**
  * Swaps page content for the maintenance notice, leaving the surrounding
@@ -146,6 +142,16 @@ const MyApp: AppType = ({ Component, pageProps: { ...pageProps } }) => {
     }
   }, [])
 
+  // next/font can't run in _document, so the font variable is set on :root
+  // here (Next's documented Pages Router pattern) to reach portals too.
+  const fontVariables = (
+    <style jsx global>{`
+      :root {
+        --font-source-sans: ${source_sans.style.fontFamily};
+      }
+    `}</style>
+  )
+
   // Layout tokens for the whole app, set from the route here (not in a head
   // style) so the header and page offsets are right on the first render, and a
   // splash-only value cannot leak into application routes.
@@ -181,7 +187,8 @@ const MyApp: AppType = ({ Component, pageProps: { ...pageProps } }) => {
         document.documentElement.dataset.inputModality = 'pointer'
       }}
     >
-      <nav aria-label="Skip navigation">
+      {fontVariables}
+      <nav aria-label="Skip navigation" className="app-skip-nav">
         <a
           href="#main-content"
           className="skip-nav-link"
@@ -205,7 +212,7 @@ const MyApp: AppType = ({ Component, pageProps: { ...pageProps } }) => {
               position="left"
               buttonPosition="bottom-right"
             />
-              <ThemeProvider>
+            <ThemeProvider>
               <Toaster position="bottom-center" />
               <MaintenanceGate>
                 <SiteHeader />

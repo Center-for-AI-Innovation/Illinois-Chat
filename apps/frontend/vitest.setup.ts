@@ -222,6 +222,7 @@ const defaultTestRouter = {
   pathname: '/',
   asPath: '/',
   isReady: true,
+  beforePopState: vi.fn(),
   events: {
     on: vi.fn(),
     off: vi.fn(),
@@ -294,6 +295,7 @@ vi.mock('next/font/google', () => {
   return {
     Montserrat: makeFont,
     Courier_Prime: makeFont,
+    Source_Sans_3: makeFont,
   }
 })
 

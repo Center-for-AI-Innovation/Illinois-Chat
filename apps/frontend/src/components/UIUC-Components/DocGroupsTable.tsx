@@ -21,6 +21,7 @@ import { useMemo, useState } from 'react'
 
 import { useFetchDocumentGroups } from '@/hooks/queries/useFetchDocumentGroups'
 import { useUpdateDocGroup } from '@/hooks/queries/useUpdateDocGroup'
+import { NewDocGroupDialog } from '~/components/UIUC-Components/project-data/NewDocGroupDialog'
 import { useQueryClient } from '@tanstack/react-query'
 
 export function DocGroupsTable({ course_name }: { course_name: string }) {
@@ -58,100 +59,84 @@ export function DocGroupsTable({ course_name }: { course_name: string }) {
 
   return (
     <>
-      <div className="w-full px-0 py-4 md:px-2">
-        <div className="relative sticky top-0 z-10 mb-2">
-          <IconSearch
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-(--foreground-faded)"
-          />
-          <Input
-            placeholder="Search by Document Group"
-            aria-label="Search by Document Group"
-            value={documentGroupSearch}
-            onChange={handleDocumentGroupSearchChange}
-            className="rounded-md border-(--foreground) bg-(--background) pl-9 text-(--foreground) focus-visible:border-(--illinois-orange)"
+      <div className="flex w-full flex-col gap-5">
+        <div className="flex items-center justify-between gap-4">
+          <div className="relative w-full max-w-[373px]">
+            <IconSearch
+              aria-hidden="true"
+              className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+            />
+            <Input
+              placeholder="Search by Document Group"
+              aria-label="Search by Document Group"
+              value={documentGroupSearch}
+              onChange={handleDocumentGroupSearchChange}
+              className="rounded-lg pl-10 text-sm"
+            />
+          </div>
+          <NewDocGroupDialog
+            courseName={course_name}
+            existingNames={(documentGroups ?? []).map((g) => g.name)}
           />
         </div>
-        <ScrollArea className="max-h-[calc(80vh-16rem)] overflow-hidden rounded-xl bg-(--dashboard-background-dark)">
-          <Table
-            aria-label="Document groups"
-            className="document_groups_table border-separate border-spacing-0 overflow-hidden"
-            style={{ tableLayout: 'fixed' }}
-          >
+        <ScrollArea className="border-border max-h-[calc(80vh-16rem)] overflow-hidden rounded-lg border">
+          <Table aria-label="Document groups" className="table-fixed">
             <TableHeader>
-              <TableRow className="sticky top-0 z-10 bg-(--dashboard-background-dark) hover:bg-(--dashboard-background-dark)">
-                <TableHead className="w-[50%] font-semibold text-white/90 sm:w-[60%] md:w-[70%]">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="text-muted-foreground w-1/3 px-4 font-medium">
                   Document Group
                 </TableHead>
-                <TableHead className="w-[30%] font-semibold text-white/90 sm:w-[25%] md:w-[15%]">
+                <TableHead className="text-muted-foreground w-1/3 text-center font-medium">
                   Number of Docs
                 </TableHead>
-                <TableHead className="w-[20%] text-center font-semibold text-white/90 sm:w-[15%]">
+                <TableHead className="text-muted-foreground w-1/3 px-4 text-right font-medium">
                   <Tooltip>
                     <TooltipTrigger
                       render={
-                        <span className="flex items-center justify-center whitespace-nowrap" />
+                        <span className="inline-flex items-center whitespace-nowrap" />
                       }
                     >
-                      <span className="hidden sm:inline">Enabled</span>
-                      <IconHelp
-                        size={16}
-                        aria-hidden="true"
-                        className="ml-1"
-                      />
+                      <span>Enabled</span>
+                      <IconHelp size={16} aria-hidden="true" className="ml-1" />
                     </TooltipTrigger>
-                    <TooltipContent
-                      className="max-w-[220px] text-wrap bg-(--illinois-orange)"
-                      arrowClassName="bg-(--illinois-orange) fill-(--illinois-orange)"
-                    >
-                      If a document is included in ANY enabled group, it will
-                      be included in chatbot results. Enabled groups take
+                    <TooltipContent className="max-w-[220px] text-wrap">
+                      If a document is included in ANY enabled group, it will be
+                      included in chatbot results. Enabled groups take
                       precedence over disabled groups.
                     </TooltipContent>
                   </Tooltip>
                 </TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody className="[&>tr]:bg-(--background) [&>tr:nth-of-type(odd)]:bg-(--background-faded)">
-              {filteredDocumentGroups.map((doc_group_obj, index) => (
-                <TableRow key={index}>
-                  <TableCell style={{ wordWrap: 'break-word' }}>
-                    <span>{doc_group_obj.name}</span>
+            <TableBody>
+              {filteredDocumentGroups.map((doc_group_obj) => (
+                <TableRow key={doc_group_obj.name}>
+                  <TableCell className="px-4 break-words whitespace-normal">
+                    {doc_group_obj.name}
                   </TableCell>
-                  {/* <TableCell style={{ wordWrap: 'break-word' }}>
-                      <span>{doc_group_obj.description}</span>
-                    </TableCell> */}
-                  <TableCell style={{ wordWrap: 'break-word' }}>
-                    <span>{doc_group_obj.doc_count}</span>
+                  <TableCell className="px-2 text-center">
+                    {doc_group_obj.doc_count}
                   </TableCell>
-                  <TableCell
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'center',
-                      wordWrap: 'break-word',
-                    }}
-                  >
-                    <Switch
-                      checked={doc_group_obj.enabled}
-                      onCheckedChange={(checked) =>
-                        updateDocGroup.mutate({
-                          doc_group_obj,
-                          enabled: checked,
-                        })
-                      }
-                      className={
-                        doc_group_obj.enabled
-                          ? 'data-checked:bg-(--dashboard-button) data-checked:border-(--dashboard-button)'
-                          : 'data-unchecked:bg-(--dashboard-background-dark) data-unchecked:border-(--dashboard-background-dark)'
-                      }
-                    />
+                  <TableCell className="px-4">
+                    <div className="flex justify-end">
+                      <Switch
+                        aria-label={`${doc_group_obj.name} enabled`}
+                        checked={doc_group_obj.enabled}
+                        onCheckedChange={(checked) =>
+                          updateDocGroup.mutate({
+                            doc_group_obj,
+                            enabled: checked,
+                          })
+                        }
+                      />
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
               {filteredDocumentGroups.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4}>
-                    <span className="block text-center">
+                  <TableCell colSpan={3}>
+                    <span className="text-muted-foreground block text-center">
                       No document groups found
                     </span>
                   </TableCell>
