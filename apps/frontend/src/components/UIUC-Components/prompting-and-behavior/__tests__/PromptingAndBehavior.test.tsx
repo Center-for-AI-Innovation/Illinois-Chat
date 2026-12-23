@@ -257,6 +257,52 @@ describe('FinalPromptPreview highlight', () => {
   })
 })
 
+describe('FinalPromptPreview scrolling', () => {
+  const content = (
+    over: Partial<PromptSettings> = {},
+    extra: Partial<PromptingSettings> = {},
+  ) => (
+    <PromptingAndBehaviorContent
+      courseName="CS101"
+      settings={makeSettings(over, extra)}
+    />
+  )
+  // jsdom has no layout: put the given section 500px below the box's top.
+  const placeSection = (id: string) =>
+    vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: Element) {
+        const y = this.getAttribute('data-section') === id ? 500 : 0
+        return new DOMRect(0, y, 100, 100)
+      })
+  const body = () => screen.getByTestId('final-prompt-body')
+
+  it('scrolls to the section a switch adds, and to the citation block when it changes', () => {
+    const { rerender } = render(content())
+    placeSection('guided-learning')
+    rerender(content({ guidedLearning: true }))
+    expect(body().scrollTop).toBe(488)
+    body().scrollTop = 0
+    placeSection('citations')
+    rerender(content({ guidedLearning: true, disableCitations: true }))
+    expect(body().scrollTop).toBe(488)
+  })
+
+  it('stays put when a module is turned off', () => {
+    const { rerender } = render(content({ guidedLearning: true }))
+    placeSection('documents-retrieved')
+    rerender(content())
+    expect(body().scrollTop).toBe(0)
+  })
+
+  it('does not scroll when the settings finish loading', () => {
+    const { rerender } = render(content({}, { isLoading: true }))
+    placeSection('guided-learning')
+    rerender(content({ guidedLearning: true }))
+    expect(body().scrollTop).toBe(0)
+  })
+})
+
 describe('OtherBehaviorSection', () => {
   it('asks for confirmation before resetting', async () => {
     const s = makeSettings()

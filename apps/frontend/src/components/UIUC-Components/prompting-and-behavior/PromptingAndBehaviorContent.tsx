@@ -135,6 +135,8 @@ export function PromptingAndBehaviorContent({
 
   const preview = (
     <FinalPromptPreview
+      // A fresh start once loaded, so loading does not count as a change.
+      key={isLoading ? 'loading' : 'loaded'}
       settings={settings.settings}
       custom={custom}
       highlight={highlight}

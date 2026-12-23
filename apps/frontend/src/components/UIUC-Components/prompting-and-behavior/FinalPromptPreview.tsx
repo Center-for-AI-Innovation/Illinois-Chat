@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 
 import { cn } from '@/components/shadcn/lib/utils'
 import { Separator } from '@/components/shadcn/ui/separator'
@@ -37,6 +37,27 @@ export function FinalPromptPreview({
     ? sections
     : sections.flatMap((s) => (s.id === 'core' ? [s, NO_CUSTOM] : [s]))
 
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const previousRows = useRef(rows)
+  useEffect(() => {
+    const before = new Map(previousRows.current.map((s) => [s.id, s.text]))
+    previousRows.current = rows
+    // The document instructions only change as a side effect of another switch.
+    const changed = rows.find(
+      (s) => s.id !== 'documents-retrieved' && before.get(s.id) !== s.text,
+    )
+    const body = bodyRef.current
+    const target = body?.querySelector(`[data-section="${changed?.id}"]`)
+    if (!body || !target) return
+    const box = body.getBoundingClientRect()
+    const rect = target.getBoundingClientRect()
+    const inView = rect.bottom > box.top && rect.top < box.bottom
+    // Typing must not pull a long text back to its start on every key.
+    if (changed?.id === 'custom' && inView) return
+    // Not scrollIntoView: that would scroll the page as well.
+    body.scrollTop += rect.top - box.top - 12
+  })
+
   return (
     <section
       aria-labelledby="final-prompt-title"
@@ -67,10 +88,11 @@ export function FinalPromptPreview({
         </div>
       </div>
       <div
+        ref={bodyRef}
         data-testid="final-prompt-body"
         // Focusable so the scroll area can be reached with the keyboard.
         tabIndex={0}
-        className="bg-muted focus-visible:ring-ring/50 flex min-h-0 flex-col gap-5 overflow-y-auto rounded-md border px-6 py-5 text-sm leading-5 outline-hidden focus-visible:ring-[3px]"
+        className="bg-muted focus-visible:ring-ring/50 flex min-h-0 flex-col gap-5 overflow-y-auto rounded-md border px-6 py-5 text-sm leading-5 outline-hidden focus-visible:ring-[3px] motion-safe:scroll-smooth"
       >
         {showLabels ? (
           rows.map((section, i) => (
