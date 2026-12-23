@@ -41,13 +41,14 @@ describe('AdminSidebar', () => {
     window.location.hash = ''
   })
 
-  it('lists User Access and Sharing after Project Data, with its sections as sub-items', () => {
+  it('lists Project Identity then User Access and Sharing after Project Data, with its sections as sub-items', () => {
     const paths = ADMIN_SETTINGS_PAGES.map((p) => p.path)
     expect(paths.slice(0, 3)).toEqual([
       'project-data',
+      'project-identity',
       'access-and-sharing',
-      'ai-models',
     ])
+    expect(paths.indexOf('ai-models')).toBe(3)
     const accessPage = ADMIN_SETTINGS_PAGES.find(
       (p) => p.path === 'access-and-sharing',
     )

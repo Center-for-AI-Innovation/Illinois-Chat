@@ -172,6 +172,19 @@ describe('ProjectIdentityContent', () => {
       expect(updateBtn(t)).toBeDisabled()
   })
 
+  it('a card with only a blank row added still follows newer saves', async () => {
+    const { refetchTo } = mount()
+    await userEvent.click(screen.getByRole('button', { name: /Add question/ }))
+    expect(screen.getByLabelText('Example question 2')).toHaveValue('')
+    expect(updateBtn('Example Questions')).toBeDisabled()
+    await refetchTo(coAdminSave)
+    expect(screen.getByLabelText('Example question 1')).toHaveValue('Their Q')
+    expect(
+      screen.queryByLabelText('Example question 2'),
+    ).not.toBeInTheDocument()
+    expect(updateBtn('Example Questions')).toBeDisabled()
+  })
+
   it('a refetch keeps edits in progress', async () => {
     const { refetchTo } = mount()
     await userEvent.type(screen.getByLabelText('Project Description'), '!')
@@ -380,6 +393,7 @@ describe('ProjectIdentityContent', () => {
         off: (_: string, h: (u: string) => void) => handlers.delete(h),
         emit: vi.fn(),
       },
+      beforePopState: vi.fn(),
     }
     mount()
     expect(handlers.size).toBe(0)
@@ -418,6 +432,7 @@ describe('ProjectIdentityContent', () => {
         off: (_: string, h: (u: string) => void) => handlers.delete(h),
         emit: vi.fn(),
       },
+      beforePopState: vi.fn(),
     }
     mount()
     await userEvent.type(screen.getByLabelText('Set a greeting'), '!')
