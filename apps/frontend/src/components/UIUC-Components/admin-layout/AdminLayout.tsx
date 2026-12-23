@@ -7,6 +7,7 @@ import {
   SIDEBAR_COOKIE_NAME,
   SidebarProvider,
 } from '@/components/shadcn/ui/sidebar'
+import { TooltipProvider } from '@/components/shadcn/ui/tooltip'
 import { LoadingPlaceholderForAdminPages } from '~/components/UIUC-Components/MainPageBackground'
 import { PermissionGate } from '~/components/UIUC-Components/PermissionGate'
 import Navbar from '~/components/UIUC-Components/navbars/Navbar'
@@ -32,7 +33,7 @@ function AdminShell({
   }, [])
 
   return (
-    <div className="bg-background flex h-(--viewport-height) flex-col pt-(--navbar-height)">
+    <div className="bg-background flex h-(--viewport-height) flex-col">
       <a
         href={`#${ADMIN_CONTENT_ID}`}
         className="skip-nav-link"
@@ -49,7 +50,9 @@ function AdminShell({
           defaultOpen={Cookies.get(SIDEBAR_COOKIE_NAME) !== 'false'}
           className="bg-background border-border relative min-h-0 overflow-hidden rounded-xl border shadow-sm"
         >
-          <AdminSidebar courseName={courseName} />
+          <TooltipProvider>
+            <AdminSidebar courseName={courseName} />
+          </TooltipProvider>
           <div className="flex min-w-0 flex-1 flex-col">
             <SubPageHeader courseName={courseName} />
             <main

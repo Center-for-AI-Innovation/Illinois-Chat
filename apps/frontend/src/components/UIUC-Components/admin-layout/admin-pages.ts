@@ -3,11 +3,13 @@ import {
   ChartColumnBig,
   FileSpreadsheet,
   House,
+  LockOpen,
   MessageSquareCode,
   SquareTerminal,
   Wrench,
 } from 'lucide-react'
 
+import { ACCESS_AND_SHARING_SECTIONS } from '~/components/UIUC-Components/access-and-sharing/access-and-sharing.sections'
 import { AI_MODELS_SECTIONS } from '~/components/UIUC-Components/ai-models/ai-models.sections'
 import { PROMPTING_AND_BEHAVIOR_SECTIONS } from '~/components/UIUC-Components/prompting-and-behavior/prompting-and-behavior.sections'
 import { PROJECT_DATA_SECTIONS } from '~/components/UIUC-Components/project-data/project-data.sections'
@@ -28,6 +30,13 @@ export const ADMIN_SETTINGS_PAGES: AdminPage[] = [
     icon: FileSpreadsheet,
     path: 'project-data',
     sections: PROJECT_DATA_SECTIONS,
+  },
+  // Project Identity goes here in its own PR, following the Figma sidebar order.
+  {
+    title: 'User Access and Sharing',
+    icon: LockOpen,
+    path: 'access-and-sharing',
+    sections: ACCESS_AND_SHARING_SECTIONS,
   },
   {
     title: 'AI Models (LLMs)',
