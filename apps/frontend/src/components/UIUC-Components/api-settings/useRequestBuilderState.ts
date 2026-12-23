@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { DEFAULT_SYSTEM_PROMPT } from '~/utils/app/const'
 import { type AllLLMProviders } from '~/utils/modelProviders/LLMProvider'
-import { getDefaultApiModelId } from './apiModelOptions'
+import { getDefaultApiModelId, isApiModelAvailable } from './apiModelOptions'
 
 export const DEFAULT_TOP_N = 100
 export const MIN_TOP_N = 1
@@ -50,8 +50,8 @@ export function useRequestBuilderState({
   llmProviders: AllLLMProviders | undefined
   chatbotSystemPrompt?: string
 }): RequestBuilderState {
-  const [model, setModelState] = useState('')
-  const [modelTouched, setModelTouched] = useState(false)
+  // null until the user picks; '' when they clear the picker.
+  const [pickedModel, setPickedModel] = useState<string | null>(null)
   const [topNInput, setTopNInput] = useState(String(DEFAULT_TOP_N))
   const [systemPrompt, setSystemPromptState] = useState(
     chatbotSystemPrompt || DEFAULT_SYSTEM_PROMPT,
@@ -62,10 +62,10 @@ export function useRequestBuilderState({
   const [retrievalOnly, setRetrievalOnly] = useState(false)
   const [stream, setStream] = useState(true)
 
-  // Start on the chatbot's default model once the providers load.
-  useEffect(() => {
-    if (!modelTouched) setModelState(getDefaultApiModelId(llmProviders))
-  }, [llmProviders, modelTouched])
+  // Derived, so a picked model that a refetch removes becomes unselected.
+  let model = ''
+  if (pickedModel === null) model = getDefaultApiModelId(llmProviders)
+  else if (isApiModelAvailable(llmProviders, pickedModel)) model = pickedModel
 
   useEffect(() => {
     if (!systemPromptTouched && chatbotSystemPrompt) {
@@ -76,10 +76,7 @@ export function useRequestBuilderState({
   const parsed = parseTopN(topNInput)
   return {
     model,
-    setModel: (value) => {
-      setModelTouched(true)
-      setModelState(value)
-    },
+    setModel: setPickedModel,
     topNInput,
     setTopNInput,
     commitTopN: () => setTopNInput(String(clampTopN(topNInput))),

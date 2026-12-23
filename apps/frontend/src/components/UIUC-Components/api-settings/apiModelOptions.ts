@@ -1,6 +1,7 @@
 import { findDefaultModel } from '~/components/UIUC-Components/api-inputs/LLMsApiKeyInputForm'
 import {
   type AllLLMProviders,
+  AllSupportedModels,
   type AnySupportedModel,
 } from '~/utils/modelProviders/LLMProvider'
 
@@ -14,8 +15,13 @@ export interface ModelOptionGroup {
   items: ModelOption[]
 }
 
-// Same rule as the legacy page: enabled models of enabled providers, no WebLLM
-// (it runs in the browser, so the API cannot use it).
+// The chat API rejects any model ID outside this list.
+const supportedModelIds = new Set<string>(
+  Array.from(AllSupportedModels, (model) => model.id),
+)
+
+// Enabled models of enabled providers that the API accepts. WebLLM runs in the
+// browser, so the API cannot use it.
 export function getApiModelOptions(
   llmProviders: AllLLMProviders | undefined,
 ): ModelOptionGroup[] {
@@ -27,7 +33,10 @@ export function getApiModelOptions(
           {
             value: provider,
             items: config.models
-              .filter((model: AnySupportedModel) => model.enabled)
+              .filter(
+                (model: AnySupportedModel) =>
+                  model.enabled && supportedModelIds.has(model.id),
+              )
               .map((model: AnySupportedModel) => ({
                 value: model.id,
                 label:
@@ -41,15 +50,20 @@ export function getApiModelOptions(
   )
 }
 
+export function isApiModelAvailable(
+  llmProviders: AllLLMProviders | undefined,
+  modelId: string,
+): boolean {
+  return getApiModelOptions(llmProviders).some((group) =>
+    group.items.some((item) => item.value === modelId),
+  )
+}
+
 // The chatbot's default model, if it is one the API accepts.
 export function getDefaultApiModelId(
   llmProviders: AllLLMProviders | undefined,
 ): string {
   if (!llmProviders) return ''
   const id = findDefaultModel(llmProviders)?.id
-  if (!id) return ''
-  const allowed = getApiModelOptions(llmProviders).some((group) =>
-    group.items.some((item) => item.value === id),
-  )
-  return allowed ? id : ''
+  return id && isApiModelAvailable(llmProviders, id) ? id : ''
 }

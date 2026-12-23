@@ -12,7 +12,9 @@ const providers = {
   OpenAI: {
     provider: 'OpenAI',
     enabled: true,
-    models: [{ id: 'gpt-a', name: 'GPT A', enabled: true, default: true }],
+    models: [
+      { id: 'gpt-4o-mini', name: 'GPT A', enabled: true, default: true },
+    ],
   },
 }
 
@@ -58,7 +60,7 @@ describe('ApiSettingsContent', () => {
     mockApi(KEY)
     const { container } = renderPage()
     await screen.findByLabelText(/your api key \(masked\)/i)
-    await waitFor(() => expect(snippet()).toContain('"model": "gpt-a"'))
+    await waitFor(() => expect(snippet()).toContain('"model": "gpt-4o-mini"'))
     expect(snippet()).toContain('YOUR-API-KEY')
     expect(container.innerHTML).not.toContain(KEY)
     expect(snippet()).toContain('"course_name": "my-bot"')
@@ -76,7 +78,7 @@ describe('ApiSettingsContent', () => {
   it('rewrites the snippet when a control changes', async () => {
     mockApi(KEY)
     renderPage()
-    await waitFor(() => expect(snippet()).toContain('"model": "gpt-a"'))
+    await waitFor(() => expect(snippet()).toContain('"model": "gpt-4o-mini"'))
     await waitFor(() => expect(snippet()).toContain('Be brief'))
 
     const topN = screen.getByLabelText(/chunks to retrieve/i)
@@ -93,6 +95,6 @@ describe('ApiSettingsContent', () => {
     )
     expect(snippet()).not.toContain('temperature')
     expect(snippet()).not.toContain('"stream"')
-    expect(snippet()).toContain('"model": "gpt-a"')
+    expect(snippet()).toContain('"model": "gpt-4o-mini"')
   })
 })

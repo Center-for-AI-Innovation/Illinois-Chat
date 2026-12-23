@@ -21,14 +21,21 @@ const providers = (withDefault: boolean) =>
       provider: ProviderNames.OpenAI,
       enabled: true,
       models: [
-        { id: 'gpt-a', name: 'GPT A', enabled: true, default: withDefault },
-        { id: 'gpt-off', name: 'GPT Off', enabled: false },
+        {
+          id: 'gpt-4o-mini',
+          name: 'GPT A',
+          enabled: true,
+          default: withDefault,
+        },
+        { id: 'gpt-4o', name: 'GPT Off', enabled: false },
       ],
     },
     [ProviderNames.Anthropic]: {
       provider: ProviderNames.Anthropic,
       enabled: false,
-      models: [{ id: 'claude-a', name: 'Claude A', enabled: true }],
+      models: [
+        { id: 'claude-sonnet-4-20250514', name: 'Claude A', enabled: true },
+      ],
     },
     [ProviderNames.WebLLM]: {
       provider: ProviderNames.WebLLM,
@@ -42,9 +49,34 @@ describe('getApiModelOptions', () => {
     expect(getApiModelOptions(providers(true))).toEqual([
       {
         value: 'OpenAI',
-        items: [{ value: 'gpt-a', label: 'GPT A (chatbot default)' }],
+        items: [{ value: 'gpt-4o-mini', label: 'GPT A (chatbot default)' }],
       },
     ])
+  })
+
+  it('drops hosted models the chat API does not support, even as default', () => {
+    const llmProviders = {
+      [ProviderNames.NCSAHostedVLM]: {
+        provider: ProviderNames.NCSAHostedVLM,
+        enabled: true,
+        models: [
+          {
+            id: 'org/new-model',
+            name: 'Experimental: org/new-model',
+            enabled: true,
+            default: true,
+          },
+          { id: 'Qwen/Qwen3.6-27B', name: 'Qwen 3.6', enabled: true },
+        ],
+      },
+    } as unknown as AllLLMProviders
+    expect(getApiModelOptions(llmProviders)).toEqual([
+      {
+        value: 'NCSAHostedVLM',
+        items: [{ value: 'Qwen/Qwen3.6-27B', label: 'Qwen 3.6' }],
+      },
+    ])
+    expect(getDefaultApiModelId(llmProviders)).toBe('')
   })
 
   it('is empty before providers load', () => {
@@ -54,7 +86,7 @@ describe('getApiModelOptions', () => {
 
 describe('getDefaultApiModelId', () => {
   it('returns the chatbot default, or empty when there is none', () => {
-    expect(getDefaultApiModelId(providers(true))).toBe('gpt-a')
+    expect(getDefaultApiModelId(providers(true))).toBe('gpt-4o-mini')
     expect(getDefaultApiModelId(providers(false))).toBe('')
   })
 })
@@ -82,7 +114,7 @@ describe('useRequestBuilderState', () => {
     const { result } = renderHook(() =>
       useRequestBuilderState({ llmProviders: providers(true) }),
     )
-    expect(result.current.model).toBe('gpt-a')
+    expect(result.current.model).toBe('gpt-4o-mini')
     expect(result.current.topN).toBe(100)
     expect(result.current.topNError).toBeNull()
   })
@@ -91,6 +123,29 @@ describe('useRequestBuilderState', () => {
     const { result } = renderHook(() =>
       useRequestBuilderState({ llmProviders: providers(false) }),
     )
+    expect(result.current.model).toBe('')
+  })
+
+  it('clears a picked model that is no longer available', () => {
+    const withModelB = (enabled: boolean) =>
+      ({
+        [ProviderNames.OpenAI]: {
+          provider: ProviderNames.OpenAI,
+          enabled: true,
+          models: [
+            { id: 'gpt-4o-mini', name: 'GPT A', enabled: true, default: true },
+            { id: 'gpt-4.1', name: 'GPT B', enabled },
+          ],
+        },
+      }) as unknown as AllLLMProviders
+    const { result, rerender } = renderHook(
+      ({ llmProviders }) => useRequestBuilderState({ llmProviders }),
+      { initialProps: { llmProviders: withModelB(true) } },
+    )
+    act(() => result.current.setModel('gpt-4.1'))
+    rerender({ llmProviders: withModelB(true) })
+    expect(result.current.model).toBe('gpt-4.1')
+    rerender({ llmProviders: withModelB(false) })
     expect(result.current.model).toBe('')
   })
 
