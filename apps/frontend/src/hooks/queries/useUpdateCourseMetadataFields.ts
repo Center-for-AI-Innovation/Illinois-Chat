@@ -40,6 +40,10 @@ export function useUpdateCourseMetadataFields(courseName: string) {
             ? { ...old, courseMetadata: { ...old.courseMetadata, ...changes } }
             : old,
       )
+      // Hub cards cache their own copy of these fields.
+      void queryClient.invalidateQueries({ queryKey: ['pagedChatbots'] })
+      void queryClient.invalidateQueries({ queryKey: ['featuredChatbots'] })
+      void queryClient.invalidateQueries({ queryKey: ['allCourseMetadata'] })
     },
   })
 }
