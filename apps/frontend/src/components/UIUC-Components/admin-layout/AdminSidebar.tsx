@@ -99,7 +99,8 @@ function PageItem({
     e.preventDefault()
     onScrollStart()
     scrollContentToTop()
-    void router.replace(href, undefined, { shallow: true, scroll: false })
+    if (window.location.hash)
+      void router.replace(href, undefined, { shallow: true, scroll: false })
   }
 
   if (!page.sections?.length) {
