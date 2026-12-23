@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/shadcn/ui/card'
+import { FieldSet } from '@/components/shadcn/ui/field'
 
 export function IdentitySettingCard({
   title,
@@ -38,7 +39,12 @@ export function IdentitySettingCard({
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">{children}</CardContent>
+      <CardContent>
+        {/* Undoing an edit mid-save would be lost when the save lands. */}
+        <FieldSet disabled={isSaving} className="min-w-0 gap-3">
+          {children}
+        </FieldSet>
+      </CardContent>
       {!hideUpdate && (
         <CardFooter className="justify-end">
           <Button

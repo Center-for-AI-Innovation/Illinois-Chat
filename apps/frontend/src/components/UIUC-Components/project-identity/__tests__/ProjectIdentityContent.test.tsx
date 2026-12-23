@@ -235,6 +235,22 @@ describe('ProjectIdentityContent', () => {
     expect(screen.getByLabelText('Project Description')).toHaveValue('desc!')
   })
 
+  it('locks a card while its save is running, then unlocks it', async () => {
+    mount()
+    let finish!: (ok: boolean) => void
+    api.callSetCourseMetadata.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => (finish = resolve)),
+    )
+    await userEvent.type(screen.getByLabelText('Add a tag'), 'chem{Enter}')
+    await userEvent.click(updateBtn('Tags'))
+    expect(screen.getByLabelText('Remove tag chem')).toBeDisabled()
+    expect(screen.getByLabelText('Project Description')).toBeEnabled()
+    await act(async () => finish(true))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Remove tag chem')).toBeEnabled(),
+    )
+  })
+
   it('tags card does not clip the suggestions dropdown', () => {
     mount()
     const card = screen
