@@ -60,7 +60,7 @@ function Row({
       <div className="flex items-center gap-2">
         <Label htmlFor={id}>{label}</Label>
         <Tooltip>
-          <TooltipTrigger render={<span />}>
+          <TooltipTrigger delay={0} render={<span />}>
             <CircleHelp
               aria-label={`About ${label}`}
               className="size-4 text-(--foreground-subtle)"

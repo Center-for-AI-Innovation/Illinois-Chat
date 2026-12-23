@@ -211,7 +211,7 @@ export function SystemPromptSection({
                 </SelectContent>
               </Select>
               <Tooltip>
-                <TooltipTrigger render={<span />}>
+                <TooltipTrigger delay={0} render={<span />}>
                   <CircleHelp
                     aria-label="About the model"
                     className="size-4 text-(--foreground-subtle)"
