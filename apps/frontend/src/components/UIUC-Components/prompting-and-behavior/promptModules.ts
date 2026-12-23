@@ -111,7 +111,9 @@ export function buildFinalPromptSections(
 
   const bypass = settings.systemPromptOnly
   if (!bypass) {
-    sections.push(saved('core', 'CORE ASSISTANT BEHAVIOR', CORE_PROMPT))
+    sections.push(
+      saved('core', 'CORE ASSISTANT BEHAVIOR — ALWAYS ON', CORE_PROMPT),
+    )
   }
   if (custom.trim()) {
     sections.push(saved('custom', 'CUSTOM INSTRUCTIONS', custom))
@@ -133,10 +135,14 @@ export function buildFinalPromptSections(
   // The server always sends exactly one citation block.
   sections.push(
     settings.disableCitations
-      ? saved('citations', 'CITATIONS — NEVER CITE', CITATION_DISABLED_PROMPT)
+      ? saved(
+          'citations',
+          'CITATION HANDLING — NEVER CITE SOURCES',
+          CITATION_DISABLED_PROMPT,
+        )
       : saved(
           'citations',
-          'CITATIONS — ALWAYS CITE',
+          'CITATION HANDLING — ALWAYS CITE SOURCES',
           CITATION_GUIDELINES_PROMPT,
         ),
   )
