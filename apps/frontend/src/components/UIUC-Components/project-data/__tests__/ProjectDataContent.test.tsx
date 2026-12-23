@@ -1,5 +1,6 @@
+import { createPortal } from 'react-dom'
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 
 vi.mock('../DocumentUploadSection', () => ({
   DocumentUploadSection: ({ courseMetadata }: { courseMetadata?: unknown }) => (
@@ -17,6 +18,28 @@ vi.mock('../IntegrationsSection', () => ({
 vi.mock('../../DocGroupsTable', () => ({
   DocGroupsTable: ({ course_name }: { course_name: string }) => (
     <div data-testid="doc-groups-table">{course_name}</div>
+  ),
+}))
+
+vi.mock('../../ProjectFilesTable', () => ({
+  ProjectFilesTable: (props: {
+    course_name: string
+    tabValue: string
+    showToolbarControls?: boolean
+    selectionActionsContainer?: HTMLElement | null
+  }) => (
+    <div
+      data-testid="project-files-table"
+      data-tab={props.tabValue}
+      data-own-controls={String(props.showToolbarControls ?? true)}
+    >
+      {props.course_name}
+      {props.selectionActionsContainer &&
+        createPortal(
+          <span data-testid="selection-actions" />,
+          props.selectionActionsContainer,
+        )}
+    </div>
   ),
 }))
 
@@ -64,6 +87,14 @@ describe('ProjectDataContent', () => {
     expect(screen.getByTestId('doc-groups-table')).toHaveTextContent('CS101')
   })
 
+  it('renders the project files table under the Project Files heading', () => {
+    render(<ProjectDataContent projectName="CS101" />)
+    const section = screen
+      .getByRole('heading', { level: 2, name: 'Project Files' })
+      .closest('section')
+    expect(section).toContainElement(screen.getByTestId('project-files-table'))
+  })
+
   it('puts the layout toggle in the Integrations heading row', () => {
     render(<ProjectDataContent projectName="CS101" />)
     const row = screen.getByRole('heading', {
@@ -71,5 +102,37 @@ describe('ProjectDataContent', () => {
       name: 'Integrations',
     }).parentElement
     expect(row).toContainElement(screen.getByTestId('integrations-toggle'))
+  })
+
+  it('puts refresh, then the Success/Failed toggle, in the Project Files heading row', () => {
+    render(<ProjectDataContent projectName="CS101" />)
+    const row = screen.getByRole('heading', {
+      level: 2,
+      name: 'Project Files',
+    }).parentElement
+    const table = screen.getByTestId('project-files-table')
+    const refresh = screen.getByRole('button', {
+      name: 'Refresh documents table',
+    })
+    const toggle = screen.getByRole('group', { name: 'Project files status' })
+    expect(row).toContainElement(refresh)
+    expect(row).toContainElement(toggle)
+    expect(
+      refresh.compareDocumentPosition(toggle) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(table).toHaveAttribute('data-own-controls', 'false')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Failed' }))
+    expect(table).toHaveAttribute('data-tab', 'failed')
+  })
+
+  it('gives the table a slot for its selection actions in the Project Files heading row', () => {
+    render(<ProjectDataContent projectName="CS101" />)
+    const row = screen.getByRole('heading', {
+      level: 2,
+      name: 'Project Files',
+    }).parentElement
+    expect(row).toContainElement(screen.getByTestId('selection-actions'))
   })
 })
