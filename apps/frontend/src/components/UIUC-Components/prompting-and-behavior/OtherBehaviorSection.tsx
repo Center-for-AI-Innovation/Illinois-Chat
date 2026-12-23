@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Info } from 'lucide-react'
+import { CircleHelp, TriangleAlert } from 'lucide-react'
 
 import {
   AlertDialog,
@@ -44,7 +44,7 @@ function Row({
 }) {
   return (
     <div
-      className={cn('flex items-center gap-3', disabled && 'opacity-50')}
+      className={cn('flex items-center gap-2', disabled && 'opacity-50')}
       aria-disabled={disabled || undefined}
       onMouseEnter={() => onHover?.(true)}
       onMouseLeave={() => onHover?.(false)}
@@ -61,9 +61,9 @@ function Row({
         <Label htmlFor={id}>{label}</Label>
         <Tooltip>
           <TooltipTrigger render={<span />}>
-            <Info
+            <CircleHelp
               aria-label={`About ${label}`}
-              className="text-muted-foreground size-4"
+              className="size-4 text-(--foreground-subtle)"
             />
           </TooltipTrigger>
           <TooltipContent className="max-w-xs text-wrap">{help}</TooltipContent>
@@ -109,13 +109,17 @@ export function OtherBehaviorSection({
           onHover={(on) => onHighlight(on ? 'agent-mode' : null)}
         />
         <Separator />
-        <div className="flex justify-end">
+        <div className="flex">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => setConfirmReset(true)}
           >
+            <TriangleAlert
+              aria-hidden="true"
+              className="text-(--foreground-subtle)"
+            />
             Reset Prompting Settings
           </Button>
         </div>
