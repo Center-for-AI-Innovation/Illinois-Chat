@@ -208,6 +208,21 @@ describe('AdminSidebar', () => {
     )
   })
 
+  it('keeps section lists as the user left them after a rail toggle', async () => {
+    const user = userEvent.setup()
+    renderSidebar('/[course_name]/project-data')
+    const toggle = (title: string) =>
+      screen.getByRole('button', { name: `Toggle ${title} sections` })
+
+    await user.click(toggle('AI Models (LLMs)'))
+    await user.click(toggle('Project Data'))
+    await user.keyboard('{Control>}b{/Control}')
+    await user.keyboard('{Control>}b{/Control}')
+
+    expect(toggle('AI Models (LLMs)')).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle('Project Data')).toHaveAttribute('aria-expanded', 'false')
+  })
+
   describe('collapsed to a rail', () => {
     function renderRail(pathname = '/[course_name]/tools') {
       globalThis.__TEST_ROUTER__ = { pathname }

@@ -101,6 +101,8 @@ function PageItem({
   const { isMobile, setOpenMobile } = useSidebar()
   const href = `/${courseName}/${page.path}`
   const isCurrent = activePath === page.path
+  // Held here because the rail unmounts the Collapsible.
+  const [sectionsOpen, setSectionsOpen] = useState(isCurrent)
   const Icon = page.icon
 
   // Section links are plain Links: the router updates the URL hash (history
@@ -142,7 +144,11 @@ function PageItem({
   const activeSection = isCurrent ? hash || sections[0]?.id : undefined
 
   return (
-    <Collapsible defaultOpen={isCurrent} render={<SidebarMenuItem />}>
+    <Collapsible
+      open={sectionsOpen}
+      onOpenChange={setSectionsOpen}
+      render={<SidebarMenuItem />}
+    >
       <SidebarMenuButton
         isActive={isCurrent}
         className={LABEL_LINE_HEIGHT}
@@ -338,7 +344,7 @@ function SidebarBody({ courseName }: { courseName: string }) {
           </Link>
         )}
       </div>
-      <SidebarContent>
+      <SidebarContent className="group-data-[collapsible=icon]:overflow-y-auto">
         <SidebarGroup className={cn(collapsed && 'px-2 pt-2 pb-0')}>
           <SidebarMenu className={cn(collapsed && 'gap-1')}>
             <PageItem
