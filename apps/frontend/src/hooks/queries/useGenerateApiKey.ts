@@ -25,7 +25,8 @@ export function useGenerateApiKey(courseName: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => generateApiKey(courseName),
-    onSuccess: (apiKey) => {
+    onSuccess: async (apiKey) => {
+      await queryClient.cancelQueries({ queryKey: API_KEY_QUERY_PREFIX })
       // Same key for every chatbot: update all cached entries.
       queryClient.setQueriesData({ queryKey: API_KEY_QUERY_PREFIX }, apiKey)
     },
