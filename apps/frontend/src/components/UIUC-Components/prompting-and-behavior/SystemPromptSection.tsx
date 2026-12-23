@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ExternalLink, Info, Sparkles, X } from 'lucide-react'
+import { CircleHelp, ExternalLink, Sparkles, X } from 'lucide-react'
 
 import {
   Accordion,
@@ -125,8 +125,8 @@ export function SystemPromptSection({
   }, [])
 
   return (
-    <div className="flex flex-col gap-4">
-      <Accordion className="rounded-xl border px-4">
+    <div className="flex flex-col gap-5">
+      <Accordion className="bg-card rounded-xl border px-5">
         <AccordionItem value="guide">
           <AccordionTrigger>Prompt Engineering Guide</AccordionTrigger>
           <AccordionContent className="flex flex-col gap-3 text-sm">
@@ -160,64 +160,75 @@ export function SystemPromptSection({
       </Accordion>
 
       <Card>
-        <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-2">
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Button
               type="button"
+              variant="outline"
+              size="lg"
+              className="px-6"
               onClick={() => void optimize()}
               disabled={
                 settings.providersLoading || isOptimizing || !value.trim()
               }
             >
-              <Sparkles aria-hidden="true" />
+              <Sparkles
+                aria-hidden="true"
+                className="text-(--foreground-subtle)"
+              />
               {isOptimizing ? 'Optimizing…' : 'Optimize Custom Prompt'}
             </Button>
-            <Select
-              value={modelId || null}
-              onValueChange={(v) => typeof v === 'string' && setModelId(v)}
-            >
-              <SelectTrigger aria-label="Optimization model" className="w-56">
-                <SelectValue>
-                  {(id: string | null) =>
-                    models.find((m) => m.id === id)?.name ?? (
-                      <span className="text-muted-foreground">
-                        Select model
-                      </span>
-                    )
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {providerGroups.map((g) => (
-                  <SelectGroup key={g.provider}>
-                    <SelectLabel>{g.provider}</SelectLabel>
-                    {g.items.map((m) => (
-                      <SelectItem key={m.id} value={m.id}>
-                        {m.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                ))}
-              </SelectContent>
-            </Select>
-            <Tooltip>
-              <TooltipTrigger render={<span />}>
-                <Info
-                  aria-label="About the model"
-                  className="text-muted-foreground size-4"
-                />
-              </TooltipTrigger>
-              <TooltipContent className="max-w-xs text-wrap">
-                The selected model will be used when optimizing the system
-                prompt.
-              </TooltipContent>
-            </Tooltip>
+            <div className="flex items-center gap-2">
+              <Select
+                value={modelId || null}
+                onValueChange={(v) => typeof v === 'string' && setModelId(v)}
+              >
+                <SelectTrigger
+                  aria-label="Optimization model"
+                  className="w-56 data-[size=default]:h-10"
+                >
+                  <SelectValue>
+                    {(id: string | null) =>
+                      models.find((m) => m.id === id)?.name ?? (
+                        <span className="text-muted-foreground">
+                          Select model
+                        </span>
+                      )
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {providerGroups.map((g) => (
+                    <SelectGroup key={g.provider}>
+                      <SelectLabel>{g.provider}</SelectLabel>
+                      {g.items.map((m) => (
+                        <SelectItem key={m.id} value={m.id}>
+                          {m.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Tooltip>
+                <TooltipTrigger render={<span />}>
+                  <CircleHelp
+                    aria-label="About the model"
+                    className="size-4 text-(--foreground-subtle)"
+                  />
+                </TooltipTrigger>
+                <TooltipContent className="max-w-xs text-wrap">
+                  The selected model will be used when optimizing the system
+                  prompt.
+                </TooltipContent>
+              </Tooltip>
+            </div>
           </div>
 
           <Textarea
             aria-label="Custom instructions"
-            className="h-56 resize-y"
-            placeholder="Add any additional instructions specific to this project (optional). This text is added under the core assistant behavior and before the modules."
+            className="h-56 resize-y px-3 placeholder:text-(--foreground-subtle)"
+            placeholder="Add any additional instructions specific to this project (optional). This text is appended before the modules below and is fully editable."
             value={value}
             onChange={(e) => onChange(e.target.value)}
           />
@@ -229,7 +240,7 @@ export function SystemPromptSection({
               size="sm"
               onClick={() => onChange('')}
             >
-              <X aria-hidden="true" />
+              <X aria-hidden="true" className="text-(--foreground-subtle)" />
               Clear
             </Button>
             <Button type="button" size="sm" onClick={() => void onSave(value)}>
