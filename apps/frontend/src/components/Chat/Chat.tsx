@@ -2,6 +2,7 @@
 import { Button } from '@/components/shadcn/ui/button'
 import { IconArrowRight, IconSettings } from '@tabler/icons-react'
 import { useTranslation } from 'next-i18next/pages'
+import sanitizeHtml from 'sanitize-html'
 import {
   type MutableRefObject,
   memo,
@@ -95,6 +96,13 @@ const DEFAULT_DOCUMENT_GROUP = {
   id: 'DocGroup-all',
   name: 'All Documents', // This value can be stored in an env variable
   checked: true,
+}
+// Admin-written greetings may use basic HTML; only the generated link classes pass.
+const GREETING_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
+  allowedAttributes: { a: ['href', 'target', 'rel'] },
+  allowedClasses: {
+    a: ['text-(--link)', 'hover:underline', 'hover:text-(--link-hover)'],
+  },
 }
 export const modelCached: WebllmModel[] = []
 export const Chat = memo(
@@ -1843,7 +1851,7 @@ export const Chat = memo(
               className={`mb-2 text-lg text-(--welcome-foreground) ${montserrat_heading.variable} font-montserratHeading`}
               style={{ whiteSpace: 'pre-wrap' }}
               dangerouslySetInnerHTML={{
-                __html:
+                __html: sanitizeHtml(
                   courseMetadata?.course_intro_message
                     ?.replace(
                       /(https?:\/\/([^\s]+))/g,
@@ -1853,6 +1861,8 @@ export const Chat = memo(
                       /href="https:\/\/(https?:\/\/)/g,
                       'href="https://',
                     ) || '',
+                  GREETING_SANITIZE_OPTIONS,
+                ),
               }}
             />
 
