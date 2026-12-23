@@ -84,7 +84,7 @@ export async function addDocumentsToDocGroup(
     // Call the Postgres function directly using db.execute and sql.
     // External-DB customers must install add_document_to_group{,_url}() and
     // remove_document_from_group() (same contract as the host DB).
-    const groupArray = `{${doc.doc_groups.map((v) => `"${v.replace(/"/g, '\\"')}"`).join(',')}}`
+    const groupArray = `{${doc.doc_groups.map((v) => `"${v.replace(/[\\"]/g, '\\$&')}"`).join(',')}}`
     if (doc.url) {
       const result = await db.execute(sql`
         select add_document_to_group_url(
