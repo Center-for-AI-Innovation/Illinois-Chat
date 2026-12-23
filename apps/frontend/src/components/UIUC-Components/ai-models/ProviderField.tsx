@@ -67,9 +67,7 @@ export function ProviderField({
           id={id}
           type={secret ? 'password' : 'text'}
           autoComplete={secret ? 'off' : undefined}
-          placeholder={
-            saved ? 'Enter a new key to replace the saved one' : placeholder
-          }
+          placeholder={saved ? 'Enter a new key' : placeholder}
           value={showMask ? SAVED_MASK : value}
           disabled={disabled}
           aria-invalid={error ? true : undefined}
