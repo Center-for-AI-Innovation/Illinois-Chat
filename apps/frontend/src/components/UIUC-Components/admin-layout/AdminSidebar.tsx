@@ -101,7 +101,6 @@ function PageItem({
   const { isMobile, setOpenMobile } = useSidebar()
   const href = `/${courseName}/${page.path}`
   const isCurrent = activePath === page.path
-  // Held here because the rail unmounts the Collapsible.
   const [sectionsOpen, setSectionsOpen] = useState(isCurrent)
   const Icon = page.icon
 
@@ -118,29 +117,26 @@ function PageItem({
     void router.replace(href, undefined, { shallow: true, scroll: false })
   }
 
-  // In the rail every item, sectioned or not, is a plain link to its page with
-  // a name tooltip; the section list only shows in the expanded sidebar.
-  if (collapsed || !page.sections?.length) {
-    return (
-      <SidebarMenuItem>
-        <SidebarMenuButton
-          tooltip={page.title}
-          isActive={isCurrent}
-          className={LABEL_LINE_HEIGHT}
-          onClick={onClick}
-          render={
-            <Link href={href} aria-current={isCurrent ? 'page' : undefined} />
-          }
-        >
-          <Icon aria-hidden="true" />
-          <span>{page.title}</span>
-        </SidebarMenuButton>
-      </SidebarMenuItem>
-    )
-  }
+  // The tooltip only shows in the rail (SidebarMenuButton disables it elsewhere).
+  const pageLink = (
+    <SidebarMenuButton
+      tooltip={page.title}
+      isActive={isCurrent}
+      className={LABEL_LINE_HEIGHT}
+      onClick={onClick}
+      render={
+        <Link href={href} aria-current={isCurrent ? 'page' : undefined} />
+      }
+    >
+      <Icon aria-hidden="true" />
+      <span>{page.title}</span>
+    </SidebarMenuButton>
+  )
+
+  const sections = page.sections ?? []
+  if (!sections.length) return <SidebarMenuItem>{pageLink}</SidebarMenuItem>
 
   // On the page itself, highlight the section in the hash (first by default).
-  const sections = page.sections ?? []
   const activeSection = isCurrent ? hash || sections[0]?.id : undefined
 
   return (
@@ -149,53 +145,48 @@ function PageItem({
       onOpenChange={setSectionsOpen}
       render={<SidebarMenuItem />}
     >
-      <SidebarMenuButton
-        isActive={isCurrent}
-        className={LABEL_LINE_HEIGHT}
-        onClick={onClick}
-        render={
-          <Link href={href} aria-current={isCurrent ? 'page' : undefined} />
-        }
-      >
-        <Icon aria-hidden="true" />
-        <span>{page.title}</span>
-      </SidebarMenuButton>
-      <CollapsibleTrigger
-        render={
-          <SidebarMenuAction
-            aria-label={`Toggle ${page.title} sections`}
-            className="top-2 data-panel-open:[&>svg]:rotate-90"
-          />
-        }
-      >
-        <ChevronRight aria-hidden="true" className="transition-transform" />
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <SidebarMenuSub>
-          {sections.map((section) => (
-            <SidebarMenuSubItem key={section.id}>
-              <SidebarMenuSubButton
-                className={LABEL_LINE_HEIGHT}
-                isActive={activeSection === section.id}
-                onClick={(e) => {
-                  if (isMobile) setOpenMobile(false)
-                  if (isCurrent && isPlainClick(e)) onScrollStart()
-                }}
-                render={
-                  <Link
-                    href={`${href}#${section.id}`}
-                    aria-current={
-                      activeSection === section.id ? 'location' : undefined
+      {/* The Collapsible stays in the rail so the link keeps keyboard focus. */}
+      {pageLink}
+      {!collapsed && (
+        <>
+          <CollapsibleTrigger
+            render={
+              <SidebarMenuAction
+                aria-label={`Toggle ${page.title} sections`}
+                className="top-2 data-panel-open:[&>svg]:rotate-90"
+              />
+            }
+          >
+            <ChevronRight aria-hidden="true" className="transition-transform" />
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <SidebarMenuSub>
+              {sections.map((section) => (
+                <SidebarMenuSubItem key={section.id}>
+                  <SidebarMenuSubButton
+                    className={LABEL_LINE_HEIGHT}
+                    isActive={activeSection === section.id}
+                    onClick={(e) => {
+                      if (isMobile) setOpenMobile(false)
+                      if (isCurrent && isPlainClick(e)) onScrollStart()
+                    }}
+                    render={
+                      <Link
+                        href={`${href}#${section.id}`}
+                        aria-current={
+                          activeSection === section.id ? 'location' : undefined
+                        }
+                      />
                     }
-                  />
-                }
-              >
-                <span>{section.title}</span>
-              </SidebarMenuSubButton>
-            </SidebarMenuSubItem>
-          ))}
-        </SidebarMenuSub>
-      </CollapsibleContent>
+                  >
+                    <span>{section.title}</span>
+                  </SidebarMenuSubButton>
+                </SidebarMenuSubItem>
+              ))}
+            </SidebarMenuSub>
+          </CollapsibleContent>
+        </>
+      )}
     </Collapsible>
   )
 }
@@ -207,33 +198,34 @@ const THEME_OPTIONS = [
   { value: 'system', label: 'Default', icon: Monitor },
 ] as const
 
-function ThemeSwitcher({ collapsed }: { collapsed: boolean }) {
+/** The rail has room for one icon: the current theme, cycling on each click. */
+function ThemeCycleButton() {
   const { theme, setTheme } = useTheme()
+  const index = Math.max(
+    THEME_OPTIONS.findIndex((option) => option.value === theme),
+    0,
+  )
+  const current = THEME_OPTIONS[index]!
+  const next = THEME_OPTIONS[(index + 1) % THEME_OPTIONS.length]!
+  const label = `Theme: ${current.label}. Switch to ${next.label}`
 
-  if (collapsed) {
-    // The rail has room for one icon: show the current theme, and cycle to
-    // the next one on each click.
-    const index = Math.max(
-      THEME_OPTIONS.findIndex((option) => option.value === theme),
-      0,
-    )
-    const current = THEME_OPTIONS[index]!
-    const next = THEME_OPTIONS[(index + 1) % THEME_OPTIONS.length]!
-    const label = `Theme: ${current.label}. Switch to ${next.label}`
-    return (
-      <SidebarMenu>
-        <SidebarMenuItem>
-          <SidebarMenuButton
-            tooltip={label}
-            aria-label={label}
-            onClick={() => setTheme(next.value)}
-          >
-            <current.icon aria-hidden="true" />
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      </SidebarMenu>
-    )
-  }
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          tooltip={label}
+          aria-label={label}
+          onClick={() => setTheme(next.value)}
+        >
+          <current.icon aria-hidden="true" />
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  )
+}
+
+function ThemeToggleGroup() {
+  const { theme, setTheme } = useTheme()
 
   return (
     <ToggleGroup
@@ -257,6 +249,30 @@ function ThemeSwitcher({ collapsed }: { collapsed: boolean }) {
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
+  )
+}
+
+function ThemeSwitcher({ collapsed }: { collapsed: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const hasFocus = useRef(false)
+
+  // The two controls are different elements, so hand focus over on a toggle.
+  useEffect(() => {
+    if (!hasFocus.current) return
+    const control =
+      ref.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+      ref.current?.querySelector('button')
+    control?.focus()
+  }, [collapsed])
+
+  return (
+    <div
+      ref={ref}
+      onFocus={() => (hasFocus.current = true)}
+      onBlur={() => (hasFocus.current = false)}
+    >
+      {collapsed ? <ThemeCycleButton /> : <ThemeToggleGroup />}
+    </div>
   )
 }
 
@@ -307,41 +323,40 @@ function SidebarBody({ courseName }: { courseName: string }) {
         </div>
       </SidebarHeader>
       <div className={cn('px-2', collapsed && 'pt-2')}>
-        {collapsed ? (
-          <>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Link
-                    href={`/${courseName}/chat`}
-                    aria-label="Go to Chat"
-                    className={buttonVariants({
-                      variant: 'ghost',
-                      size: 'icon-sm',
-                    })}
-                  />
+        {/* One link for both states, so a toggle keeps its keyboard focus. */}
+        <Tooltip disabled={!collapsed}>
+          <TooltipTrigger
+            render={
+              <Link
+                href={`/${courseName}/chat`}
+                aria-label="Go to Chat"
+                className={
+                  collapsed
+                    ? buttonVariants({ variant: 'ghost', size: 'icon-sm' })
+                    : cn(
+                        buttonVariants({ variant: 'outline', size: 'lg' }),
+                        'w-full',
+                      )
                 }
-              >
-                <MessageSquareReply aria-hidden="true" />
-              </TooltipTrigger>
-              <TooltipContent side="right">Go to Chat</TooltipContent>
-            </Tooltip>
-            <div
-              role="separator"
-              className="bg-sidebar-border mx-auto mt-2 h-px w-8"
-            />
-          </>
-        ) : (
-          <Link
-            href={`/${courseName}/chat`}
-            className={cn(
-              buttonVariants({ variant: 'outline', size: 'lg' }),
-              'w-full',
-            )}
+              />
+            }
           >
-            <Undo2 aria-hidden="true" />
-            Go to Chat
-          </Link>
+            {collapsed ? (
+              <MessageSquareReply aria-hidden="true" />
+            ) : (
+              <>
+                <Undo2 aria-hidden="true" />
+                Go to Chat
+              </>
+            )}
+          </TooltipTrigger>
+          <TooltipContent side="right">Go to Chat</TooltipContent>
+        </Tooltip>
+        {collapsed && (
+          <div
+            role="separator"
+            className="bg-sidebar-border mx-auto mt-2 h-px w-8"
+          />
         )}
       </div>
       <SidebarContent className="group-data-[collapsible=icon]:overflow-y-auto">

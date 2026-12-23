@@ -223,6 +223,52 @@ describe('AdminSidebar', () => {
     expect(toggle('Project Data')).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it.each(['AI Models (LLMs)', 'Tools', 'Go to Chat'])(
+    'keeps focus on the %s link through a rail toggle',
+    async (name) => {
+      const user = userEvent.setup()
+      renderSidebar('/[course_name]/ai-models')
+      const link = screen.getByRole('link', { name })
+      act(() => link.focus())
+
+      await user.keyboard('{Control>}b{/Control}')
+      expect(screen.getByLabelText('Project settings')).toHaveAttribute(
+        'data-collapsible',
+        'icon',
+      )
+      expect(link).toHaveFocus()
+
+      await user.keyboard('{Control>}b{/Control}')
+      expect(link).toHaveFocus()
+    },
+  )
+
+  it('hands focus between the two theme controls on a rail toggle', async () => {
+    localStorage.setItem('theme', 'dark')
+    const user = userEvent.setup()
+    renderSidebar('/[course_name]/tools')
+    act(() => screen.getByRole('button', { name: 'Dark' }).focus())
+
+    await user.keyboard('{Control>}b{/Control}')
+    expect(
+      screen.getByRole('button', { name: 'Theme: Dark. Switch to Default' }),
+    ).toHaveFocus()
+
+    await user.keyboard('{Control>}b{/Control}')
+    expect(screen.getByRole('button', { name: 'Dark' })).toHaveFocus()
+  })
+
+  it('does not move focus to the theme control when focus is elsewhere', async () => {
+    const user = userEvent.setup()
+    renderSidebar('/[course_name]/tools')
+    act(() => screen.getByRole('button', { name: 'Dark' }).focus())
+    act(() => screen.getByRole('link', { name: 'Tools' }).focus())
+
+    await user.keyboard('{Control>}b{/Control}')
+
+    expect(screen.getByRole('link', { name: 'Tools' })).toHaveFocus()
+  })
+
   describe('collapsed to a rail', () => {
     function renderRail(pathname = '/[course_name]/tools') {
       globalThis.__TEST_ROUTER__ = { pathname }
