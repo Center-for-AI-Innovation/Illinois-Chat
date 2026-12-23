@@ -222,6 +222,7 @@ const defaultTestRouter = {
   pathname: '/',
   asPath: '/',
   isReady: true,
+  beforePopState: vi.fn(),
   events: {
     on: vi.fn(),
     off: vi.fn(),
