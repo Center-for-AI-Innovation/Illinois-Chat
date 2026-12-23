@@ -43,9 +43,10 @@ describe('AdminSidebar', () => {
 
   it('lists User Access and Sharing after Project Data, with its sections as sub-items', () => {
     const paths = ADMIN_SETTINGS_PAGES.map((p) => p.path)
-    expect(paths.slice(0, 3)).toEqual([
+    expect(paths.slice(0, 4)).toEqual([
       'project-data',
       'access-and-sharing',
+      'project-identity',
       'ai-models',
     ])
     const accessPage = ADMIN_SETTINGS_PAGES.find(
