@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode, useState } from 'react'
 import { CircleAlert, MessageSquareCode } from 'lucide-react'
 
+import { cn } from '@/components/shadcn/lib/utils'
 import { Alert, AlertDescription } from '@/components/shadcn/ui/alert'
 import { Badge } from '@/components/shadcn/ui/badge'
 import { Label } from '@/components/shadcn/ui/label'
@@ -47,7 +48,9 @@ function Section({
           >
             {title}
           </h2>
-          {id === 'other-behavior' && <Badge>New</Badge>}
+          {id === 'other-behavior' && (
+            <Badge className="rounded-md font-semibold shadow-sm">New</Badge>
+          )}
         </div>
         {DESCRIPTIONS[id] && (
           <p className="text-sm leading-5 text-(--foreground-subtle)">
@@ -103,7 +106,9 @@ export function PromptingAndBehaviorContent({
   }
 
   const settingsColumn = (
-    <div className="flex flex-col px-10 pt-8 pb-8">
+    <div
+      className={cn('flex flex-col py-8 pl-10', splitView ? 'pr-8' : 'pr-10')}
+    >
       {isError && (
         <Alert variant="destructive" className="mb-6">
           <CircleAlert />
@@ -115,7 +120,7 @@ export function PromptingAndBehaviorContent({
       )}
       {PROMPTING_AND_BEHAVIOR_SECTIONS.map((section, index) => (
         <Fragment key={section.id}>
-          {index > 0 && <Separator className="my-10" />}
+          {index > 0 && <Separator className="my-8" />}
           <Section id={section.id} title={section.title}>
             {isLoading ? (
               <Skeleton className="h-56 w-full rounded-xl" />
@@ -140,7 +145,10 @@ export function PromptingAndBehaviorContent({
     <div className="flex flex-col">
       <div className="flex items-center justify-between gap-2.5 pt-10 pr-14 pb-5 pl-10">
         <div className="flex items-center gap-2.5">
-          <MessageSquareCode aria-hidden="true" className="size-6" />
+          <MessageSquareCode
+            aria-hidden="true"
+            className="size-6 text-(--foreground-subtle)"
+          />
           <h1 className="text-foreground text-2xl leading-none font-semibold">
             Prompting and Behavior
           </h1>
@@ -160,26 +168,24 @@ export function PromptingAndBehaviorContent({
       {splitView ? (
         <ResizablePanelGroup
           direction="horizontal"
-          className="h-auto items-start"
+          // The library's inline overflow and height would stop the sticky preview.
+          style={{ overflow: 'visible', height: 'auto' }}
         >
           <ResizablePanel
-            defaultSize={55}
+            defaultSize={48}
             minSize={35}
             style={{ overflow: 'visible' }}
           >
             {settingsColumn}
           </ResizablePanel>
-          <ResizableHandle
-            withHandle
-            aria-label="Resize preview"
-            className="self-stretch"
-          />
+          <ResizableHandle withHandle aria-label="Resize preview" />
           <ResizablePanel
-            defaultSize={45}
+            defaultSize={52}
             minSize={25}
             style={{ overflow: 'visible' }}
           >
-            <div className="sticky top-0 max-h-screen overflow-y-auto">
+            {/* 8.25rem: the admin layout's padding, border and sub-page header. */}
+            <div className="sticky top-0 flex max-h-[calc(var(--viewport-height)-var(--navbar-height)-8.25rem)] flex-col pt-8 pr-10 pb-5 pl-8">
               {preview}
             </div>
           </ResizablePanel>
