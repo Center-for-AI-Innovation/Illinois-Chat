@@ -19,6 +19,7 @@ export function IdentitySettingCard({
   isSaving,
   onUpdate,
   hideUpdate = false,
+  className,
 }: {
   title: string
   /** Short name for the Update button's accessible name. */
@@ -29,9 +30,10 @@ export function IdentitySettingCard({
   isSaving?: boolean
   onUpdate?: () => void
   hideUpdate?: boolean
+  className?: string
 }) {
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>

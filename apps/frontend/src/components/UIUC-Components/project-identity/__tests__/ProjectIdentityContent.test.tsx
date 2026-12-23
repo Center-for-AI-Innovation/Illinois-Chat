@@ -136,6 +136,15 @@ describe('ProjectIdentityContent', () => {
     expect(screen.getByLabelText('Remove tag chem')).toBeInTheDocument()
   })
 
+  it('tags card does not clip the suggestions dropdown', () => {
+    mount()
+    const card = screen
+      .getByLabelText('Add a tag')
+      .closest('[data-slot="card"]')
+    expect(card).toHaveClass('overflow-visible')
+    expect(card).not.toHaveClass('overflow-hidden')
+  })
+
   it('locked chips are labelled and do not consume the 5-tag limit', () => {
     mount({
       ...base,
