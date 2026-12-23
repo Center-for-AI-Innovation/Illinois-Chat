@@ -19,7 +19,8 @@ export function ApiSettingsContent({ courseName }: { courseName: string }) {
   const {
     data: llmProviders,
     isLoading: providersLoading,
-    isError: providersError,
+    // Unlike isError, false when a refetch fails but models are cached.
+    isLoadingError: providersError,
   } = useFetchLLMProviders({ projectName: courseName })
   const { data: metadata } = useFetchCourseMetadata({ courseName })
   const state = useRequestBuilderState({

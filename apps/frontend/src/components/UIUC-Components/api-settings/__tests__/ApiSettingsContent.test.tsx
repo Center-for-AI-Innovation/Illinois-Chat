@@ -1,6 +1,6 @@
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -18,7 +18,7 @@ const providers = {
   },
 }
 
-function mockApi(apiKey: string | null) {
+function mockApi(apiKey: string | null, { modelsOk = true } = {}) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -28,7 +28,7 @@ function mockApi(apiKey: string | null) {
       if (u.includes('/keys/fetch'))
         return { ok: true, json: async () => ({ apiKey }) }
       if (u.includes('/api/models'))
-        return { ok: true, json: async () => providers }
+        return { ok: modelsOk, json: async () => providers }
       return {
         ok: true,
         json: async () => ({
@@ -42,13 +42,15 @@ function mockApi(apiKey: string | null) {
 
 function renderPage() {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    // The provider hook sets its own retry count, so make retries immediate.
+    defaultOptions: { queries: { retry: false, retryDelay: 0 } },
   })
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <ApiSettingsContent courseName="my-bot" />
     </QueryClientProvider>,
   )
+  return { ...view, client }
 }
 
 const snippet = () => screen.getByLabelText('Code snippet').textContent ?? ''
@@ -73,6 +75,28 @@ describe('ApiSettingsContent', () => {
     expect(
       await screen.findByRole('button', { name: /generate api key/i }),
     ).toBeTruthy()
+  })
+
+  it('keeps the loaded models without an error when a refetch fails', async () => {
+    mockApi(KEY)
+    const { client } = renderPage()
+    await waitFor(() => expect(snippet()).toContain('"model": "gpt-4o-mini"'))
+    mockApi(KEY, { modelsOk: false })
+    const queryKey = ['projectLLMProviders', 'my-bot']
+    await act(async () => {
+      await client.refetchQueries({ queryKey })
+      // React Query notifies components on the next tick.
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(client.getQueryState(queryKey)?.status).toBe('error')
+    expect(screen.queryByText(/could not load the models/i)).toBeNull()
+    expect(snippet()).toContain('"model": "gpt-4o-mini"')
+  })
+
+  it('shows an error when the models never load', async () => {
+    mockApi(KEY, { modelsOk: false })
+    renderPage()
+    expect(await screen.findByText(/could not load the models/i)).toBeTruthy()
   })
 
   it('rewrites the snippet when a control changes', async () => {
