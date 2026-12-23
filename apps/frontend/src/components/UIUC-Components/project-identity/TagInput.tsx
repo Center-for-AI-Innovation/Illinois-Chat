@@ -59,6 +59,7 @@ export function TagInput({
   const [activeKey, setActiveKey] = useState<string | null>(null)
   const listboxId = useId()
   const limitReached = tags.length >= MAX_CHATBOT_TAGS
+  if (limitReached && focused) setFocused(false)
   const error = validateTagText(text)
   const trimmed = text.trim()
   const debounced = useDebounce(trimmed, 200)

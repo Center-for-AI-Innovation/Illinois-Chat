@@ -194,6 +194,18 @@ describe('TagInput states', () => {
     expect(input).toBeDisabled()
   })
 
+  it('suggestions stay closed when a tag is removed after reaching the limit', async () => {
+    const input = (tags: string[]) => (
+      <TagInput tags={tags} onAdd={vi.fn()} onRemove={vi.fn()} />
+    )
+    const { rerender } = render(input(['a', 'b', 'c', 'd']))
+    await userEvent.click(screen.getByLabelText('Add a tag'))
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    rerender(input(['a', 'b', 'c', 'd', 'e']))
+    rerender(input(['a', 'b', 'c', 'd']))
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
   it('counter sits with the helper text and counts only the given tags', () => {
     const { input } = renderInput(['a', 'b', 'c'])
     expect(screen.getByText('3/5')).toBeInTheDocument()
