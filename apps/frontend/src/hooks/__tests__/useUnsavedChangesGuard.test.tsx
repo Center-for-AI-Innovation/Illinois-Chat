@@ -1,61 +1,126 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
+
+const router = vi.hoisted(() => ({
+  asPath: '/test/access-and-sharing',
+  push: vi.fn(),
+  beforePopState: vi.fn(),
+  events: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
+}))
+vi.mock('next/router', () => ({ useRouter: () => router }))
 
 import { useUnsavedChangesGuard } from '../useUnsavedChangesGuard'
 
-function makeRouter() {
-  const handlers = new Set<(url: string) => void>()
-  const push = vi.fn(() => Promise.resolve(true))
-  const events = {
-    on: vi.fn((_e: string, h: (url: string) => void) => handlers.add(h)),
-    off: vi.fn((_e: string, h: (url: string) => void) => handlers.delete(h)),
-    emit: vi.fn(),
-  }
-  ;(globalThis as any).__TEST_ROUTER__ = { events, push }
-  return { handlers, push, events }
-}
-
-afterEach(() => {
-  delete (globalThis as any).__TEST_ROUTER__
-})
+type PopState = { as: string }
+const popHandler = () =>
+  router.beforePopState.mock.calls.at(-1)![0] as (s: PopState) => boolean
+const routeStartHandler = () =>
+  router.events.on.mock.calls.findLast(
+    ([name]) => name === 'routeChangeStart',
+  )![1] as (url: string) => void
 
 describe('useUnsavedChangesGuard', () => {
-  it('registers nothing when clean', () => {
-    const { handlers } = makeRouter()
-    const add = vi.spyOn(window, 'addEventListener')
+  beforeEach(() => {
+    router.push.mockReset().mockResolvedValue(true)
+    router.beforePopState.mockReset()
+    router.events.on.mockReset()
+    router.events.emit.mockReset()
+    vi.spyOn(window.history, 'pushState').mockImplementation(() => {})
+    vi.spyOn(window.history, 'back').mockImplementation(() => {})
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('does nothing while there are no unsaved changes', () => {
     renderHook(() => useUnsavedChangesGuard(false))
-    expect(handlers.size).toBe(0)
-    expect(add.mock.calls.some(([n]) => n === 'beforeunload')).toBe(false)
-    add.mockRestore()
+    expect(router.beforePopState).not.toHaveBeenCalled()
+    expect(router.events.on).not.toHaveBeenCalled()
   })
 
-  it('holds navigation while dirty, then lets discardAndLeave through', async () => {
-    const { handlers, push } = makeRouter()
-    const add = vi.spyOn(window, 'addEventListener')
+  it('warns on reload or tab close only while dirty', () => {
+    const { rerender } = renderHook(
+      ({ dirty }) => useUnsavedChangesGuard(dirty),
+      { initialProps: { dirty: true } },
+    )
+    const unload = () => {
+      const ev = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(ev)
+      return ev.defaultPrevented
+    }
+    expect(unload()).toBe(true)
+    rerender({ dirty: false })
+    expect(unload()).toBe(false)
+  })
+
+  it('Keep editing stays on the page and keeps guarding', () => {
     const { result } = renderHook(() => useUnsavedChangesGuard(true))
-    expect(add.mock.calls.some(([n]) => n === 'beforeunload')).toBe(true)
-    add.mockRestore()
-    const handler = [...handlers][0]!
     act(() => {
-      expect(() => handler('/next')).toThrow()
+      popHandler()({ as: '/test/dashboard' })
     })
-    expect(result.current.pendingUrl).toBe('/next')
     act(() => result.current.keepEditing())
     expect(result.current.pendingUrl).toBeNull()
-    act(() => {
-      expect(() => handler('/next')).toThrow()
-    })
-    await act(async () => result.current.discardAndLeave())
-    expect(push).toHaveBeenCalledWith('/next')
+    expect(window.history.back).not.toHaveBeenCalled()
+    expect(popHandler()({ as: '/test/dashboard' })).toBe(false)
   })
 
-  it('releases the guard when no longer dirty', () => {
-    const { handlers } = makeRouter()
-    const { rerender } = renderHook(({ d }) => useUnsavedChangesGuard(d), {
-      initialProps: { d: true },
+  it('on Back, puts the URL back and asks first', () => {
+    const { result } = renderHook(() => useUnsavedChangesGuard(true))
+    let allowed!: boolean
+    act(() => {
+      allowed = popHandler()({ as: '/test/dashboard' })
     })
-    expect(handlers.size).toBe(1)
-    rerender({ d: false })
-    expect(handlers.size).toBe(0)
+    expect(allowed).toBe(false)
+    expect(window.history.pushState).toHaveBeenCalledWith(
+      window.history.state,
+      '',
+      '/test/access-and-sharing',
+    )
+    expect(result.current.pendingUrl).toBe('/test/dashboard')
+
+    act(() => result.current.discardAndLeave())
+    expect(window.history.back).toHaveBeenCalled()
+    expect(router.push).not.toHaveBeenCalled()
+    expect(popHandler()({ as: '/test/dashboard' })).toBe(true)
+  })
+
+  it('lets Back/Forward between sections of this page through', () => {
+    renderHook(() => useUnsavedChangesGuard(true))
+    expect(popHandler()({ as: '/test/access-and-sharing#admins' })).toBe(true)
+    expect(window.history.pushState).not.toHaveBeenCalled()
+  })
+
+  it('on a link click, cancels with arguments and leaves via push', async () => {
+    const { result } = renderHook(() => useUnsavedChangesGuard(true))
+    act(() => {
+      expect(() => routeStartHandler()('/test/dashboard')).toThrow()
+    })
+    expect(router.events.emit).toHaveBeenCalledWith(
+      'routeChangeError',
+      expect.objectContaining({ cancelled: true }),
+      '/test/dashboard',
+      { shallow: false },
+    )
+    expect(result.current.pendingUrl).toBe('/test/dashboard')
+
+    act(() => result.current.discardAndLeave())
+    expect(router.push).toHaveBeenCalledWith('/test/dashboard')
+  })
+
+  it('keeps the expected abort out of unhandled rejections', () => {
+    renderHook(() => useUnsavedChangesGuard(true))
+    const ev = new Event('unhandledrejection', { cancelable: true })
+    Object.assign(ev, { reason: 'Route change aborted: unsaved changes.' })
+    window.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(true)
+  })
+
+  it('releases Back/Forward when changes are gone', () => {
+    const { rerender } = renderHook(
+      ({ dirty }) => useUnsavedChangesGuard(dirty),
+      {
+        initialProps: { dirty: true },
+      },
+    )
+    rerender({ dirty: false })
+    expect(popHandler()({ as: '/test/dashboard' })).toBe(true)
   })
 })
