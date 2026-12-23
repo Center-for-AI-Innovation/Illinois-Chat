@@ -33,8 +33,10 @@ export function useCardSave({
     try {
       await mutation.mutateAsync(changes)
       showSuccessToast(`${title} updated`)
+      return true
     } catch {
       showErrorToast(`Could not update ${title.toLowerCase()}`)
+      return false
     }
   }
   return { save, isSaving: mutation.isPending, mutation }

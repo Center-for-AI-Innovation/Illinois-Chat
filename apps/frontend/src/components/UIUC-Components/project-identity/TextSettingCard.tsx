@@ -31,8 +31,9 @@ export function TextSettingCard({
   onDraftChange: ReportDraft
 }) {
   const saved = courseMetadata[field] ?? ''
-  const [draft, setDraft] = useState(saved)
-  const isDirty = draft !== saved
+  const [draft, setDraft] = useState<string | null>(null)
+  const value = draft ?? saved
+  const isDirty = value !== saved
   const { save, isSaving } = useCardSave({
     courseName,
     title: label,
@@ -41,6 +42,12 @@ export function TextSettingCard({
     onDraftChange,
   })
 
+  const onUpdate = async () => {
+    // Keep anything typed while the save was running.
+    if (await save({ [field]: value }))
+      setDraft((d) => (d === value ? null : d))
+  }
+
   return (
     <IdentitySettingCard
       title={title}
@@ -48,13 +55,15 @@ export function TextSettingCard({
       description={description}
       isDirty={isDirty}
       isSaving={isSaving}
-      onUpdate={() => void save({ [field]: draft })}
+      onUpdate={() => void onUpdate()}
     >
       <Textarea
         aria-label={title}
-        value={draft}
+        value={value}
         placeholder={placeholder}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) =>
+          setDraft(e.target.value === saved ? null : e.target.value)
+        }
         className="min-h-24"
       />
     </IdentitySettingCard>

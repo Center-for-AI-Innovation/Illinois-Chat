@@ -47,11 +47,21 @@ function mount(meta: CourseMetadata = base) {
     lastAccessedAt: null,
   })
   qc.setDefaultOptions({ queries: { retry: false, staleTime: Infinity } })
-  return render(
+  const view = render(
     <QueryClientProvider client={qc}>
       <Body />
     </QueryClientProvider>,
   )
+  const refetchTo = (changes: Partial<CourseMetadata>) =>
+    act(async () => {
+      qc.setQueryData(['courseMetadataWithAccess', 'CS101'], {
+        courseMetadata: { ...meta, ...changes },
+        lastAccessedAt: null,
+      })
+      // React Query notifies observers on the next macrotask.
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  return { ...view, refetchTo }
 }
 
 const updateBtn = (title: string) =>
@@ -134,6 +144,68 @@ describe('ProjectIdentityContent', () => {
     })
     await waitFor(() => expect(updateBtn('Tags')).toBeDisabled())
     expect(screen.getByLabelText('Remove tag chem')).toBeInTheDocument()
+  })
+
+  const coAdminSave = {
+    project_description: 'theirs',
+    course_intro_message: 'their greeting',
+    example_questions: ['Their Q'],
+    tags: [{ category: 'general', value: 'physics' }],
+  } as Partial<CourseMetadata>
+
+  it("untouched cards follow a co-admin's save and stay clean", async () => {
+    const { refetchTo } = mount()
+    await refetchTo(coAdminSave)
+    expect(screen.getByLabelText('Project Description')).toHaveValue('theirs')
+    expect(screen.getByLabelText('Set a greeting')).toHaveValue(
+      'their greeting',
+    )
+    expect(screen.getByLabelText('Example question 1')).toHaveValue('Their Q')
+    expect(screen.getByLabelText('Remove tag physics')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Remove tag math')).not.toBeInTheDocument()
+    for (const t of [
+      'Project Description',
+      'Greeting',
+      'Tags',
+      'Example Questions',
+    ])
+      expect(updateBtn(t)).toBeDisabled()
+  })
+
+  it('a refetch keeps edits in progress', async () => {
+    const { refetchTo } = mount()
+    await userEvent.type(screen.getByLabelText('Project Description'), '!')
+    await userEvent.type(screen.getByLabelText('Example question 1'), '!')
+    await userEvent.type(screen.getByLabelText('Add a tag'), 'chem{Enter}')
+    await refetchTo(coAdminSave)
+    expect(screen.getByLabelText('Project Description')).toHaveValue('desc!')
+    expect(screen.getByLabelText('Example question 1')).toHaveValue('Q1!')
+    expect(screen.getByLabelText('Remove tag chem')).toBeInTheDocument()
+    expect(updateBtn('Project Description')).toBeEnabled()
+  })
+
+  it('cards follow refetches again after a save', async () => {
+    const { refetchTo } = mount()
+    await userEvent.type(screen.getByLabelText('Project Description'), '!')
+    await userEvent.type(screen.getByLabelText('Example question 1'), '!')
+    await userEvent.type(screen.getByLabelText('Add a tag'), 'chem{Enter}')
+    for (const t of ['Project Description', 'Example Questions', 'Tags']) {
+      await userEvent.click(updateBtn(t))
+      await waitFor(() => expect(updateBtn(t)).toBeDisabled())
+    }
+    await refetchTo(coAdminSave)
+    expect(screen.getByLabelText('Project Description')).toHaveValue('theirs')
+    expect(screen.getByLabelText('Example question 1')).toHaveValue('Their Q')
+    expect(screen.queryByLabelText('Remove tag chem')).not.toBeInTheDocument()
+  })
+
+  it('a failed save keeps the edit', async () => {
+    mount()
+    api.callSetCourseMetadata.mockResolvedValueOnce(false as any)
+    await userEvent.type(screen.getByLabelText('Project Description'), '!')
+    await userEvent.click(updateBtn('Project Description'))
+    await waitFor(() => expect(updateBtn('Project Description')).toBeEnabled())
+    expect(screen.getByLabelText('Project Description')).toHaveValue('desc!')
   })
 
   it('tags card does not clip the suggestions dropdown', () => {

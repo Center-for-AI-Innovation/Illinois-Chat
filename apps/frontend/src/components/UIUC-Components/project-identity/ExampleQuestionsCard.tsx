@@ -22,7 +22,8 @@ export function ExampleQuestionsCard({
   onDraftChange: ReportDraft
 }) {
   const saved = courseMetadata.example_questions ?? []
-  const [rows, setRows] = useState<string[]>(saved.length ? saved : [''])
+  const [draft, setDraft] = useState<string[] | null>(null)
+  const rows = draft ?? (saved.length ? saved : [''])
   const savedClean = clean(saved)
   const draftClean = clean(rows)
   const isDirty =
@@ -36,6 +37,18 @@ export function ExampleQuestionsCard({
     onDraftChange,
   })
 
+  const setRows = (next: string[]) => {
+    const unchanged =
+      next.length === saved.length && next.every((q, i) => q === saved[i])
+    setDraft(unchanged ? null : next)
+  }
+
+  const onUpdate = async () => {
+    // Keep anything typed while the save was running.
+    if (await save({ example_questions: draftClean }))
+      setDraft((d) => (d === draft ? null : d))
+  }
+
   return (
     <IdentitySettingCard
       title="Set example questions"
@@ -43,7 +56,7 @@ export function ExampleQuestionsCard({
       description="Users will likely try these first to get a feel for your bot."
       isDirty={isDirty}
       isSaving={isSaving}
-      onUpdate={() => void save({ example_questions: draftClean })}
+      onUpdate={() => void onUpdate()}
     >
       {rows.map((q, i) => (
         <div key={i} className="flex items-center gap-2">

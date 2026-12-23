@@ -28,10 +28,11 @@ export function TagsCard({
   const savedGeneral = savedTags
     .filter((t) => t.category === 'general')
     .map((t) => t.value)
-  const [draft, setDraft] = useState<string[]>(savedGeneral)
+  const [draft, setDraft] = useState<string[] | null>(null)
+  const tags = draft ?? savedGeneral
 
-  const added = draft.filter((t) => !savedGeneral.includes(t)).length
-  const removed = savedGeneral.filter((t) => !draft.includes(t)).length
+  const added = tags.filter((t) => !savedGeneral.includes(t)).length
+  const removed = savedGeneral.filter((t) => !tags.includes(t)).length
   const changeCount = added + removed
   const isDirty = changeCount > 0
   const { save, isSaving } = useCardSave({
@@ -42,13 +43,24 @@ export function TagsCard({
     onDraftChange,
   })
 
-  const onUpdate = () =>
-    void save({
+  const edit = (change: (tags: string[]) => string[]) =>
+    setDraft((d) => {
+      const next = change(d ?? savedGeneral)
+      const unchanged =
+        next.length === savedGeneral.length &&
+        next.every((t) => savedGeneral.includes(t))
+      return unchanged ? null : next
+    })
+
+  const onUpdate = async () => {
+    const ok = await save({
       tags: [
         ...locked,
-        ...draft.map<ChatbotTag>((value) => ({ category: 'general', value })),
+        ...tags.map<ChatbotTag>((value) => ({ category: 'general', value })),
       ],
     })
+    if (ok) setDraft((d) => (d === draft ? null : d))
+  }
 
   return (
     <IdentitySettingCard
@@ -57,7 +69,7 @@ export function TagsCard({
       description="Help people discover your chatbot in the Chatbot Hub. Add up to 5 tags."
       isDirty={isDirty}
       isSaving={isSaving}
-      onUpdate={onUpdate}
+      onUpdate={() => void onUpdate()}
     >
       {locked.length > 0 && (
         <div className="flex flex-col gap-2">
@@ -76,13 +88,13 @@ export function TagsCard({
       )}
       <span className="text-foreground text-sm font-semibold">Your tags</span>
       <TagInput
-        tags={draft}
+        tags={tags}
         onAdd={(v) =>
-          setDraft((d) =>
+          edit((d) =>
             d.some((x) => x.toLowerCase() === v.toLowerCase()) ? d : [...d, v],
           )
         }
-        onRemove={(v) => setDraft((d) => d.filter((x) => x !== v))}
+        onRemove={(v) => edit((d) => d.filter((x) => x !== v))}
       />
     </IdentitySettingCard>
   )
