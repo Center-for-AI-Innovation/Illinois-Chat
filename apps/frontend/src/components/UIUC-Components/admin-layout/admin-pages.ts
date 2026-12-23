@@ -46,5 +46,5 @@ export const ADMIN_SETTINGS_PAGES: AdminPage[] = [
   { title: 'Prompting and Behavior', icon: MessageSquareCode, path: 'prompt' },
   { title: 'Tools', icon: Wrench, path: 'tools' },
   { title: 'Usage Analysis', icon: ChartColumnBig, path: 'analysis' },
-  { title: 'API', icon: SquareTerminal, path: 'api' },
+  { title: 'API', icon: SquareTerminal, path: 'api-settings' },
 ]
