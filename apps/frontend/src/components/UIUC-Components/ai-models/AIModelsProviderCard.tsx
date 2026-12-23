@@ -140,6 +140,11 @@ export function AIModelsProviderCard({
                         return next
                       })
                     }
+                    onRemove={() =>
+                      void actions.saveProviderFields(config.key, {
+                        [field.name]: '',
+                      })
+                    }
                   />
                 ))}
               </div>

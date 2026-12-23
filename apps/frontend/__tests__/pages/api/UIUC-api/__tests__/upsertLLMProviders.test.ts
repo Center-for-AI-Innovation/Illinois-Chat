@@ -129,6 +129,45 @@ describe('UIUC-api/upsertLLMProviders', () => {
     expect(JSON.stringify(saved)).not.toContain(REDACTED_SECRET)
   })
 
+  it('deletes a stored secret when the form sends an empty string', async () => {
+    // The real helper returns empty keys unchanged.
+    hoisted.encryptKeyIfNeeded.mockImplementation(async (k) =>
+      k ? `enc:${k}` : k,
+    )
+    hoisted.redisSet.mockClear()
+    hoisted.ensureRedisConnected.mockResolvedValueOnce({
+      get: hoisted.redisGet.mockResolvedValueOnce(
+        JSON.stringify({
+          OpenAI: { apiKey: 'v1.stored.openai' },
+          Bedrock: { accessKeyId: 'v1.stored.id', secretAccessKey: 'v1.s.k' },
+        }),
+      ),
+      set: hoisted.redisSet.mockResolvedValueOnce(undefined),
+      del: hoisted.redisDel,
+    })
+
+    const res = createMockRes()
+    await handler(
+      createMockReq({
+        method: 'POST',
+        body: {
+          projectName: 'CS101',
+          llmProviders: {
+            OpenAI: { apiKey: '' },
+            Bedrock: { accessKeyId: '', secretAccessKey: REDACTED_SECRET },
+          },
+        },
+      }) as any,
+      res as any,
+    )
+
+    expect(res.status).toHaveBeenCalledWith(200)
+    const saved = JSON.parse(hoisted.redisSet.mock.calls[0]![1])
+    expect(saved.OpenAI.apiKey).toBe('')
+    expect(saved.Bedrock.accessKeyId).toBe('')
+    expect(saved.Bedrock.secretAccessKey).toBe('enc:v1.s.k')
+  })
+
   it('encrypts Bedrock credentials before saving', async () => {
     hoisted.ensureRedisConnected.mockResolvedValueOnce({
       get: hoisted.redisGet.mockResolvedValueOnce('{}'),
