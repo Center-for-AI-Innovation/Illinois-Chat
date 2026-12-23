@@ -53,7 +53,6 @@ export function TagsCard({
   return (
     <IdentitySettingCard
       title={TITLE}
-      // Card clips overflow by default, which would crop the suggestions list.
       className="overflow-visible"
       description="Help people discover your chatbot in the Chatbot Hub. Add up to 5 tags."
       isDirty={isDirty}
