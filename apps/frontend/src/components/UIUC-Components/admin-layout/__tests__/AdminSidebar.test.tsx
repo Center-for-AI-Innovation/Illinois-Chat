@@ -167,12 +167,16 @@ describe('AdminSidebar', () => {
     expect(window.location.href).toBe(before)
   })
 
-  it('highlights a page that has sections when it is current', () => {
+  it('highlights the current page only while its section list is closed', async () => {
+    const user = userEvent.setup()
     renderSidebar('/[course_name]/ai-models')
+    const page = screen.getByRole('link', { name: 'AI Models (LLMs)' })
+    expect(page).not.toHaveAttribute('data-active')
 
-    expect(
-      screen.getByRole('link', { name: 'AI Models (LLMs)' }),
-    ).toHaveAttribute('data-active')
+    await user.click(
+      screen.getByRole('button', { name: 'Toggle AI Models (LLMs) sections' }),
+    )
+    expect(page).toHaveAttribute('data-active')
   })
 
   it('scrolls back to the top and clears the hash through the router when the current page item is clicked', async () => {

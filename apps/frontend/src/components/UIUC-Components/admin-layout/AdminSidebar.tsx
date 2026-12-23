@@ -68,6 +68,7 @@ const isPlainClick = (e: MouseEvent) =>
 
 // leading-none plus truncate clips descenders; a real line height fixes it.
 const LABEL_LINE_HEIGHT = '[&>span:last-child]:leading-5'
+const PAGE_ITEM_CLASS = cn('font-normal', LABEL_LINE_HEIGHT)
 
 function PageItem({
   page,
@@ -87,6 +88,7 @@ function PageItem({
   const { isMobile, setOpenMobile } = useSidebar()
   const href = `/${courseName}/${page.path}`
   const isCurrent = activePath === page.path
+  const [sectionsOpen, setSectionsOpen] = useState(isCurrent)
   const Icon = page.icon
 
   // Section links are plain Links: the router updates the URL hash (history
@@ -108,7 +110,7 @@ function PageItem({
       <SidebarMenuItem>
         <SidebarMenuButton
           isActive={isCurrent}
-          className={LABEL_LINE_HEIGHT}
+          className={PAGE_ITEM_CLASS}
           onClick={onClick}
           render={
             <Link href={href} aria-current={isCurrent ? 'page' : undefined} />
@@ -125,10 +127,15 @@ function PageItem({
   const activeSection = isCurrent ? hash || page.sections[0]?.id : undefined
 
   return (
-    <Collapsible defaultOpen={isCurrent} render={<SidebarMenuItem />}>
+    <Collapsible
+      open={sectionsOpen}
+      onOpenChange={setSectionsOpen}
+      render={<SidebarMenuItem />}
+    >
       <SidebarMenuButton
-        isActive={isCurrent}
-        className={LABEL_LINE_HEIGHT}
+        // An open list highlights the section instead of the page.
+        isActive={isCurrent && !sectionsOpen}
+        className={PAGE_ITEM_CLASS}
         onClick={onClick}
         render={
           <Link href={href} aria-current={isCurrent ? 'page' : undefined} />
@@ -141,7 +148,7 @@ function PageItem({
         render={
           <SidebarMenuAction
             aria-label={`Toggle ${page.title} sections`}
-            className="top-2 data-panel-open:[&>svg]:rotate-90"
+            className="right-1.5 data-panel-open:[&>svg]:rotate-90"
           />
         }
       >
@@ -195,13 +202,13 @@ function ThemeSwitcher() {
       }}
       aria-label="Theme"
       spacing={1}
-      className="bg-muted w-full rounded-lg p-1"
+      className="bg-muted h-9 w-full gap-0 rounded-lg p-[3px]"
     >
       {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
         <ToggleGroupItem
           key={value}
           value={value}
-          className="text-foreground data-pressed:bg-background flex-1 gap-1.5 data-pressed:shadow-sm [&_svg]:size-4"
+          className="text-foreground data-pressed:bg-background h-full flex-1 gap-2 px-2 data-pressed:shadow-sm [&_svg]:size-4"
         >
           <Icon aria-hidden="true" />
           {label}
@@ -271,7 +278,9 @@ function SidebarBody({ courseName }: { courseName: string }) {
               onScrollStart={holdTracking}
             />
           </SidebarMenu>
-          <SidebarGroupLabel>Project Settings</SidebarGroupLabel>
+          <SidebarGroupLabel className="text-sidebar-foreground pt-0">
+            Project Settings
+          </SidebarGroupLabel>
           <SidebarMenu>
             {ADMIN_SETTINGS_PAGES.map((page) => (
               <PageItem

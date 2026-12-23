@@ -3,7 +3,7 @@ import {
   ChartColumnBig,
   FileSpreadsheet,
   House,
-  LockOpen,
+  LockKeyholeOpen,
   MessageSquareCode,
   PaintbrushVertical,
   SquareTerminal,
@@ -40,7 +40,7 @@ export const ADMIN_SETTINGS_PAGES: AdminPage[] = [
   },
   {
     title: 'User Access and Sharing',
-    icon: LockOpen,
+    icon: LockKeyholeOpen,
     path: 'access-and-sharing',
     sections: ACCESS_AND_SHARING_SECTIONS,
   },
