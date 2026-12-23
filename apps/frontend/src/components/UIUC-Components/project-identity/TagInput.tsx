@@ -11,6 +11,7 @@ import {
   MAX_GENERAL_TAG_LENGTH,
 } from '~/types/chatbotTags'
 import {
+  optionDomId,
   optionKey,
   TagSuggestionsPopover,
   type SuggestionOption,
@@ -164,9 +165,7 @@ export function TagInput({
             aria-controls={listboxId}
             aria-autocomplete="list"
             aria-activedescendant={
-              showPopover && active
-                ? `${listboxId}-${optionKey(active)}`
-                : undefined
+              showPopover && active ? optionDomId(listboxId, active) : undefined
             }
             className="min-w-24 flex-1 border-0 bg-transparent text-sm shadow-none ring-0! outline-none! focus:ring-0! focus-visible:ring-0! focus-visible:outline-none!"
             value={text}
